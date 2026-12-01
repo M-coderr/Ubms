@@ -2,10 +2,12 @@
 window.uBMS = window.uBMS || {};
 
 function App() {
+  const [me, setMe] = React.useState(null);
+  const [authChecked, setAuthChecked] = React.useState(false);
+  const [changingPassword, setChangingPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
-  const [currentPortal, setPortal] = React.useState('customer'); // 'customer' or 'admin'
   const [customerTab, setCustomerTab] = React.useState('dashboard');
-  const [adminTab, setAdminTab] = React.useState('dashboard');
+  const [adminTab, setAdminTabRaw] = React.useState('dashboard');
   const [orders, setOrders] = React.useState([]);
   const [users, setUsers] = React.useState({ team: [], customers: [] });
   const [products, setProducts] = React.useState([]);
@@ -19,81 +21,136 @@ function App() {
   const [catalogs, setCatalogs] = React.useState([]);
   const [inventory, setInventory] = React.useState([]);
   const [productionCycles, setProductionCycles] = React.useState([]);
-  const [activePersona, setActivePersona] = React.useState(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState(null);
   const [toasts, setToasts] = React.useState([]);
+  const lastRev = React.useRef(null);
+
+  const isCustomer = !!(me && me.kind === 'customer');
+  const currentPortal = isCustomer ? 'customer' : 'admin';
+  const canDo = (...perms) => !!(me && perms.some(p => me.permissions.includes(p)));
+
+  // The signed-in person is the only "persona"; there is no switching.
+  const activePersona = React.useMemo(() => {
+    if (!me) return null;
+    const p = me.profile || {};
+    return {
+      ...p,
+      id: me.profileId,
+      name: p.name || me.name,
+      avatar: p.avatar || String(me.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+      role: me.role,
+      roleLabel: me.roleLabel,
+      permissions: me.permissions,
+      isCustomer
+    };
+  }, [me, isCustomer]);
+
+  const setAdminTab = (tab) => {
+    if (window.uBMS.canSeeTab && !window.uBMS.canSeeTab(tab) && tab !== 'profile') {
+      tab = window.uBMS.firstAllowedTab();
+    }
+    setAdminTabRaw(tab);
+  };
 
   const showToast = (message, type = 'info') => {
-    const id = Date.now();
+    const id = Date.now() + Math.random();
     setToasts(prev => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4000);
+    }, type === 'warning' ? 7000 : 4000);
   };
 
-  // Initial Load from DataService
+  // Who is signed in?
   React.useEffect(() => {
-    async function init() {
-      try {
-        const [
-          loadedOrders,
-          loadedUsers,
-          loadedProducts,
-          loadedEstimates,
-          loadedInvoices,
-          loadedPayments,
-          loadedProduction,
-          loadedPayroll,
-          loadedMessages,
-          loadedLabelTypes,
-          loadedCatalogs,
-          loadedInventory,
-          loadedProductionCycles
-        ] = await Promise.all([
-          window.uBMS.DataService.fetchOrders(),
-          window.uBMS.DataService.fetchUsers(),
-          window.uBMS.DataService.fetchProducts(),
-          window.uBMS.DataService.fetchEstimates(),
-          window.uBMS.DataService.fetchInvoices(),
-          window.uBMS.DataService.fetchPayments(),
-          window.uBMS.DataService.fetchProduction(),
-          window.uBMS.DataService.fetchPayroll(),
-          window.uBMS.DataService.fetchMessages(),
-          window.uBMS.DataService.fetchLabelTypes(),
-          window.uBMS.DataService.fetchCatalogs(),
-          window.uBMS.DataService.fetchInventory(),
-          window.uBMS.DataService.fetchProductionCycles()
-        ]);
-
-        setOrders(loadedOrders);
-        setUsers(loadedUsers);
-        setProducts(loadedProducts);
-        setEstimates(loadedEstimates);
-        setInvoices(loadedInvoices);
-        setPayments(loadedPayments);
-        setProduction(loadedProduction);
-        setPayroll(loadedPayroll);
-        setMessages(loadedMessages);
-        setLabelTypes(loadedLabelTypes);
-        setCatalogs(loadedCatalogs || []);
-        setInventory(loadedInventory || []);
-        setProductionCycles(loadedProductionCycles || []);
-
-        // Default Persona: First Customer
-        if (loadedUsers.customers && loadedUsers.customers.length > 0) {
-          setActivePersona({ ...loadedUsers.customers[0], isCustomer: true });
-        } else if (loadedUsers.team && loadedUsers.team.length > 0) {
-          setActivePersona({ ...loadedUsers.team[0], isCustomer: false });
-        }
-      } catch (err) {
-        console.error('Failed to initialize uBMS data', err);
-        showToast('Initialized with local memory dataset', 'warning');
-      } finally {
-        setLoading(false);
-      }
-    }
-    init();
+    window.uBMS.api('GET', '/api/auth/me')
+      .then(r => setMe(r.me))
+      .catch(() => setMe(null))
+      .finally(() => setAuthChecked(true));
+    const onSignedOut = () => setMe(null);
+    const onRejected = (e) => {
+      showToast(`Not saved: ${e.detail.message}`, 'warning');
+      loadAll(true);
+    };
+    window.addEventListener('ubms:signed-out', onSignedOut);
+    window.addEventListener('ubms:save-rejected', onRejected);
+    return () => {
+      window.removeEventListener('ubms:signed-out', onSignedOut);
+      window.removeEventListener('ubms:save-rejected', onRejected);
+    };
   }, []);
+
+  async function loadAll(silent) {
+    const DS = window.uBMS.DataService;
+    if (!silent) setLoading(true);
+    try {
+      const { rev } = await window.uBMS.api('GET', '/api/rev');
+      const [
+        loadedOrders, loadedUsers, loadedProducts, loadedEstimates, loadedInvoices, loadedPayments,
+        loadedProduction, loadedPayroll, loadedMessages, loadedLabelTypes, loadedCatalogs,
+        loadedInventory, loadedProductionCycles
+      ] = await Promise.all([
+        DS.fetchOrders(), DS.fetchUsers(), DS.fetchProducts(), DS.fetchEstimates(), DS.fetchInvoices(),
+        DS.fetchPayments(), DS.fetchProduction(), DS.fetchPayroll(), DS.fetchMessages(), DS.fetchLabelTypes(),
+        DS.fetchCatalogs(), DS.fetchInventory(), DS.fetchProductionCycles()
+      ]);
+      lastRev.current = rev;
+      setOrders(loadedOrders || []);
+      setUsers(loadedUsers || { team: [], customers: [] });
+      setProducts(loadedProducts || []);
+      setEstimates(loadedEstimates || []);
+      setInvoices(loadedInvoices || []);
+      setPayments(loadedPayments || []);
+      setProduction(loadedProduction || []);
+      setPayroll(loadedPayroll || { shifts: [], staffSummary: [], dailyAttendance: [], pieceRateLedger: [], loans: [] });
+      setMessages(loadedMessages || []);
+      setLabelTypes(loadedLabelTypes || []);
+      setCatalogs(loadedCatalogs || []);
+      setInventory(loadedInventory || []);
+      setProductionCycles(loadedProductionCycles || []);
+      window.dispatchEvent(new CustomEvent('ubms:data-changed'));
+    } catch (err) {
+      console.error('Failed to load uBMS data', err);
+      if (!silent) showToast(`Could not load data: ${err.message}`, 'warning');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }
+
+  // After sign-in: set up menus for this role and load data
+  React.useEffect(() => {
+    window.uBMS.me = me;
+    if (!me || me.mustChange) return;
+    if (me.kind !== 'customer') {
+      window.uBMS.applyNavPermissions(me.permissions);
+      setAdminTabRaw(window.uBMS.canSeeTab('dashboard') ? 'dashboard' : window.uBMS.firstAllowedTab());
+    }
+    loadAll(false);
+  }, [me && me.accountId, me && me.mustChange]);
+
+  // Pick up changes made by other people (checks every 8 seconds)
+  React.useEffect(() => {
+    if (!me || me.mustChange) return;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const { rev } = await window.uBMS.api('GET', '/api/rev');
+        if (lastRev.current !== null && rev !== lastRev.current) {
+          lastRev.current = rev;
+          loadAll(true);
+        }
+      } catch (e) {}
+    }, 8000);
+    const onSaved = () => setTimeout(() => loadAll(true), 300);
+    window.addEventListener('ubms:saved', onSaved);
+    return () => { clearInterval(timer); window.removeEventListener('ubms:saved', onSaved); };
+  }, [me && me.accountId, me && me.mustChange]);
+
+  const handleSignOut = async () => {
+    try { await window.uBMS.api('POST', '/api/auth/logout', {}); } catch (e) {}
+    setMe(null);
+    setOrders([]); setInvoices([]); setPayments([]); setProduction([]); setPayroll({ staffSummary: [], dailyAttendance: [] });
+    setUsers({ team: [], customers: [] }); setMessages([]); setEstimates([]);
+  };
 
   // Update users (e.g. customer saved brands)
   const handleUpdateUsers = (updatedUsers) => {
@@ -214,13 +271,29 @@ function App() {
     showToast('Production cycles updated', 'success');
   };
 
+  if (!authChecked) {
+    return <div className="min-h-screen" style={{ backgroundColor: '#ECEAE4' }} />;
+  }
+  if (!me) {
+    return <window.uBMS.LoginScreen onSignedIn={(m) => setMe(m)} />;
+  }
+  if (me.mustChange || changingPassword) {
+    return (
+      <window.uBMS.ChangePasswordScreen
+        me={me}
+        forced={me.mustChange}
+        onDone={(m) => { setChangingPassword(false); setMe(m); showToast('Password saved', 'success'); }}
+        onCancel={me.mustChange ? null : () => setChangingPassword(false)}
+      />
+    );
+  }
   if (loading || !activePersona) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-stone-800" style={{ backgroundColor: '#F9F8F5' }}>
-        <div className="w-12 h-12 rounded-2xl bg-blue-600 animate-spin flex items-center justify-center font-bold text-lg mb-4 text-white shadow-md shadow-blue-500/20">
+        <div className="w-12 h-12 rounded-2xl bg-slate-900 animate-pulse flex items-center justify-center font-bold text-lg mb-4 text-white">
           Ω
         </div>
-        <p className="text-sm font-semibold tracking-wide text-stone-600">Loading uBMS Enterprise Suite...</p>
+        <p className="text-sm font-semibold tracking-wide text-stone-600">Loading uBMS…</p>
       </div>
     );
   }
@@ -233,14 +306,15 @@ function App() {
       {/* Floating White Sidebar Strip (from video reference Dashboard.mp4) */}
       <window.uBMS.LeftSidebarStrip
         currentPortal={currentPortal}
-        setPortal={setPortal}
+        me={me}
+        onSignOut={handleSignOut}
+        onChangePassword={() => setChangingPassword(true)}
         currentTab={currentPortal === 'customer' ? customerTab : adminTab}
         onTabChange={(tab) => {
           if (currentPortal === 'customer') setCustomerTab(tab);
           else setAdminTab(tab);
         }}
         activePersona={activePersona}
-        setActivePersona={setActivePersona}
         users={users}
         orders={orders}
       />
@@ -265,18 +339,19 @@ function App() {
         ))}
       </div>
 
-      {/* Main OMS Header (shown on secondary enterprise pages) */}
-      {!isDashboardMode && (
+      {/* Main header (on the dashboard it is only shown on phones, for the menu) */}
+      {(
         <window.uBMS.Header
+          mobileOnly={isDashboardMode}
           currentPortal={currentPortal}
-          setPortal={setPortal}
+          me={me}
           activePersona={activePersona}
-          setActivePersona={setActivePersona}
-          users={users}
-          orders={orders}
+          onSignOut={handleSignOut}
+          onChangePassword={() => setChangingPassword(true)}
+          onNavigate={(tab) => (isCustomer ? setCustomerTab(tab) : setAdminTab(tab))}
+          canPlaceOrder={isCustomer || canDo('orders.create')}
           onNewOrderClick={() => {
-            setPortal('customer');
-            setCustomerTab('place_order');
+            if (isCustomer) setCustomerTab('place_order'); else setAdminTab('place_order');
           }}
         />
       )}
@@ -285,7 +360,7 @@ function App() {
       <main className={`flex-1 max-w-[1750px] w-full mx-auto px-4 sm:px-6 lg:px-8 ${isDashboardMode ? 'pt-3 pb-8' : 'py-6'}`}>
         {currentPortal === 'customer' ? (
           <window.uBMS.CustomerPortal
-            customer={activePersona.isCustomer ? activePersona : users.customers[0]}
+            customer={activePersona}
             currentTab={customerTab}
             onTabChange={setCustomerTab}
             orders={orders}
@@ -306,7 +381,10 @@ function App() {
           />
         ) : (
           <window.uBMS.AdminPortal
-            currentMember={!activePersona.isCustomer ? activePersona : users.team[0]}
+            currentMember={activePersona}
+            me={me}
+            showToast={showToast}
+            reload={() => loadAll(true)}
             currentTab={adminTab}
             onTabChange={setAdminTab}
             orders={orders}
@@ -360,10 +438,10 @@ function App() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono font-bold text-[11px]">
-              v2.7 beta
+              v4.0
             </span>
             <span className="text-stone-500 text-[11px]">
-              &bull; Warm Ivory Paper Theme
+              &bull; Signed in as {me.name} ({me.roleLabel})
             </span>
           </div>
         </div>

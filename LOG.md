@@ -4,6 +4,43 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-01] — Version 4.0
+
+### 🔐 Real backend, logins and role-based access
+- **Node.js + SQLite server** (`server/`) replaces `server.ps1` + JSON files. No npm install needed (Node 22.13+ has SQLite built in). On first run all `data/*.json` files are imported into `server-data/ubms.db` (the broken `inventory.json` `{value, Count}` shape is handled).
+- **Logins** for every staff member and customer are created on first run with temporary passwords (`server-data/FIRST_LOGIN_PASSWORDS.txt`); everyone must set their own at first sign-in. Passwords hashed with scrypt; HttpOnly session cookie; lockout after 8 failed attempts; cross-site write protection header.
+- **10 roles** (`server/roles.js`): owner, manager, accountant, sales, production supervisor, operator, handwork supervisor, karigar, dispatch, staff, plus customer. Menus are filtered per role (`js/data.js`) and the server checks every read and write (`server/access.js`). Customers receive only their own orders (without internal notes), finalized bills and payments.
+- **No more lost saves**: the browser now sends only changed fields per record (`/api/sync`); the server merges them into the latest version inside a transaction. Creating a record whose number already exists is refused.
+- `DataService.createOrder` was referenced by the order studios but never defined; it now calls `/api/orders/create`, which issues the sequential `TGRSnn-ORD-YYYY-ABCnn` / `ABCnn` IDs on the server.
+- The `data/` folder and the database are no longer served to the browser.
+- Persona switcher removed from the header and sidebar; replaced by an account menu (change password, sign out) and a phone menu.
+
+### ⚙️ Automated order flow
+- `server/workflow.js` works out each order's stage after every change: Approved → Paper Cutting → Printing → Punching → Handwork (only items with dori/plastic) → Ready to Dispatch → Dispatched → Delivered. Stage moves are written to the customer timeline.
+- Handwork batches are created automatically when all job cards of an item finish punching.
+- Dispatching an order creates a **draft bill** with the dispatched quantity, order rate and item image (Billing → Auto Bills to Review); finalizing makes it visible to the customer.
+- Customer order register shows a stage bar; new **Live Order Pipeline** board for staff.
+- Job cards now record `itemIndex`; "Start Production" opens the new Production Floor.
+
+### 🏭 Production, handwork and costing
+- **Production Floor**: entries per step with crew (minimum crew per step: cutting 1, printing 3, punching 2; supervisor override with reason), start/finish time or start/stop timer, good and waste sheets (waste can be calculated automatically). Cutting deducts paper sheets from the catalog.
+- **Production Costing Register**: paper (sheets × sheet rate) + other material + labour (hours × sum of crew hourly cost, from each person's monthly salary / working days / shift hours, or daily wage / shift hours). Per job and per order, CSV export.
+- **Handwork**: pieces per karigar, piece rates from settings, wages mirrored to the payroll piece-rate ledger. **Handwork Costing Register** kept separate from production cost.
+
+### 💰 Accounting
+- Overview & P&L, expenses (15 categories), vendors and supplier bills with payments (paper lines linked to a catalog add stock and can update the sheet rate), cash & bank book with opening balances, profit per order, GST summary.
+
+### 📱 Staff phone app and QR punch
+- `/staff`: installable phone app (manifest + service worker), plain JavaScript for speed. Punch by scanning the factory QR (BarcodeDetector or jsQR), own attendance and pay for this and last month, production and handwork entries for those roles.
+- `/gate`: QR that changes every 30 s (HMAC token valid ~2 min); location checked against the factory position and allowed distance; optional printable fixed QR. Punches fill the existing daily attendance register (check-in/out, hours, overtime, late, half day).
+
+### 🧰 Other
+- `css/tailwind.css` built from the code so pages stay styled without internet (Tailwind CDN still used when online).
+- `start-ubms.bat`, `start-tunnel.bat` (Cloudflare quick tunnel), `server.ps1` now starts the Node server; daily database backups (14 kept) and "Back up now".
+- `npm test`: 19 end-to-end tests covering roles, concurrency, the full order flow, costing, handwork, dispatch/billing, QR punch, accounting and user management.
+
+---
+
 ## [2026-11-21] — Version 3.11
 
 ### 💰 Unified Outstanding Ledger: Unpaid & Partial Bills, Payments on Account & Net Settlement

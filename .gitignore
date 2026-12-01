@@ -14,3 +14,7 @@ Desktop.ini
 .idea/
 data_backup_before_reset/
 scratch/
+
+# uBMS database, backups and first-run passwords (never commit)
+server-data/
+node_modules/

@@ -157,9 +157,13 @@ function AdminPortal({
   onOpenInvoice, 
   defaultTab = 'dashboard',
   currentTab,
-  onTabChange
+  onTabChange,
+  me,
+  showToast,
+  reload
 }) {
   const [internalTab, setInternalTab] = React.useState(defaultTab);
+  const canDo = (...perms) => !!(me && perms.some(p => (me.permissions || []).includes(p)));
   const activeTab = currentTab !== undefined ? currentTab : internalTab;
   const setActiveTab = (tab) => {
     setInternalTab(tab);
@@ -871,6 +875,7 @@ function AdminPortal({
           createdJobs.push({
             jobId: finalJobId,
             jobNumber: finalJobId,
+            itemIndex: itemIdx,
             customerOrderId: custOrdCode,
             image: finalImage,
             date: finalDate,
@@ -962,7 +967,7 @@ function AdminPortal({
     setProdModalOrders(null);
     setProdSheetAllocations({});
     setSelectedOrderIds([]);
-    setActiveTab('production');
+    setActiveTab('prod_floor');
   };
 
   // --- MODULE 1: PRODUCTION ORDER STUDIO (ADMIN ON-BEHALF) STATE ---
@@ -3041,6 +3046,7 @@ function AdminPortal({
 
           {/* Right: Quick actions & expand toggle */}
           <div className="flex items-center space-x-2 shrink-0">
+            {canDo('orders.create') && (
             <button
               onClick={() => setActiveTab('place_order')}
               className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-medium shadow-xs transition-all flex items-center space-x-1"
@@ -3048,6 +3054,7 @@ function AdminPortal({
             >
               <span>+ Order</span>
             </button>
+            )}
 
             <button
               onClick={() => setBannerMinimized(false)}
@@ -3086,18 +3093,22 @@ function AdminPortal({
             </div>
 
             <div className="flex items-center space-x-2">
+              {canDo('orders.create') && (
               <button
                 onClick={() => setActiveTab('place_order')}
                 className="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
               >
                 <span>+ Book Order</span>
               </button>
+              )}
+              {canDo('inventory.manage') && (
               <button
                 onClick={() => setActiveTab('label_config')}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1 border border-slate-200"
               >
                 <span>Paper &amp; Types</span>
               </button>
+              )}
             </div>
           </div>
 
@@ -3123,6 +3134,22 @@ function AdminPortal({
           </div>
         </div>
       ))}
+
+      {/* New modules (production floor, handwork, dispatch, accounting, settings, my work) */}
+      {window.uBMS.isModuleTab && window.uBMS.isModuleTab(activeTab) && (
+        <window.uBMS.ModuleRouter
+          tab={activeTab}
+          setTab={setActiveTab}
+          me={me}
+          orders={orders}
+          invoices={invoices}
+          catalogs={catalogs}
+          users={users}
+          showToast={showToast}
+          reload={reload}
+          onOpenInvoice={onOpenInvoice}
+        />
+      )}
 
       {/* MODULE 0: DASHBOARD V18 & PROFILE (Exact Replica of Video UI) */}
       {(activeTab === 'dashboard' || activeTab === 'profile') && (
@@ -5078,7 +5105,7 @@ function AdminPortal({
                                 <div className="flex flex-col items-center gap-1.5 w-full max-w-[150px]">
                                   <button
                                     type="button"
-                                    onClick={() => setActiveTab('production')}
+                                    onClick={() => setActiveTab('prod_floor')}
                                     className="w-full px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors flex items-center justify-center space-x-1"
                                     title="View this job in production flow"
                                   >

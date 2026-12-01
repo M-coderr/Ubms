@@ -1,20 +1,18 @@
-﻿// Left Floating White Navigation Strip (Two-Tier Hierarchy: Level 1 Module Groups)
+// Left Floating White Navigation Strip (Two-Tier Hierarchy: Level 1 Module Groups)
 window.uBMS = window.uBMS || {};
 
 function LeftSidebarStrip({
   currentPortal,
-  setPortal,
+  me,
+  onSignOut,
+  onChangePassword,
   currentTab,
   onTabChange,
   activePersona,
-  setActivePersona,
   users,
   orders
 }) {
   const [showPersonaPopover, setShowPersonaPopover] = React.useState(false);
-
-  const teamMembers = users?.team || [];
-  const customers = users?.customers || [];
 
   // Determine active group ID from the current tab
   const activeGroupId = currentPortal === 'customer'
@@ -126,7 +124,18 @@ function LeftSidebarStrip({
     }
   ];
 
-  const currentGroupsList = currentPortal === 'customer' ? customerNavGroups : adminNavGroups;
+  const extraIcon = (d) => (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+  );
+  const ICONS = Object.fromEntries(adminNavGroups.map(g => [g.id, g.icon]));
+  ICONS.mywork = extraIcon(<><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></>);
+  ICONS.handwork = extraIcon(<><path d="M18 11V6a2 2 0 0 0-4 0v5" /><path d="M14 10V4a2 2 0 0 0-4 0v6" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4L3.4 16a2 2 0 0 1 2.8-2.8L8 15" /></>);
+  ICONS.dispatch = extraIcon(<><rect x="1" y="3" width="15" height="13" /><polygon points="16 8 20 8 23 11 23 16 16 16 16 8" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></>);
+  ICONS.accounting = extraIcon(<><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>);
+  ICONS.settings = extraIcon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>);
+  const permittedAdminGroups = (window.uBMS.ADMIN_NAV_GROUPS || []).map(g => ({ id: g.id, label: g.label, icon: ICONS[g.id] || ICONS.dashboard }));
+
+  const currentGroupsList = currentPortal === 'customer' ? customerNavGroups : permittedAdminGroups;
 
   const handleGroupSelect = (groupId) => {
     const groups = currentPortal === 'customer'
@@ -226,68 +235,18 @@ function LeftSidebarStrip({
             Profile ({activePersona?.name || 'User'})
           </div>
 
-          {/* Quick Persona & Portal Switcher Popover */}
+          {/* Account menu */}
           {showPersonaPopover && (
             <div className="absolute left-full bottom-0 ml-3 w-60 bg-white border border-stone-200 rounded-2xl shadow-2xl p-3 z-50 text-stone-800 animate-fade-in">
-              <div className="flex items-center justify-between pb-2 border-b border-stone-100 mb-2">
-                <span className="text-[11px] font-bold text-stone-800">Switch Persona &amp; Portal</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowPersonaPopover(false);
-                  }}
-                  className="text-stone-400 hover:text-stone-800 text-xs px-1"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Portal Toggle */}
-              <div className="flex items-center bg-stone-100 p-0.5 rounded-lg mb-2 text-[10px] font-bold">
-                <button
-                  onClick={() => {
-                    setPortal('customer');
-                    if (!activePersona?.isCustomer && customers.length > 0) setActivePersona({ ...customers[0], isCustomer: true });
-                  }}
-                  className={`flex-1 py-1 rounded-md transition-all ${currentPortal === 'customer' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'}`}
-                >
-                  Customer
-                </button>
-                <button
-                  onClick={() => {
-                    setPortal('admin');
-                    if (activePersona?.isCustomer && teamMembers.length > 0) setActivePersona({ ...teamMembers[0], isCustomer: false });
-                  }}
-                  className={`flex-1 py-1 rounded-md transition-all ${currentPortal === 'admin' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'}`}
-                >
-                  Admin
-                </button>
-              </div>
-
-              <div className="space-y-1 max-h-48 overflow-y-auto">
-                <div className="text-[9px] uppercase font-bold text-stone-400 px-2 py-0.5">
-                  {currentPortal === 'customer' ? 'Customers' : 'Team Members'}
+              <div className="flex items-start justify-between pb-2 border-b border-stone-100 mb-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-stone-900 truncate">{me?.name}</div>
+                  <div className="text-[10px] text-stone-500 truncate">{me?.roleLabel} &bull; {me?.username}</div>
                 </div>
-                {(currentPortal === 'customer' ? customers : teamMembers).map(p => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setActivePersona({ ...p, isCustomer: currentPortal === 'customer' });
-                      setShowPersonaPopover(false);
-                    }}
-                    className={`w-full text-left px-2 py-1 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                      activePersona?.id === p.id
-                        ? 'bg-stone-900 text-white font-bold'
-                        : 'text-stone-700 hover:bg-stone-100'
-                    }`}
-                  >
-                    <span className="truncate">{p.name}</span>
-                    <span className="text-[10px] opacity-75 font-mono truncate ml-1">{p.company || p.roleLabel || p.role}</span>
-                  </button>
-                ))}
+                <button type="button" onClick={(e) => { e.stopPropagation(); setShowPersonaPopover(false); }} className="text-stone-400 hover:text-stone-800 text-xs px-1" aria-label="Close">✕</button>
               </div>
+              <button type="button" onClick={() => { setShowPersonaPopover(false); onChangePassword && onChangePassword(); }} className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-stone-700 hover:bg-stone-100">Change password</button>
+              <button type="button" onClick={() => { setShowPersonaPopover(false); onSignOut && onSignOut(); }} className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-rose-700 hover:bg-rose-50 font-semibold">Sign out</button>
             </div>
           )}
         </div>

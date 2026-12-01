@@ -865,14 +865,14 @@ function AttendancePayrollSection({
           📊 Monthly Reports (Late &amp; OT)
         </button>
         <button
-          onClick={() => setActiveTab('mobile_punch_terminal')}
+          onClick={() => setActiveTab('punch_qr')}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'mobile_punch_terminal'
               ? 'bg-slate-900 text-white shadow-xs'
               : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
           }`}
         >
-          📱 Android App &amp; Terminal
+          📱 QR Punch Setup
         </button>
       </div>
 

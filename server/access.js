@@ -1,0 +1,255 @@
+'use strict';
+// Who may read / write which records, and the per-record sync used by the
+// existing screens. The browser sends only the fields it changed; the server
+// merges them into the latest stored version, so simultaneous edits by
+// different people to different fields both survive.
+
+const db = require('./db');
+const { can } = require('./roles');
+const { httpError } = require('./auth');
+
+// ---------------------------------------------------------------------------
+// Read / write policy per collection (staff). Customers are handled separately.
+// ---------------------------------------------------------------------------
+const ANY_STAFF = '*';
+const POLICY = {
+  orders:            { read: ['orders.view', 'production.view', 'dispatch.manage', 'billing.view', 'handwork.view'],
+                       write: ['orders.create', 'orders.edit', 'orders.approve', 'production.plan', 'dispatch.manage', 'billing.manage'] },
+  production:        { read: ['production.view', 'production.costing', 'handwork.view', 'dispatch.manage'],
+                       write: ['production.plan', 'production.update', 'handwork.update', 'dispatch.manage'] },
+  invoices:          { read: ['billing.view', 'accounting.view'], write: ['billing.manage'] },
+  payments:          { read: ['billing.view', 'accounting.view'], write: ['billing.manage'] },
+  estimates:         { read: ['orders.view'], write: ['orders.create', 'orders.edit'] },
+  messages:          { read: ['orders.view'], write: ['orders.view'] },
+  products:          { read: ANY_STAFF, write: ['inventory.manage', 'settings.manage'] },
+  label_types:       { read: ANY_STAFF, write: ['inventory.manage', 'settings.manage'] },
+  catalogs:          { read: ANY_STAFF, write: ['inventory.manage', 'settings.manage'] },
+  production_cycles: { read: ANY_STAFF, write: ['production.plan', 'settings.manage'] },
+  inventory:         { read: ['inventory.view', 'production.update', 'production.plan'],
+                       write: ['inventory.manage', 'production.update', 'production.plan'] },
+  'users.team':      { read: ANY_STAFF, write: ['users.manage', 'payroll.manage'] },
+  'users.customers': { read: ['orders.view', 'billing.view', 'accounting.view', 'users.manage', 'orders.create'],
+                       write: ['users.manage', 'orders.create', 'orders.edit', 'billing.manage'] },
+  'payroll.shifts':          { read: ['payroll.view'], write: ['payroll.manage'] },
+  'payroll.staffSummary':    { read: ['payroll.view'], write: ['payroll.manage'] },
+  'payroll.dailyAttendance': { read: ['payroll.view'], write: ['payroll.manage'] },
+  'payroll.pieceRateLedger': { read: ['payroll.view'], write: ['payroll.manage'] },
+  'payroll.loans':           { read: ['payroll.view'], write: ['payroll.manage'] },
+  // New modules: readable here, written only through their own APIs.
+  production_logs:   { read: ['production.view', 'production.costing'], write: [] },
+  handwork:          { read: ['handwork.view', 'handwork.costing', 'production.view', 'dispatch.manage'], write: [] },
+  handwork_logs:     { read: ['handwork.view', 'handwork.costing'], write: [] },
+  dispatches:        { read: ['dispatch.manage', 'orders.view', 'billing.view'], write: [] },
+  punches:           { read: ['payroll.view'], write: [] },
+  vendors:           { read: ['accounting.view'], write: [] },
+  expenses:          { read: ['accounting.view'], write: [] },
+  purchases:         { read: ['accounting.view'], write: [] },
+  cash_book:         { read: ['accounting.view'], write: [] },
+  settings:          { read: ANY_STAFF, write: [] },
+};
+
+function staffCan(ctx, list) {
+  if (list === ANY_STAFF) return !ctx.isCustomer;
+  return !ctx.isCustomer && can(ctx, ...list);
+}
+
+// Fields a customer may change on their own order while it awaits approval.
+const CUSTOMER_ORDER_FIELDS = new Set([
+  'items', 'customerNotes', 'subtotal', 'tax', 'shipping', 'total', 'timeline', 'tracking', 'expectedDelivery', 'status', 'cancelReason',
+]);
+const INTERNAL_ORDER_FIELDS = ['internalNotes', 'assignedTo', 'adminReview', 'costing'];
+
+// What a customer is allowed to see of an order.
+function customerOrderView(order) {
+  const o = { ...order };
+  for (const f of INTERNAL_ORDER_FIELDS) delete o[f];
+  if (Array.isArray(o.timeline)) o.timeline = o.timeline.filter(t => !t.internal);
+  if (Array.isArray(o.items)) {
+    o.items = o.items.map(it => {
+      const c = { ...it };
+      delete c.internalRateNote;
+      return c;
+    });
+  }
+  return o;
+}
+
+// ---------------------------------------------------------------------------
+// Reads
+// ---------------------------------------------------------------------------
+function readCollection(ctx, coll) {
+  if (ctx.isCustomer) return readForCustomer(ctx, coll);
+  const pol = POLICY[coll];
+  if (!pol || !staffCan(ctx, pol.read)) return null;
+  let rows = db.list(coll);
+  if (coll === 'settings') rows = rows.map(redactSettings);
+  return rows;
+}
+
+function redactSettings(s) {
+  if (s.id !== 'punch') return s;
+  return { ...s, sites: (s.sites || []).map(({ secret, ...rest }) => rest) };
+}
+
+function readForCustomer(ctx, coll) {
+  const me = ctx.profileId;
+  switch (coll) {
+    case 'orders': return db.list('orders').filter(o => o.customerId === me).map(customerOrderView);
+    case 'invoices': return db.list('invoices').filter(i => i.customerId === me && i.status !== 'draft');
+    case 'payments': return db.list('payments').filter(p => p.customerId === me);
+    case 'estimates': return db.list('estimates').filter(e => e.customerId === me);
+    case 'messages': return db.list('messages').filter(m => m.threadId === me);
+    case 'products': case 'label_types': case 'catalogs': case 'production_cycles':
+      return db.list(coll);
+    case 'users.customers': return db.list('users.customers').filter(c => c.id === me);
+    case 'users.team':
+      // account manager names only
+      return db.list('users.team').map(t => ({ id: t.id, name: t.name, roleLabel: t.roleLabel, avatar: t.avatar }));
+    default: return null;
+  }
+}
+
+// Legacy GET /api/{name}: object collections are reassembled.
+function readLegacy(ctx, name) {
+  if (db.OBJECT_COLLECTIONS[name]) {
+    const out = {};
+    let any = false;
+    for (const part of db.OBJECT_COLLECTIONS[name]) {
+      const rows = readCollection(ctx, `${name}.${part}`);
+      out[part] = rows || [];
+      if (rows) any = true;
+    }
+    return any ? out : null;
+  }
+  if (!db.COLLECTIONS[name]) return undefined;
+  return readCollection(ctx, name);
+}
+
+// ---------------------------------------------------------------------------
+// Writes
+// ---------------------------------------------------------------------------
+const STATUS_PERMS = {
+  pending: ['orders.edit', 'orders.create', 'orders.approve'],
+  placed: ['orders.edit', 'orders.create', 'orders.approve'],
+  approved: ['orders.approve'], confirmed: ['orders.approve'],
+  rejected: ['orders.approve'], cancelled: ['orders.approve'],
+  in_production: ['production.plan', 'orders.approve'],
+  ready_dispatch: ['production.update', 'production.plan', 'handwork.update', 'dispatch.manage'],
+  shipped: ['dispatch.manage'], delivered: ['dispatch.manage'],
+};
+
+function changedKeys(before, after) {
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  return [...keys].filter(k => JSON.stringify((before || {})[k]) !== JSON.stringify((after || {})[k]));
+}
+
+// Throws an httpError if ctx may not turn `before` into `after`.
+function guard(ctx, coll, before, after, isDelete = false) {
+  if (ctx.isCustomer) return guardCustomer(ctx, coll, before, after, isDelete);
+  const pol = POLICY[coll];
+  if (!pol || !staffCan(ctx, pol.write)) throw httpError(403, `Your role cannot change ${coll}`);
+  if (coll === 'orders' && !isDelete) {
+    const from = before ? before.status : null;
+    const to = after.status;
+    if (to !== from && to && STATUS_PERMS[to] && !can(ctx, ...STATUS_PERMS[to])) {
+      throw httpError(403, `Your role cannot move an order to "${to}"`);
+    }
+  }
+  if (isDelete && ['orders', 'invoices', 'payments'].includes(coll) && ctx.role !== 'owner') {
+    throw httpError(403, 'Only the owner can delete orders, invoices or payments');
+  }
+}
+
+function guardCustomer(ctx, coll, before, after, isDelete) {
+  const me = ctx.profileId;
+  if (isDelete) throw httpError(403, 'Customers cannot delete records');
+  switch (coll) {
+    case 'orders': {
+      if (!before) throw httpError(403, 'Place new orders through the order form');
+      if (before.customerId !== me || after.customerId !== me) throw httpError(403, 'Not your order');
+      if (!['pending', 'placed'].includes(before.status)) throw httpError(403, 'This order is already approved and can no longer be changed');
+      const bad = changedKeys(before, after).filter(k => !CUSTOMER_ORDER_FIELDS.has(k));
+      if (bad.length) throw httpError(403, `Customers cannot change: ${bad.join(', ')}`);
+      if (after.status !== before.status && after.status !== 'cancelled') throw httpError(403, 'Customers can only cancel a pending order');
+      return;
+    }
+    case 'messages':
+      if ((after.threadId) !== me) throw httpError(403, 'Not your conversation');
+      return;
+    case 'estimates':
+      if (after.customerId !== me || (before && before.customerId !== me)) throw httpError(403, 'Not your estimate');
+      return;
+    case 'users.customers': {
+      if (!before || before.id !== me) throw httpError(403, 'Not your profile');
+      const bad = changedKeys(before, after).filter(k => !['brands', 'phone', 'address', 'savedBrands'].includes(k));
+      if (bad.length) throw httpError(403, `Customers cannot change: ${bad.join(', ')}`);
+      return;
+    }
+    default:
+      throw httpError(403, `Customers cannot change ${coll}`);
+  }
+}
+
+function merge(current, set = {}, unset = []) {
+  const next = { ...(current || {}), ...set };
+  for (const k of unset) delete next[k];
+  return next;
+}
+
+// Apply a batch of changes from a browser. Each record is checked and saved on
+// its own; a refused record does not block the others.
+//   changes: [{ coll, upserts: [{ id, set, unset }], deletes: [id] }]
+function applySync(ctx, changes, afterWrite) {
+  const rejected = [];
+  const touched = [];
+  db.tx(() => {
+    for (const ch of changes || []) {
+      const coll = ch.coll;
+      if (!db.COLLECTIONS[coll]) { rejected.push({ coll, reason: 'Unknown collection' }); continue; }
+      for (const up of ch.upserts || []) {
+        try {
+          const id = String(up.id);
+          const before = db.get(coll, id);
+          if (up.isNew && before && JSON.stringify(before) !== JSON.stringify({ ...before, ...(up.set || {}) })) {
+            // someone else already created a record with this number
+            throw httpError(409, `${id} already exists (created by someone else). Refresh and try again.`);
+          }
+          const set = { ...(up.set || {}) };
+          let after = merge(before, set, up.unset);
+          if (ctx.isCustomer && coll === 'orders' && before) after = keepInternalTimeline(before, after);
+          if (db.keyOf(coll, after) !== id) throw httpError(400, 'Record id cannot be changed');
+          if (before && JSON.stringify(before) === JSON.stringify(after)) continue;
+          guard(ctx, coll, before, after);
+          db.put(coll, after, ctx.username);
+          touched.push({ coll, id, before, after });
+        } catch (e) {
+          rejected.push({ coll, id: up.id, status: e.status || 500, reason: e.message });
+        }
+      }
+      for (const id of ch.deletes || []) {
+        try {
+          const before = db.get(coll, id);
+          if (!before) continue;
+          guard(ctx, coll, before, null, true);
+          db.remove(coll, id, ctx.username);
+          touched.push({ coll, id, before, after: null });
+        } catch (e) {
+          rejected.push({ coll, id, status: e.status || 500, reason: e.message });
+        }
+      }
+    }
+    if (afterWrite && touched.length) afterWrite(ctx, touched);
+  });
+  return { rev: db.currentRev(), rejected, saved: touched.length };
+}
+
+// Customers never receive internal timeline entries, so when a customer saves
+// a timeline the hidden entries must be carried over.
+function keepInternalTimeline(before, after) {
+  if (!Array.isArray(after.timeline) || !Array.isArray(before.timeline)) return after;
+  const hidden = before.timeline.filter(t => t.internal);
+  if (!hidden.length) return after;
+  return { ...after, timeline: [...hidden, ...after.timeline.filter(t => !t.internal)] };
+}
+
+module.exports = { POLICY, readCollection, readLegacy, applySync, guard, customerOrderView, changedKeys, merge };
