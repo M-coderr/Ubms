@@ -1,11 +1,17 @@
 # Project Status — uBMS
 
-**Current Status**: 🟢 Active Development / Production-Ready Beta  
-**Branch**: `beta`  
+**Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
+**Branch**: `claude/sharp-maxwell-5t0ixr` (to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 3.11  
-**Last Updated**: November 21, 2026  
-**Local Server**: `http://localhost:8080/` (PowerShell HTTP Daemon)
+**Version**: 4.3  
+**Last Updated**: December 3, 2026  
+**Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
+
+## Project Aim
+
+One system for the whole factory, used by everyone with role-based access:
+**Orders → Approval → Production (cutting, printing, punching) → Handwork → Dispatch → Billing → Accounting**, plus **Payroll with mobile QR punch**.
+Orders move between stages automatically; customers see only the current stage; every job has a production cost (paper + material + labour) and handwork is costed separately.
 
 ---
 
@@ -24,9 +30,39 @@
 | | Bespoke uBMS Visual Language | ✅ Complete | Unique manufacturing-oriented terminology, zero SaaS clone copycat elements |
 | | Responsive Layout | ✅ Complete | Fluid 2-column studio grid and mobile-friendly viewports |
 | | Two-Tier Navigation System | ✅ Complete | Level 1 Module Groups on Left Sidebar + Level 2 Dynamic Sub-Tabs on Top Bar |
-| **Persona & Auth** | Real Internal Personas | ✅ Complete | Meet (Super Admin), Parth (Admin), Niraj (Admin), Kanu (Printing), Shivakant (Punching), Sumit (Dori Plastic) |
-| | Real Customer Accounts | ✅ Complete | MG Creation (`MGC`), Aariya Creation (`ARC`), TagX (`TGX`), D Tag (`DTAG`) |
-| | Switcher Header | ✅ Complete | One-click role/customer profile switching without re-login |
+| **Backend & Security (v4.0)** | Node.js + SQLite server | ✅ Complete | `server/`: per-record storage, transactions, daily backups, first-run import of `data/*.json` |
+| | Logins & sessions | ✅ Complete | Own username/password per person (scrypt), forced change of temporary password, 30-day sessions, brute-force lockout |
+| | Role-based access | ✅ Complete | 10 roles (`server/roles.js`); menus filtered per role; server checks every read and write; customers see only their own data |
+| | No lost saves | ✅ Complete | Browser sends only changed fields; server merges per field; duplicate new IDs refused |
+| | Users & Access screen | ✅ Complete | Create logins, change roles, reset passwords, disable logins, add staff/customers |
+| | Persona switcher | ❌ Removed | Replaced by real sign-in |
+| **Automated Flow (v4.0)** | Stage engine | ✅ Complete | Pending → Approved → Cutting → Printing → Punching → Handwork → Ready → Dispatched → Delivered, derived on the server after each change |
+| | Customer stage tracker | ✅ Complete | Customers see the stage bar on their order register; internal notes/costs never sent to them |
+| | Live Order Pipeline | ✅ Complete | Board of all open orders by stage |
+| **Production (v4.0)** | Production Floor | ✅ Complete | Step entries with crew (min crew per step), start/finish time or timer, good/waste sheets, auto waste, paper stock deducted at cutting |
+| | Costing Register | ✅ Complete | Paper + material + labour (hours × crew hourly cost from salary) per job and per order; CSV export |
+| **Handwork (v4.0)** | Auto batches & entries | ✅ Complete | Batch per item with dori/plastic once its cards are punched; pieces per karigar; piece wages to payroll |
+| | Handwork Costing | ✅ Complete | Separate from production; labour + material vs. charged to customer |
+| **Dispatch & Billing (v4.0)** | Dispatch queue | ✅ Complete | Carrier, LR no., packages, quantity sent; mark delivered |
+| | Auto bill on dispatch | ✅ Complete | Draft invoice with item images and dispatched qty; review & finalize; customers see only final bills |
+| **Accounting (v4.0)** | Overview & P&L | ✅ Complete | Sales, purchases, expenses by category, salaries, handwork wages, net profit |
+| | Expenses, Purchases & Vendors | ✅ Complete | Supplier bills with payments; paper lines add catalog stock |
+| | Cash & Bank Book | ✅ Complete | Receipts, expenses, supplier payments, salaries, manual entries with running balance |
+| | Profit per Order, GST Summary | ✅ Complete | Billed value − production − handwork cost; output vs input GST |
+| **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), QR backup, dedicated kiosk login |
+| | Face Registration | ✅ Complete | Consent, 5 guided samples, same-face and look-alike checks, delete face data |
+| | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
+| **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
+| | Month close | ✅ Complete | Missed-punch fixes required, approve & lock, mark paid, advances + loan EMIs (max 50%) recovered, cash book posting, payslips |
+| | Employees & salary history (v4.3) | ✅ Complete | Joining date, bank/UPI, effective-dated salary changes paid day by day |
+| | Leave & staff requests (v4.3) | ✅ Complete | Quotas pro-rated for joiners, phone requests, HR approval, punch corrections, missed-punch reminders |
+| | Full & final settlement (v4.3) | ✅ Complete | Wages to last day, leave encashment, loan/advance recovery, login and face closed, letter |
+| | Change history (v4.3) | ✅ Complete | All payroll-related changes with who/when |
+| | Sandwich rule (v4.3) | ✅ Complete | Setting, off by default |
+| | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
+| | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
+| **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; QR scan punch; my pay (this & last month); production and handwork entries |
+| | Gate QR screen `/gate` | ✅ Complete | QR changes every 30 s; GPS distance check; printable fixed QR as backup |
 | **Customer Portal** | Production Order Studio | ✅ Complete | Bespoke garment accessory order workshop: Specification Sheet + Visual Proof Canvas & Job Ticket |
 | | Edit Manufacturing Order Parity | ✅ Complete | Full feature parity in Edit Modal: PaperCatalogCombobox (30 papers), Product Size, 1/2/3 PC tag layers, PU Leather specs, 3-way Fasteners (None/Reg/Custom), artwork upload, and notes |
 | | Fastener Rates Decoupled | ✅ Complete | Hidden fastener rates on place order; clean None / Regular / Custom options |
@@ -73,6 +109,29 @@
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.3 — December 3, 2026
+- Employees screen (profile, bank/UPI, salary history), leave management, punch corrections and reminders, full & final settlement, change history, sandwich-rule setting.
+- Old payroll UI removed; attendance dashboard now shows today only.
+- 36 automated tests.
+
+### Version 4.2 — December 3, 2026
+- Payroll Reports: employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary (CSV and print/PDF). Replaces the old Monthly Reports tab.
+
+### Version 4.1 — December 3, 2026
+- Face punch kiosk for the gate tablet (`/kiosk`) with registration, consent, blink check, snapshots and accuracy report.
+- New payroll engine with the agreed rules, overtime approvals, salary advances, holidays, month approve/lock/pay and payslips; accounts get salaries, advances and staff loans.
+- 28 automated tests (`npm test`), plus a browser test of recognition with sample faces.
+
+### Version 4.0 — December 1, 2026
+- New Node.js + SQLite server replaces the PowerShell/JSON server; existing data imported on first run.
+- Real sign-in with roles; persona switcher removed; server-side permission checks on all data.
+- Automated order stages from approval to dispatch; customer stage tracker; live pipeline.
+- Production Floor with crew/time/count entries and the production Costing Register.
+- Handwork batches, entries and Handwork Costing; dispatch queue; draft bills created on dispatch.
+- Accounting: P&L, expenses, purchases & vendors, cash & bank book, profit per order, GST summary.
+- Staff phone app with QR punch (rotating gate code + location check) and own payslip.
+- Offline stylesheet (`css/tailwind.css`), start scripts for Windows and the tunnel, daily backups, end-to-end tests (`npm test`).
 
 *(For the complete date-wise changelog since project inception, see [LOG.md](LOG.md))*
 
@@ -351,8 +410,17 @@
 
 ## Active Roadmap & Upcoming Enhancements
 
-- [ ] **Production Stage Tracking**: Operator step-by-step sheet progression from sheet loading to offset printing, die-cutting, dori threading, and packing.
-- [ ] **Automated PDF Export**: Client-side direct PDF generation via html2canvas / jspdf fallback.
-- [ ] **SMS / WhatsApp Status Alerts**: Webhook notification triggers on production stage transitions.
-- [ ] **Barcode / QR Code Generation**: Printable job-card tracking slips for machine operators.
-- [ ] **Export to Excel / CSV**: One-click download for Outstanding Ledgers and Daily Production Sheets.
+- [x] **Production Stage Tracking**: step entries with crew, time and counts (v4.0).
+- [x] **Export to CSV**: costing registers and profit per order (v4.0).
+- [ ] **Precompile the React code**: the browser currently compiles ~23k lines with Babel on every load (slow on low-end PCs).
+- [ ] **Split `AdminPortal.js`** (9.7k lines) into per-module files.
+- [ ] **Order approval / payment knock-off as server actions**: they still go through the generic save; move them to dedicated endpoints like dispatch.
+- [ ] **Automated PDF Export** of bills (currently browser print → PDF).
+- [ ] **SMS / WhatsApp alerts** on stage changes.
+- [ ] **Barcode / QR on job cards** to open the right job on the operator's phone.
+- [ ] **GSTR-1 export** and HSN-wise summary.
+- [ ] **Move to a cloud server** with a fixed domain once the office trial is done.
+- [ ] **Face kiosk trial week**: register staff, compare Face Punch Report numbers, tune strictness.
+- [ ] **Old fingerprint machine**: identify model; connect if it is a ZKTeco-type device.
+- [x] **Legacy disbursal buttons** removed (v4.3), along with the old payroll register, monthly reports, Android simulator and duplicate tab bar.
+- [ ] **Parallel run**: calculate one month in uBMS next to the current method and compare person by person.

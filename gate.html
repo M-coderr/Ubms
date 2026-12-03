@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>uBMS Gate</title>
+  <style>
+    :root { --ink: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #f4f2ec; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+    h1 { font-size: clamp(22px, 4vw, 40px); margin: 0 0 4px; }
+    .clock { font-size: clamp(28px, 6vw, 64px); font-weight: 800; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    #qr { background: #fff; padding: 18px; border-radius: 24px; margin: 18px 0; box-shadow: 0 8px 30px rgba(15,23,42,.08); }
+    #qr svg { width: min(70vw, 62vh); height: min(70vw, 62vh); display: block; }
+    .bar { height: 6px; background: #e2e8f0; border-radius: 99px; width: min(70vw, 62vh); overflow: hidden; }
+    .bar > div { height: 100%; background: var(--ink); transition: width 1s linear; }
+    form { background: #fff; padding: 20px; border-radius: 18px; width: min(360px, 92vw); text-align: left; }
+    input { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; margin: 4px 0 10px; }
+    button { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; }
+    .err { color: #b91c1c; font-weight: 600; }
+    #recent { margin-top: 14px; font-size: 14px; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app"><p class="muted">Loading…</p></div>
+  <script src="/lib/qrcode.js"></script>
+  <script src="/js/gate.js?v=1"></script>
+</body>
+</html>

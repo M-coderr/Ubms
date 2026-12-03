@@ -1,0 +1,600 @@
+'use strict';
+// HTTP routes. Every /api route except login requires a signed-in session and
+// checks the caller's role permissions on the server.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const db = require('./db');
+const auth = require('./auth');
+const access = require('./access');
+const wf = require('./workflow');
+const ops = require('./operations');
+const acct = require('./accounting');
+const pay = require('./payroll');
+const engine = require('./payrollEngine');
+const face = require('./face');
+const hr = require('./hr');
+const settlement = require('./settlement');
+const { ROLES, PERMISSIONS, can, permissionsFor } = require('./roles');
+
+const { httpError } = auth;
+const MAX_BODY = 30 * 1024 * 1024; // artwork images are sent inline
+
+// ---------------------------------------------------------------------------
+// Static files: only the app's own folders are served (never data/ or the db)
+// ---------------------------------------------------------------------------
+const STATIC_ROOTS = ['css', 'js', 'lib', 'icons'];
+const STATIC_FILES = ['index.html', 'staff.html', 'gate.html', 'kiosk.html', 'manifest.webmanifest', 'sw.js'];
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream',
+};
+
+function serveStatic(req, res, urlPath) {
+  let rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
+  if (rel === '') rel = 'index.html';
+  if (rel === 'staff' || rel === 'app') rel = 'staff.html';
+  if (rel === 'punch') rel = 'staff.html'; // QR codes open the staff app
+  if (rel === 'gate') rel = 'gate.html';
+  if (rel === 'kiosk') rel = 'kiosk.html';
+  const top = rel.split('/')[0];
+  if (!(STATIC_FILES.includes(rel) || (STATIC_ROOTS.includes(top) && rel.includes('/')))) return false;
+  const file = path.normalize(path.join(db.ROOT, rel));
+  if (!file.startsWith(db.ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  const ext = path.extname(file).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': ext === '.html' || rel === 'sw.js' ? 'no-cache' : 'public, max-age=300',
+  });
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function send(res, status, body, headers = {}) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(data);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(httpError(413, 'Request too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').replace(/^﻿/, '');
+      if (!raw.trim()) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch (e) { reject(httpError(400, 'Invalid JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function require_(ctx, ...perms) {
+  if (!ctx) throw httpError(401, 'Please sign in');
+  if (ctx.mustChange) throw httpError(403, 'Change your temporary password first');
+  if (perms.length && !can(ctx, ...perms)) throw httpError(403, 'Your role does not allow this');
+}
+function requireStaff(ctx, ...perms) {
+  require_(ctx, ...perms);
+  if (ctx.isCustomer) throw httpError(403, 'Staff only');
+}
+
+function isSecure(req) {
+  return req.socket.encrypted || String(req.headers['x-forwarded-proto'] || '').includes('https');
+}
+
+function sessionCookie(req, token, maxAgeSec) {
+  return `${auth.COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${isSecure(req) ? '; Secure' : ''}`;
+}
+
+function clientIp(req) {
+  return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+}
+
+function meInfo(ctx) {
+  let profile = null;
+  if (ctx.isCustomer) profile = db.get('users.customers', ctx.profileId);
+  else profile = db.get('users.team', ctx.profileId);
+  return {
+    accountId: ctx.accountId, username: ctx.username, name: ctx.name, kind: ctx.kind, role: ctx.role,
+    roleLabel: (ROLES[ctx.role] || {}).label, permissions: ctx.permissions, profileId: ctx.profileId,
+    mustChange: ctx.mustChange, profile,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Order creation with sequential IDs (TGRSnn-ORD-YYYY-ABCnn)
+// ---------------------------------------------------------------------------
+function abbrFor(company, given) {
+  if (given) return String(given).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const clean = String(company || '').replace(/[^a-zA-Z0-9\s]/g, '').trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length > 1) return words.map(w => w[0].toUpperCase()).join('');
+  return (clean.slice(0, 3) || 'ITM').toUpperCase();
+}
+
+function createOrder(ctx, incoming) {
+  return db.tx(() => {
+    const order = { ...incoming };
+    let customer = null;
+    if (ctx.isCustomer) {
+      customer = db.get('users.customers', ctx.profileId);
+      if (!customer) throw httpError(400, 'Customer profile missing');
+    } else {
+      customer = db.get('users.customers', order.customerId) || null;
+    }
+    if (customer) {
+      Object.assign(order, {
+        customerId: customer.id, customerName: customer.name, customerCompany: customer.company,
+        customerEmail: customer.email, customerPhone: customer.phone,
+      });
+    }
+    if (!order.customerId) throw httpError(400, 'Choose a customer');
+    if (!Array.isArray(order.items) || !order.items.length) throw httpError(400, 'An order needs at least one item');
+    order.status = 'pending';
+    order.stage = 'pending';
+    delete order.internalNotes;
+    if (ctx.isCustomer) { delete order.assignedTo; }
+
+    const all = db.list('orders');
+    let maxGlobal = 0;
+    for (const o of all) { const m = String(o.id).match(/^TGRS(\d+)/); if (m) maxGlobal = Math.max(maxGlobal, Number(m[1])); }
+    const abbr = abbrFor(order.customerCompany, (customer && customer.abbr) || order.customerAbbr);
+    let maxCust = 0;
+    const re = new RegExp(`(?:^|[-_])${abbr}[-_]?(\\d+)$`);
+    for (const o of all) { const m = String(o.customerOrderId || o.id).match(re); if (m) maxCust = Math.max(maxCust, Number(m[1])); }
+    const custId = `${abbr}${String(maxCust + 1).padStart(2, '0')}`;
+    const year = new Date().getFullYear();
+    let g = maxGlobal + 1;
+    while (db.get('orders', `TGRS${String(g).padStart(2, '0')}-ORD-${year}-${custId}`)) g++;
+    order.id = `TGRS${String(g).padStart(2, '0')}-ORD-${year}-${custId}`;
+    order.customerOrderId = custId;
+    order.createdAt = order.createdAt || new Date().toISOString();
+    order.createdBy = ctx.name;
+    db.put('orders', order, ctx.username);
+    return ctx.isCustomer ? access.customerOrderView(order) : order;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Staff / customer onboarding (Users & Access screen)
+// ---------------------------------------------------------------------------
+function adminAccounts() {
+  const accounts = auth.listAccounts();
+  const byProfile = new Map(accounts.map(a => [a.profile_id, a]));
+  return {
+    roles: Object.entries(ROLES).map(([key, r]) => ({ key, label: r.label, permissions: r.permissions })),
+    permissions: PERMISSIONS,
+    accounts,
+    staffWithoutLogin: db.list('users.team').filter(m => !byProfile.has(m.id)).map(m => ({ id: m.id, name: m.name, roleLabel: m.roleLabel })),
+    customersWithoutLogin: db.list('users.customers').filter(c => !byProfile.has(c.id)).map(c => ({ id: c.id, name: c.name, company: c.company })),
+  };
+}
+
+function createLogin(ctx, { profileId, kind, username, role }) {
+  const profile = kind === 'customer' ? db.get('users.customers', profileId) : db.get('users.team', profileId);
+  if (!profile) throw httpError(404, 'Profile not found');
+  if (auth.getAccountByProfile(profileId)) throw httpError(409, 'This person already has a login');
+  const password = auth.tempPassword();
+  const acc = auth.createAccount({
+    username, password, kind, role: kind === 'customer' ? 'customer' : role,
+    profileId, displayName: kind === 'customer' ? (profile.company || profile.name) : profile.name,
+  });
+  db.audit(ctx.username, 'create-login', 'accounts', acc.id, { username, role: acc.role });
+  const { pass_hash, ...safe } = acc;
+  return { account: safe, password };
+}
+
+function addStaff(ctx, b) {
+  if (!b.name) throw httpError(400, 'Name is required');
+  if (!ROLES[b.role] || b.role === 'customer') throw httpError(400, 'Choose a role');
+  return db.tx(() => {
+    const id = `USR-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const member = {
+      id, name: b.name.trim(), email: b.email || '', phone: b.phone || '', role: b.role, roleLabel: ROLES[b.role].label,
+      department: b.department || '', status: 'Active', avatar: b.name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+    };
+    db.put('users.team', member, ctx.username);
+    const shift = db.get('payroll.shifts', b.shiftId) || db.list('payroll.shifts')[0] || {};
+    db.put('payroll.staffSummary', {
+      staffId: id, name: member.name, role: member.roleLabel, employeeType: b.employeeType || 'Machine Operator',
+      department: member.department, shiftId: shift.shiftId || null, shiftName: shift.name || null,
+      wageType: b.wageType || 'Monthly Basis', monthlySalary: Number(b.monthlySalary) || 0, dailyWage: Number(b.dailyWage) || 0,
+      ratePerTag: Number(b.ratePerTag) || 0, workingDays: 26, presentDays: 0, leavesTaken: 0, overtimeHours: 0,
+      overtimeRatePerHour: Number(b.overtimeRatePerHour) || 0, bonus: 0, deductions: 0, netPayable: 0, status: 'Pending',
+    }, ctx.username);
+    let login = null;
+    if (b.username) login = createLogin(ctx, { profileId: id, kind: 'staff', username: b.username, role: b.role });
+    return { member, login };
+  });
+}
+
+function addCustomer(ctx, b) {
+  if (!b.company && !b.name) throw httpError(400, 'Company or contact name is required');
+  return db.tx(() => {
+    const id = `CUST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const c = {
+      id, name: b.name || b.company, company: b.company || b.name, email: b.email || '', phone: b.phone || '',
+      address: b.address || '', gstin: b.gstin || '', brands: Array.isArray(b.brands) ? b.brands : [],
+      abbr: abbrFor(b.company || b.name, b.abbr), totalOrders: 0, spentTotal: 0,
+      avatar: String(b.name || b.company).split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+    };
+    db.put('users.customers', c, ctx.username);
+    let login = null;
+    if (b.username) login = createLogin(ctx, { profileId: id, kind: 'customer', username: b.username });
+    return { customer: c, login };
+  });
+}
+
+function saveSettings(ctx, id, body) {
+  if (!wf.DEFAULT_SETTINGS[id] && id !== 'accounts_opening') throw httpError(404, 'Unknown settings');
+  return db.tx(() => {
+    const current = db.get('settings', id) || { id };
+    const next = { ...current, ...body, id };
+    if (id === 'punch') {
+      next.sites = (body.sites || current.sites || []).map(s => {
+        const old = (current.sites || []).find(o => o.id === s.id) || {};
+        return {
+          id: String(s.id || `SITE${Date.now()}`), name: s.name || 'Factory Gate',
+          lat: s.lat === '' || s.lat === null || s.lat === undefined ? null : Number(s.lat),
+          lng: s.lng === '' || s.lng === null || s.lng === undefined ? null : Number(s.lng),
+          radiusM: Number(s.radiusM) || 200, allowStatic: !!s.allowStatic,
+          secret: s.regenerateSecret || !old.secret ? crypto.randomBytes(16).toString('hex') : old.secret,
+        };
+      });
+    }
+    if (id === 'payroll_rules') {
+      const num = (k, min, max) => { if (body[k] !== undefined) next[k] = Math.min(max, Math.max(min, Number(body[k]) || 0)); };
+      num('otAfterMinutes', 0, 240); num('otStepMinutes', 1, 120); num('otMultiplier', 0, 3); num('defaultGraceMinutes', 0, 120);
+      num('halfDayMinHours', 0, 12); num('emiMaxPercent', 0, 100); num('standardHours', 1, 16);
+      if (body.salaryBasis !== undefined && !['calendar', 'fixed26', 'fixed30'].includes(body.salaryBasis)) throw httpError(400, 'Unknown salary basis');
+      for (const k of ['lateRule', 'earlyLeaveRule']) if (body[k] !== undefined && !['minutes', 'none'].includes(body[k])) throw httpError(400, `Unknown ${k}`);
+      if (body.weeklyOffDays !== undefined) next.weeklyOffDays = [...new Set((body.weeklyOffDays || []).map(Number).filter(d => d >= 0 && d <= 6))];
+      next.otNeedsApproval = body.otNeedsApproval !== undefined ? !!body.otNeedsApproval : current.otNeedsApproval;
+    }
+    if (id === 'holidays') {
+      next.list = (body.list || []).filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h.date)).map(h => ({ date: h.date, name: String(h.name || 'Holiday').slice(0, 60) }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
+    if (id === 'leave_policy') {
+      next.yearStartMonth = [1, 4].includes(Number(body.yearStartMonth)) ? Number(body.yearStartMonth) : (current.yearStartMonth || 4);
+      next.types = (body.types || current.types || []).filter(t => t && t.key && t.name).map(t => ({
+        key: String(t.key).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), name: String(t.name).slice(0, 40), paid: !!t.paid,
+        perYear: t.perYear === null || t.perYear === '' || t.perYear === undefined ? null : Math.max(0, Number(t.perYear) || 0), encash: !!t.encash,
+      }));
+      if (!next.types.length) throw httpError(400, 'Keep at least one leave type');
+      if (new Set(next.types.map(t => t.key)).size !== next.types.length) throw httpError(400, 'Leave type codes must be different');
+    }
+    if (id === 'face') {
+      next.matchThreshold = Math.min(0.6, Math.max(0.3, Number(next.matchThreshold) || 0.45));
+      next.minMargin = Math.min(0.3, Math.max(0, Number(next.minMargin) || 0));
+      next.framesNeeded = Math.min(10, Math.max(1, Math.round(Number(next.framesNeeded) || 3)));
+    }
+    if (id === 'production_steps') {
+      next.steps = (body.steps || []).filter(s => wf.PROD_STEPS.includes(s.key)).map(s => ({ key: s.key, label: s.label || s.key, minStaff: Math.max(1, Number(s.minStaff) || 1) }));
+    }
+    db.put('settings', next, ctx.username);
+    return next;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+const routes = [];
+const route = (method, pattern, handler, opts = {}) => {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  routes.push({ method, re, keys, handler, opts });
+};
+
+// --- auth -------------------------------------------------------------------
+route('POST', '/api/auth/login', async (req, res, { body }) => {
+  const { session, ctx } = auth.login(body.username, body.password, clientIp(req), req.headers['user-agent']);
+  send(res, 200, { me: meInfo(ctx) }, { 'Set-Cookie': sessionCookie(req, session.token, auth.SESSION_DAYS * 86400) });
+}, { public: true });
+
+route('POST', '/api/auth/logout', async (req, res, { ctx }) => {
+  if (ctx) auth.destroySession(ctx.token);
+  send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+}, { public: true });
+
+route('GET', '/api/auth/me', async (req, res, { ctx }) => {
+  // 200 with me: null keeps the browser console clean on the sign-in page
+  send(res, 200, { me: ctx ? meInfo(ctx) : null });
+}, { public: true });
+
+route('POST', '/api/auth/change-password', async (req, res, { ctx, body }) => {
+  if (!ctx) throw httpError(401, 'Please sign in');
+  auth.changePassword(ctx, body.oldPassword, body.newPassword);
+  const acc = auth.getAccount(ctx.accountId);
+  send(res, 200, { me: meInfo(auth.buildContext(acc, ctx.token)) });
+}, { public: true });
+
+// --- generic data (used by the existing screens) ------------------------------
+route('GET', '/api/rev', async (req, res, { ctx }) => { require_(ctx); send(res, 200, { rev: db.currentRev() }); });
+
+route('POST', '/api/sync', async (req, res, { ctx, body }) => {
+  require_(ctx);
+  send(res, 200, access.applySync(ctx, body.changes, wf.afterWrite));
+});
+
+route('POST', '/api/orders/create', async (req, res, { ctx, body }) => {
+  require_(ctx);
+  if (!ctx.isCustomer && !can(ctx, 'orders.create')) throw httpError(403, 'Your role cannot place orders');
+  send(res, 200, { order: createOrder(ctx, body.order || body) });
+});
+
+route('GET', '/api/orders/:id/progress', async (req, res, { ctx, params }) => {
+  require_(ctx);
+  const o = db.get('orders', params.id);
+  if (!o || (ctx.isCustomer && o.customerId !== ctx.profileId)) throw httpError(404, 'Order not found');
+  if (!ctx.isCustomer && !can(ctx, 'orders.view', 'production.view', 'dispatch.manage', 'billing.view')) throw httpError(403, 'Not allowed');
+  send(res, 200, wf.progressFor(o));
+});
+
+// --- production ----------------------------------------------------------------
+route('GET', '/api/production/board', async (req, res, { ctx }) => { requireStaff(ctx, 'production.view'); send(res, 200, ops.board(ctx)); });
+route('POST', '/api/production/entry', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, ops.recordEntry(ctx, body)); });
+route('POST', '/api/production/materials', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update', 'production.costing'); send(res, 200, ops.setJobMaterials(ctx, body)); });
+route('GET', '/api/production/costing', async (req, res, { ctx }) => { requireStaff(ctx, 'production.costing'); send(res, 200, { jobs: ops.productionCosting() }); });
+
+// --- handwork ------------------------------------------------------------------
+route('GET', '/api/handwork/board', async (req, res, { ctx }) => { requireStaff(ctx, 'handwork.view'); send(res, 200, ops.handworkBoard(ctx)); });
+route('POST', '/api/handwork/entry', async (req, res, { ctx, body }) => { requireStaff(ctx, 'handwork.update'); send(res, 200, ops.recordHandwork(ctx, body)); });
+route('POST', '/api/handwork/complete', async (req, res, { ctx, body }) => { requireStaff(ctx, 'handwork.update'); send(res, 200, ops.completeHandwork(ctx, body)); });
+route('POST', '/api/handwork/materials', async (req, res, { ctx, body }) => { requireStaff(ctx, 'handwork.costing'); send(res, 200, ops.setHandworkMaterials(ctx, body)); });
+route('GET', '/api/handwork/costing', async (req, res, { ctx }) => { requireStaff(ctx, 'handwork.costing'); send(res, 200, { batches: ops.handworkCosting() }); });
+
+// --- dispatch & billing --------------------------------------------------------
+route('GET', '/api/dispatch/queue', async (req, res, { ctx }) => { requireStaff(ctx, 'dispatch.manage'); send(res, 200, ops.dispatchQueue()); });
+route('POST', '/api/dispatch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'dispatch.manage'); send(res, 200, wf.dispatchOrder(ctx, body)); });
+route('POST', '/api/invoices/:id/finalize', async (req, res, { ctx, body, params }) => {
+  requireStaff(ctx, 'billing.manage'); send(res, 200, { invoice: wf.finalizeInvoice(ctx, params.id, body) });
+});
+route('POST', '/api/orders/:id/mark-delivered', async (req, res, { ctx, params }) => {
+  requireStaff(ctx, 'dispatch.manage');
+  const o = db.get('orders', params.id);
+  if (!o) throw httpError(404, 'Order not found');
+  if (o.status !== 'shipped') throw httpError(409, 'Only dispatched orders can be marked delivered');
+  const next = db.tx(() => db.put('orders', { ...o, status: 'delivered', stage: 'delivered', tracking: { ...(o.tracking || {}), status: 'Delivered', lastUpdate: wf.nowLabel() },
+    timeline: [...(o.timeline || []), { stage: 'delivered', title: 'Delivered', description: 'Order delivered to customer.', timestamp: wf.nowLabel(), author: ctx.name }] }, ctx.username));
+  send(res, 200, { order: next });
+});
+
+// --- accounting ----------------------------------------------------------------
+const range = (url) => ({ from: url.searchParams.get('from') || null, to: url.searchParams.get('to') || null });
+route('GET', '/api/accounting/meta', async (req, res, { ctx }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, { expenseCategories: acct.EXPENSE_CATEGORIES, payModes: acct.PAY_MODES, opening: wf.getSetting('accounts_opening') }); });
+route('GET', '/api/accounting/overview', async (req, res, { ctx, url }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, acct.overview(range(url))); });
+route('GET', '/api/accounting/cashbook', async (req, res, { ctx, url }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, acct.cashBook(range(url))); });
+route('GET', '/api/accounting/pnl', async (req, res, { ctx, url }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, acct.profitAndLoss(range(url))); });
+route('GET', '/api/accounting/gst', async (req, res, { ctx, url }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, acct.gstSummary(range(url))); });
+route('GET', '/api/accounting/order-profit', async (req, res, { ctx }) => { requireStaff(ctx, 'accounting.view'); send(res, 200, { orders: acct.orderProfit() }); });
+route('POST', '/api/accounting/vendors', async (req, res, { ctx, body }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, acct.saveVendor(ctx, body)); });
+route('POST', '/api/accounting/purchases', async (req, res, { ctx, body }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, acct.savePurchase(ctx, body)); });
+route('POST', '/api/accounting/purchases/:id/pay', async (req, res, { ctx, body, params }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, acct.payPurchase(ctx, params.id, body)); });
+route('POST', '/api/accounting/expenses', async (req, res, { ctx, body }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, acct.saveExpense(ctx, body)); });
+route('POST', '/api/accounting/cashbook', async (req, res, { ctx, body }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, acct.saveCashEntry(ctx, body)); });
+route('DELETE', '/api/accounting/:coll/:id', async (req, res, { ctx, params }) => { requireStaff(ctx, 'accounting.manage'); send(res, 200, { deleted: acct.deleteRecord(ctx, params.coll, params.id) }); });
+
+// --- me (every staff member) ---------------------------------------------------
+route('GET', '/api/me/payslip', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'self.payroll');
+  const month = url.searchParams.get('month') || pay.localDate().slice(0, 7);
+  send(res, 200, pay.payslip(ctx.profileId, month));
+});
+route('GET', '/api/me/summary', async (req, res, { ctx }) => {
+  requireStaff(ctx);
+  const today = pay.localDate();
+  const punches = db.find('punches', p => p.staffId === ctx.profileId && p.date === today).sort((a, b) => a.at.localeCompare(b.at));
+  const month = today.slice(0, 7);
+  send(res, 200, {
+    me: meInfo(ctx), today, punches,
+    nextPunch: punches.length && punches[punches.length - 1].type === 'in' ? 'out' : 'in',
+    attendance: db.get('payroll.dailyAttendance', `${today}|${ctx.profileId}`),
+    months: [month, pay.prevMonth(month)],
+    handwork: db.find('handwork_logs', l => l.karigarId === ctx.profileId && l.date.startsWith(month)),
+    missedPunches: hr.missedPunches(ctx.profileId),
+    pendingRequests: db.find('leave_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length + db.find('attendance_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length,
+    sites: (wf.getSetting('punch').sites || []).map(s => ({ id: s.id, name: s.name })),
+  });
+});
+route('POST', '/api/punch', async (req, res, { ctx, body }) => {
+  requireStaff(ctx, 'self.punch');
+  send(res, 200, pay.punch(ctx, { ...body, userAgent: req.headers['user-agent'] }));
+});
+
+// QR for the gate screen (rotates every 30 s) and the printable QR.
+route('GET', '/api/punch/qr', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'settings.manage', 'payroll.manage', 'kiosk.use');
+  const siteId = url.searchParams.get('site') || 'FACTORY1';
+  const token = pay.rotatingToken(siteId);
+  const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
+  send(res, 200, { site: siteId, token, url: `${origin}/punch?s=${encodeURIComponent(siteId)}&t=${token}`, refreshInSec: pay.WINDOW_SEC - Math.floor(Date.now() / 1000) % pay.WINDOW_SEC });
+});
+route('GET', '/api/punch/static-qr', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'settings.manage');
+  const siteId = url.searchParams.get('site') || 'FACTORY1';
+  const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
+  send(res, 200, { site: siteId, url: `${origin}/punch?s=${encodeURIComponent(siteId)}&t=${pay.staticToken(siteId)}` });
+});
+
+// --- payroll (monthly engine) -------------------------------------------------
+const monthParam = (url) => url.searchParams.get('month') || pay.localDate().slice(0, 7);
+route('GET', '/api/payroll/month', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.monthView(monthParam(url))); });
+route('GET', '/api/payroll/range', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  send(res, 200, engine.rangeView(url.searchParams.get('from'), url.searchParams.get('to')));
+});
+route('GET', '/api/payroll/ot-pending', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'ot.approve');
+  const v = engine.monthView(monthParam(url));
+  send(res, 200, { month: v.month, status: v.status, pendingOt: v.pendingOt, rules: { otAfterMinutes: v.rules.otAfterMinutes, otStepMinutes: v.rules.otStepMinutes } });
+});
+route('POST', '/api/payroll/ot', async (req, res, { ctx, body }) => { requireStaff(ctx, 'ot.approve'); send(res, 200, engine.decideOt(ctx, body)); });
+route('POST', '/api/payroll/day', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.fixDay(ctx, body)); });
+route('POST', '/api/payroll/adjust', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.setAdjustment(ctx, body.month, body.staffId, body)); });
+route('POST', '/api/payroll/approve', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.approveMonth(ctx, body.month); send(res, 200, engine.monthView(body.month)); });
+route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
+  requireStaff(ctx);
+  if (ctx.role !== 'owner') throw httpError(403, 'Only the owner can reopen an approved month');
+  engine.reopenMonth(ctx, body.month);
+  send(res, 200, engine.monthView(body.month));
+});
+route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
+route('POST', '/api/payroll/advances', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.giveAdvance(ctx, body)); });
+
+// --- employees, leave, staff requests, settlement, history ------------------------
+route('GET', '/api/hr/employees', async (req, res, { ctx }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, { employees: hr.employees(), policy: hr.policy() }); });
+route('POST', '/api/hr/profile', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.updateProfile(ctx, body)); });
+route('POST', '/api/hr/salary', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, { history: hr.changeSalary(ctx, body) }); });
+route('POST', '/api/hr/salary/remove', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, { history: hr.removeSalaryChange(ctx, body.staffId, body.from) }); });
+route('GET', '/api/hr/requests', async (req, res, { ctx }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, hr.requestsView()); });
+route('GET', '/api/hr/leave-balances', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  const date = url.searchParams.get('date') || pay.localDate();
+  send(res, 200, { year: hr.leaveYear(date), people: hr.employees().filter(e => e.active).map(e => ({ staffId: e.staffId, name: e.name, ...hr.leaveBalances(e.staffId, date) })) });
+});
+route('POST', '/api/hr/leave', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.requestLeave(ctx, body, { forStaff: true })); });
+route('POST', '/api/hr/leave/:id/decide', async (req, res, { ctx, body, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.decideLeave(ctx, params.id, body)); });
+route('POST', '/api/hr/leave/:id/cancel', async (req, res, { ctx, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.cancelLeave(ctx, params.id, { asHr: true })); });
+route('POST', '/api/hr/correction/:id/decide', async (req, res, { ctx, body, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.decideCorrection(ctx, params.id, body)); });
+route('POST', '/api/hr/settlement/preview', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, settlement.compute(body.staffId, body.lastDay, body)); });
+route('POST', '/api/hr/settlement', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, settlement.confirm(ctx, body)); });
+route('GET', '/api/hr/history', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  send(res, 200, { entries: hr.history({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), staffId: url.searchParams.get('staffId') || null }) });
+});
+// staff themselves
+route('GET', '/api/me/leave', async (req, res, { ctx }) => {
+  requireStaff(ctx, 'self.payroll');
+  send(res, 200, { balances: hr.leaveBalances(ctx.profileId), types: hr.policy().types, requests: hr.requestsView(ctx.profileId), missedPunches: hr.missedPunches(ctx.profileId) });
+});
+route('POST', '/api/me/leave', async (req, res, { ctx, body }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.requestLeave(ctx, body)); });
+route('POST', '/api/me/leave/:id/cancel', async (req, res, { ctx, params }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.cancelLeave(ctx, params.id, { asHr: false })); });
+route('POST', '/api/me/correction', async (req, res, { ctx, body }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.requestCorrection(ctx, body)); });
+
+// --- face punch ---------------------------------------------------------------
+route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face') }); });
+route('POST', '/api/face/enroll', async (req, res, { ctx, body }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, face.enroll(ctx, body)); });
+route('DELETE', '/api/face/:staffId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, { deleted: face.remove(ctx, params.staffId) }); });
+route('GET', '/api/face/kiosk', async (req, res, { ctx }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskData()); });
+route('POST', '/api/face/punch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskPunch(ctx, body)); });
+route('POST', '/api/face/event', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskEvent(ctx, body)); });
+route('GET', '/api/face/report', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view', 'face.enroll'); send(res, 200, face.report(monthParam(url))); });
+route('GET', '/api/face/photo/:punchId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, face.photo(params.punchId)); });
+route('POST', '/api/admin/kiosk-login', async (req, res, { ctx, body }) => {
+  requireStaff(ctx, 'users.manage');
+  const password = auth.tempPassword() + auth.tempPassword().slice(0, 4);
+  const acc = auth.createAccount({ username: body.username || 'gate', password, kind: 'staff', role: 'gate_kiosk',
+    profileId: `KIOSK-${crypto.randomBytes(3).toString('hex')}`, displayName: body.name || 'Gate Tablet', mustChange: false });
+  db.audit(ctx.username, 'create-kiosk-login', 'accounts', acc.id);
+  const { pass_hash, ...safe } = acc;
+  send(res, 200, { account: safe, password });
+});
+
+// --- settings & users -------------------------------------------------------------
+route('GET', '/api/settings', async (req, res, { ctx }) => {
+  requireStaff(ctx);
+  const out = {};
+  for (const id of [...Object.keys(wf.DEFAULT_SETTINGS), 'accounts_opening']) {
+    const s = wf.getSetting(id);
+    out[id] = id === 'punch' ? { ...s, sites: (s.sites || []).map(({ secret, ...x }) => x) } : s;
+  }
+  send(res, 200, out);
+});
+route('POST', '/api/settings/:id', async (req, res, { ctx, body, params }) => {
+  const id = params.id;
+  if (id === 'accounts_opening') requireStaff(ctx, 'accounting.manage');
+  else if (id === 'holidays' || id === 'leave_policy') requireStaff(ctx, 'payroll.manage', 'settings.manage');
+  else requireStaff(ctx, 'settings.manage');
+  const saved = saveSettings(ctx, id, body);
+  send(res, 200, id === 'punch' ? { ...saved, sites: saved.sites.map(({ secret, ...x }) => x) } : saved);
+});
+route('GET', '/api/admin/accounts', async (req, res, { ctx }) => { requireStaff(ctx, 'users.manage'); send(res, 200, adminAccounts()); });
+route('POST', '/api/admin/accounts', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, createLogin(ctx, body)); });
+route('POST', '/api/admin/accounts/:id', async (req, res, { ctx, body, params }) => {
+  requireStaff(ctx, 'users.manage');
+  if (params.id === ctx.accountId && (body.role !== undefined && body.role !== ctx.role || body.active === false)) {
+    throw httpError(400, 'You cannot change your own role or disable yourself');
+  }
+  const out = {};
+  const patch = { role: body.role, active: body.active, username: body.username };
+  if (body.resetPassword) {
+    out.password = auth.tempPassword(); patch.password = out.password;
+    // the gate tablet has nobody to choose a new password
+    patch.mustChange = (auth.getAccount(params.id) || {}).role !== 'gate_kiosk';
+  }
+  out.account = auth.updateAccount(params.id, patch);
+  delete out.account.pass_hash;
+  db.audit(ctx.username, 'update-login', 'accounts', params.id, { role: body.role, active: body.active, reset: !!body.resetPassword });
+  send(res, 200, out);
+});
+route('POST', '/api/admin/staff', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addStaff(ctx, body)); });
+route('POST', '/api/admin/customers', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addCustomer(ctx, body)); });
+route('POST', '/api/admin/backup', async (req, res, { ctx }) => { requireStaff(ctx, 'settings.manage'); send(res, 200, { file: path.basename(db.backup()) }); });
+
+// --- legacy collection reads: GET /api/{collection} -------------------------------
+route('GET', '/api/:name', async (req, res, { ctx, params }) => {
+  require_(ctx);
+  const data = access.readLegacy(ctx, params.name);
+  if (data === undefined) throw httpError(404, 'Unknown collection');
+  if (data === null) throw httpError(403, 'Your role cannot see this');
+  send(res, 200, data);
+});
+
+// ---------------------------------------------------------------------------
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  try {
+    if (!url.pathname.startsWith('/api/')) {
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        if (serveStatic(req, res, url.pathname)) return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      return res.end('Not found');
+    }
+    // Cross-site request protection: browsers cannot set this header cross-origin
+    // without a CORS preflight, which this server never approves.
+    if (req.method !== 'GET' && req.headers['x-ubms'] !== '1') throw httpError(403, 'Missing request header');
+    const r = routes.find(x => x.method === req.method && x.re.test(url.pathname));
+    if (!r) throw httpError(404, 'Not found');
+    const m = url.pathname.match(r.re);
+    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+    const ctx = auth.contextFromRequest(req);
+    const body = req.method === 'GET' ? {} : await readBody(req);
+    await r.handler(req, res, { ctx, body, params, url });
+  } catch (e) {
+    const status = e.status || 500;
+    if (status >= 500) console.error(`[${new Date().toISOString()}] ${req.method} ${req.url}`, e);
+    if (!res.headersSent) send(res, status, { error: status >= 500 ? 'Server error. Check the server window for details.' : e.message });
+    else res.end();
+  }
+}
+
+// One-time setup on start.
+function init() {
+  db.open();
+  const imported = db.importLegacy();
+  db.tx(() => {
+    wf.ensureSettings();
+    for (const o of db.list('orders')) wf.reconcileOrder(o.id);
+  });
+  const seeded = auth.seedAccounts();
+  return { imported, seeded };
+}
+
+module.exports = { handle, init, createOrder, routes, permissionsFor };

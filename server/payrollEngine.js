@@ -1,0 +1,627 @@
+'use strict';
+// Monthly payroll engine.
+//
+// Every day of the month is classified for every person from their punches
+// (or HR corrections), then pay is worked out with the company rules:
+//   - monthly salary ÷ days in month; Sundays (weekly off) and holidays paid
+//   - late arrival and early leaving: exact minutes cut at the hourly rate
+//   - overtime: counted after 30 min extra, in 30-min steps, 1× hourly rate,
+//     paid only when a supervisor approves it
+//   - forgotten OUT punch: HR must fix the day before the month can be approved
+//   - salary advance cut in full; loan EMI cut but never more than 50% of pay
+// A month is then approved (locked) and marked paid; payments go to accounts.
+
+const crypto = require('node:crypto');
+const db = require('./db');
+const { getSetting, round2 } = require('./workflow');
+const { httpError } = require('./auth');
+
+const pad = (n) => String(n).padStart(2, '0');
+const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const DAY_KINDS = ['present', 'half', 'absent', 'off', 'holiday', 'paid_leave', 'unpaid_leave', 'missed_out', 'in_progress', 'future', 'not_employed'];
+
+// "09:05 AM", "9:05", "21:30" → minutes after midnight
+function toMinutes(str) {
+  const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const ap = m[3] ? m[3].toUpperCase() : null;
+  if (ap === 'PM' && h < 12) h += 12;
+  if (ap === 'AM' && h === 12) h = 0;
+  if (h > 23 || Number(m[2]) > 59) return null;
+  return h * 60 + Number(m[2]);
+}
+function toClock(min) {
+  let h = Math.floor(min / 60) % 24; const m = min % 60;
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return `${pad(h)}:${pad(m)} ${ap}`;
+}
+
+function rules() {
+  return getSetting('payroll_rules');
+}
+function holidays() {
+  return (getSetting('holidays').list || []);
+}
+
+function monthInfo(month) {
+  if (!/^\d{4}-\d{2}$/.test(String(month))) throw httpError(400, 'month must be YYYY-MM');
+  const [y, m] = month.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  return { y, m, days, from: `${month}-01`, to: `${month}-${pad(days)}` };
+}
+
+// ---------------------------------------------------------------------------
+// Staff profile (wages + shift)
+// ---------------------------------------------------------------------------
+function profile(staffId) {
+  const member = db.get('users.team', staffId) || {};
+  const pay = db.get('payroll.staffSummary', staffId) || {};
+  const shifts = db.list('payroll.shifts');
+  const shift = shifts.find(s => s.shiftId === (pay.shiftId || member.shiftId)) || shifts[0] || {};
+  const r = rules();
+  const monthlySalary = Number(pay.monthlySalary) || 0;
+  const dailyWage = Number(pay.dailyWage) || Number(shift.dailyWage) || 0;
+  const wageType = pay.wageType
+    || (shift.shiftType === 'Daily Basis' ? 'Daily Basis'
+      : monthlySalary > 0 ? 'Monthly Basis' : dailyWage > 0 ? 'Daily Basis' : 'Piece-Rate Basis');
+  const start = toMinutes(shift.startTime);
+  const end = toMinutes(shift.endTime);
+  return {
+    staffId, name: member.name || pay.name || staffId,
+    role: pay.role || member.roleLabel || '', department: pay.department || member.department || '',
+    active: member.status !== 'Inactive',
+    joinDate: pay.joinDate || member.joinDate || null, leaveDate: pay.leaveDate || member.leaveDate || null,
+    wageType, monthlySalary, dailyWage,
+    history: salaryHistory(staffId),
+    shift: {
+      id: shift.shiftId || null, name: shift.name || 'Default',
+      start: start === null ? 9 * 60 : start, end: end === null ? 18 * 60 : end,
+      standardHours: Number(shift.standardHours) || Number(r.standardHours) || 8,
+      breakMinutes: Number(shift.breakMinutes) || 0,
+      graceMinutes: shift.gracePeriodMinutes !== undefined ? Number(shift.gracePeriodMinutes) : Number(r.defaultGraceMinutes) || 10,
+      halfDayMinHours: Number(shift.halfDayMinHours) || Number(r.halfDayMinHours) || 4.5,
+      weeklyOff: Array.isArray(shift.weeklyOff) ? shift.weeklyOff.map(Number) : (r.weeklyOffDays || [0]).map(Number),
+    },
+  };
+}
+
+// Salary history: [{ from: 'YYYY-MM-DD', wageType, monthlySalary, dailyWage, ratePerTag }]
+// The entry in force on a day decides that day's pay. Without history the
+// current salary applies to every day.
+function salaryHistory(staffId) {
+  const pay = db.get('payroll.staffSummary', staffId) || {};
+  const list = Array.isArray(pay.salaryHistory) && pay.salaryHistory.length ? [...pay.salaryHistory] : null;
+  if (list) return list.sort((x, y) => x.from.localeCompare(y.from));
+  const shifts = db.list('payroll.shifts');
+  const shift = shifts.find(sh => sh.shiftId === pay.shiftId) || shifts[0] || {};
+  const monthlySalary = Number(pay.monthlySalary) || 0;
+  const dailyWage = Number(pay.dailyWage) || Number(shift.dailyWage) || 0;
+  const wageType = pay.wageType || (shift.shiftType === 'Daily Basis' ? 'Daily Basis' : monthlySalary > 0 ? 'Monthly Basis' : dailyWage > 0 ? 'Daily Basis' : 'Piece-Rate Basis');
+  return [{ from: '0000-01-01', wageType, monthlySalary, dailyWage, ratePerTag: Number(pay.ratePerTag) || 0 }];
+}
+
+function wageOn(history, date) {
+  let cur = history[0];
+  for (const h of history) if (h.from <= date) cur = h;
+  return cur;
+}
+
+function basisDays(month) {
+  const r = rules();
+  return r.salaryBasis === 'fixed26' ? 26 : r.salaryBasis === 'fixed30' ? 30 : monthInfo(month).days;
+}
+
+function dayRate(entry, month) {
+  if (entry.wageType === 'Daily Basis') return Number(entry.dailyWage) || 0;
+  if (entry.wageType === 'Monthly Basis') return (Number(entry.monthlySalary) || 0) / basisDays(month);
+  return 0;
+}
+
+// kept for callers that want "the" rate of a month (uses the rate on the 1st)
+function perDayRate(p, month) {
+  return dayRate(wageOn(p.history || salaryHistory(p.staffId), `${month}-01`), month);
+}
+
+// Cost of one hour of this person's time (used by production costing too).
+function hourlyRate(staffId, date = new Date()) {
+  const p = profile(staffId);
+  const d = localDate(date);
+  return round2(dayRate(wageOn(p.history, d), d.slice(0, 7)) / p.shift.standardHours);
+}
+
+// ---------------------------------------------------------------------------
+// One day for one person
+// ---------------------------------------------------------------------------
+function legacyStatusToKind(status) {
+  const s = String(status || '').toLowerCase();
+  if (!s) return null;
+  if (s.includes('unpaid')) return 'unpaid_leave';
+  if (s.includes('leave')) return 'paid_leave';
+  if (s.includes('absent')) return 'absent';
+  if (s.includes('off')) return 'off';
+  if (s.includes('holiday')) return 'holiday';
+  return null;
+}
+
+function evaluateDay(p, date, row, today) {
+  const r = rules();
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  const hol = holidays().find(h => h.date === date);
+  const isOff = p.shift.weeklyOff.includes(weekday);
+  const base = { date, weekday, holiday: hol ? hol.name : null, weeklyOff: isOff, kind: null, workedMinutes: 0, lateMinutes: 0, earlyMinutes: 0, otMinutes: 0, otStatus: null, otApprovedMinutes: 0, checkIn: null, checkOut: null, note: null, hrFixed: false, issue: null };
+
+  if ((p.joinDate && date < p.joinDate) || (p.leaveDate && date > p.leaveDate)) return { ...base, kind: 'not_employed' };
+
+  row = row || null;
+  const hrStatus = row && row.hrStatus;
+  if (row) { base.checkIn = row.checkIn || null; base.checkOut = row.checkOut || null; base.note = row.hrNote || null; base.hrFixed = !!hrStatus || !!row.hrEdited; }
+
+  // HR decision wins (leave, absent, off, half day, present without times)
+  if (hrStatus && ['absent', 'paid_leave', 'unpaid_leave', 'off', 'holiday'].includes(hrStatus)) return { ...base, kind: hrStatus };
+
+  const inMin = row ? toMinutes(row.checkIn) : null;
+  let outMin = row ? toMinutes(row.checkOut) : null;
+
+  if (inMin === null) {
+    const legacy = row && !hrStatus ? legacyStatusToKind(row.status) : null;
+    if (legacy) return { ...base, kind: legacy };
+    if (hrStatus === 'present') return { ...base, kind: 'present', workedMinutes: p.shift.standardHours * 60 };
+    if (hrStatus === 'half') return { ...base, kind: 'half', workedMinutes: p.shift.standardHours * 30 };
+    if (date > today) return { ...base, kind: 'future' };
+    if (hol) return { ...base, kind: 'holiday' };
+    if (isOff) return { ...base, kind: 'off' };
+    return { ...base, kind: date === today ? 'future' : 'absent' };
+  }
+
+  if (outMin === null) {
+    if (hrStatus === 'present') return { ...base, kind: 'present', workedMinutes: p.shift.standardHours * 60 };
+    if (hrStatus === 'half') return { ...base, kind: 'half', workedMinutes: p.shift.standardHours * 30 };
+    if (date >= today) return { ...base, kind: 'in_progress' };
+    return { ...base, kind: 'missed_out', issue: 'Punched IN but no OUT. HR must enter the out time or mark the day.' };
+  }
+
+  if (outMin <= inMin) outMin += 24 * 60; // night shift past midnight
+  const gross = outMin - inMin;
+  const worked = Math.max(0, gross - (gross > 5 * 60 ? p.shift.breakMinutes : 0));
+  const offDay = isOff || !!hol;
+  const day = { ...base, workedMinutes: worked };
+
+  if (offDay) {
+    // working on a Sunday / holiday: the day itself is already paid, every
+    // hour worked counts as overtime
+    day.kind = hol ? 'holiday' : 'off';
+    day.workedOnOffDay = true;
+    day.otMinutes = otFrom(worked);
+  } else {
+    day.kind = hrStatus === 'half' || worked < p.shift.halfDayMinHours * 60 ? 'half' : 'present';
+    if (hrStatus === 'present') day.kind = 'present';
+    if (day.kind === 'present') {
+      if (r.lateRule !== 'none' && inMin > p.shift.start + p.shift.graceMinutes) day.lateMinutes = inMin - p.shift.start;
+      let end = p.shift.end; if (end <= p.shift.start) end += 24 * 60;
+      if (r.earlyLeaveRule !== 'none' && outMin < end) day.earlyMinutes = end - outMin;
+      day.otMinutes = otFrom(worked - p.shift.standardHours * 60);
+    }
+  }
+  if (day.otMinutes > 0) {
+    day.otStatus = row.otStatus || (r.otNeedsApproval === false ? 'approved' : 'pending');
+    day.otApprovedMinutes = day.otStatus === 'approved'
+      ? Math.min(day.otMinutes, row.otApprovedMinutes !== undefined && row.otApprovedMinutes !== null ? Number(row.otApprovedMinutes) : day.otMinutes)
+      : 0;
+  }
+  return day;
+}
+
+function otFrom(extraMinutes) {
+  const r = rules();
+  const after = Number(r.otAfterMinutes ?? 30);
+  const step = Math.max(1, Number(r.otStepMinutes) || 30);
+  if (extraMinutes < after || extraMinutes <= 0) return 0;
+  return Math.floor(extraMinutes / step) * step;
+}
+
+// Sandwich rule: a weekly off / holiday is not paid when the working days on
+// both sides of it (skipping other offs and holidays) are absences.
+function applySandwich(p, days, rows, today) {
+  const r = rules();
+  const isGap = (k) => k === 'off' || k === 'holiday';
+  const unpaid = (k) => k === 'absent' || k === 'unpaid_leave';
+  const neighbour = (date, step) => {
+    const d = new Date(`${date}T12:00:00`);
+    for (let i = 0; i < 10; i++) {
+      d.setDate(d.getDate() + step);
+      const ds = localDate(d);
+      const inMonth = days.find(x => x.date === ds);
+      const day = inMonth || evaluateDay(p, ds, db.get('payroll.dailyAttendance', `${ds}|${p.staffId}`), today);
+      if (day.kind === 'future' || day.kind === 'not_employed') return null;
+      if (!isGap(day.kind)) return day;
+    }
+    return null;
+  };
+  for (const d of days) {
+    if (!isGap(d.kind) || d.workedMinutes > 0) continue;
+    if (d.kind === 'holiday' && r.sandwichHolidays === false) continue;
+    const before = neighbour(d.date, -1);
+    const after = neighbour(d.date, +1);
+    if (before && after && unpaid(before.kind) && unpaid(after.kind)) d.sandwich = true;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// One month for one person
+// ---------------------------------------------------------------------------
+function staffMonth(staffId, month, adjustments = {}, opts = {}) {
+  const r = rules();
+  const p = profile(staffId);
+  if (opts.leaveDate) p.leaveDate = opts.leaveDate;
+  const info = monthInfo(month);
+  const today = opts.today || localDate();
+  const rows = new Map(db.find('payroll.dailyAttendance', x => x.staffId === staffId && x.date >= info.from && x.date <= info.to).map(x => [x.date, x]));
+  const days = [];
+  for (let d = 1; d <= info.days; d++) {
+    const date = `${month}-${pad(d)}`;
+    days.push(evaluateDay(p, date, rows.get(date), today));
+  }
+  const count = (k) => days.filter(d => d.kind === k).length;
+  const present = count('present') + count('in_progress');
+  const half = count('half');
+  const off = count('off');
+  const hol = count('holiday');
+  const paidLeave = count('paid_leave');
+  const lateMinutes = days.reduce((a, d) => a + d.lateMinutes, 0);
+  const earlyMinutes = days.reduce((a, d) => a + d.earlyMinutes, 0);
+  const otMinutes = days.reduce((a, d) => a + d.otMinutes, 0);
+  const otApproved = days.reduce((a, d) => a + d.otApprovedMinutes, 0);
+  const otPending = days.filter(d => d.otStatus === 'pending').reduce((a, d) => a + d.otMinutes, 0);
+  const workedMinutes = days.reduce((a, d) => a + d.workedMinutes, 0);
+
+  if (r.sandwichRule) applySandwich(p, days, rows, today);
+
+  // pay day by day with the salary in force on that day
+  const fixedBasis = r.salaryBasis === 'fixed26' || r.salaryBasis === 'fixed30';
+  let base = 0, paidDays = 0, monthlyPart = 0, monthlyDays = 0, lateCutRaw = 0, earlyCutRaw = 0, otPayRaw = 0;
+  const ratesUsed = new Map();
+  for (const d of days) {
+    const entry = wageOn(p.history, d.date);
+    const rate = dayRate(entry, month);
+    const hourlyDay = p.shift.standardHours ? rate / p.shift.standardHours : 0;
+    d.wageType = entry.wageType;
+    if (d.kind !== 'not_employed') ratesUsed.set(entry.from, { from: entry.from, wageType: entry.wageType, monthlySalary: entry.monthlySalary, dailyWage: entry.dailyWage, perDay: round2(rate) });
+    let w = 0;
+    if (d.sandwich) { /* weekly off / holiday not paid under the sandwich rule */ }
+    else if (entry.wageType === 'Monthly Basis') {
+      w = { present: 1, in_progress: 1, half: 0.5, paid_leave: 1, holiday: 1, off: r.salaryBasis === 'fixed26' ? 0 : 1 }[d.kind] || 0;
+    } else if (entry.wageType === 'Daily Basis') {
+      w = { present: 1, in_progress: 1, half: 0.5, paid_leave: 1, holiday: r.dailyPaidHolidays ? 1 : 0 }[d.kind] || 0;
+    }
+    d.paidWeight = w;
+    base += w * rate;
+    paidDays += w;
+    if (entry.wageType === 'Monthly Basis') { monthlyPart += w * rate; monthlyDays += w; }
+    if (entry.wageType !== 'Piece-Rate Basis') {
+      lateCutRaw += d.lateMinutes / 60 * hourlyDay;
+      earlyCutRaw += d.earlyMinutes / 60 * hourlyDay;
+      otPayRaw += d.otApprovedMinutes / 60 * hourlyDay;
+    }
+  }
+  // 26 / 30-day rules: never more than that many days of monthly salary
+  if (fixedBasis && monthlyDays > 0) {
+    const employed = days.filter(d => d.kind !== 'not_employed').length;
+    const cap = basisDays(month) * employed / info.days;
+    if (monthlyDays > cap) { base -= monthlyPart * (1 - cap / monthlyDays); paidDays -= monthlyDays - cap; }
+  }
+  base = round2(base);
+  const lastEmployed = [...days].reverse().find(d => d.kind !== 'not_employed') || days[days.length - 1];
+  const curEntry = wageOn(p.history, lastEmployed.date > today ? today : lastEmployed.date);
+  const perDay = dayRate(curEntry, month);
+  const hourly = p.shift.standardHours ? perDay / p.shift.standardHours : 0;
+  const pWage = { wageType: curEntry.wageType, monthlySalary: Number(curEntry.monthlySalary) || 0, dailyWage: Number(curEntry.dailyWage) || 0 };
+  const pieceRows = db.find('payroll.pieceRateLedger', x => x.staffId === staffId && String(x.date || '').slice(0, 7) === month);
+  const pieces = pieceRows.reduce((a, x) => a + (Number(x.piecesCompleted) || 0), 0);
+  const pieceRate = round2(pieceRows.reduce((a, x) => a + (Number(x.earnedAmount) || 0), 0));
+  const lateCut = r.lateRule !== 'minutes' ? 0 : round2(lateCutRaw);
+  const earlyCut = r.earlyLeaveRule !== 'minutes' ? 0 : round2(earlyCutRaw);
+  const otRate = Number(r.otMultiplier) || 1;
+  const overtime = round2(otPayRaw * otRate);
+  const adj = adjustments[staffId] || {};
+  const bonus = round2(Number(adj.bonus) || 0);
+  const otherDeduction = round2(Number(adj.deduction) || 0);
+  const gross = round2(base + pieceRate + overtime + bonus);
+  let available = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
+
+  // salary advances: recovered in full (what does not fit waits for next month)
+  const openAdvances = db.find('advances', a => a.staffId === staffId && a.date <= info.to && round2(a.amount - (a.recovered || 0)) > 0);
+  const advanceDue = round2(openAdvances.reduce((a, x) => a + x.amount - (x.recovered || 0), 0));
+  const advance = opts.noRecoveries ? 0 : round2(Math.min(advanceDue, available));
+  available = round2(available - advance);
+
+  // loan EMIs, capped at a share of pay
+  const loans = db.find('payroll.loans', l => l.staffId === staffId && String(l.status || 'Active') === 'Active' && Number(l.remainingBalance) > 0 && String(l.disbursedDate || '') <= info.to);
+  const emiDue = adj.skipEmi || opts.noRecoveries ? 0 : round2(loans.reduce((a, l) => a + Math.min(Number(l.monthlyEmi) || 0, Number(l.remainingBalance) || 0), 0));
+  const cap = round2(Math.max(0, gross - lateCut - earlyCut - otherDeduction) * (Number(r.emiMaxPercent ?? 50) / 100));
+  const emi = round2(Math.min(emiDue, cap, available));
+  const net = round2(available - emi);
+
+  const issues = days.filter(d => d.kind === 'missed_out').map(d => ({ type: 'missed_out', date: d.date, text: d.issue }));
+  return {
+    staffId, name: p.name, role: p.role, department: p.department, wageType: pWage.wageType,
+    monthlySalary: pWage.monthlySalary, dailyWage: pWage.dailyWage, shift: p.shift.name,
+    perDay: round2(perDay), hourly: round2(hourly),
+    rates: [...ratesUsed.values()], salaryChangedInMonth: ratesUsed.size > 1,
+    joinDate: p.joinDate, leaveDate: p.leaveDate,
+    attendance: {
+      present, half, absent: count('absent'), off, holidays: hol, paidLeave, unpaidLeave: count('unpaid_leave'), sandwich: days.filter(d => d.sandwich).length,
+      missedOut: count('missed_out'), paidDays: round2(paidDays), workedHours: round2(workedMinutes / 60),
+      lateMinutes, lateDays: days.filter(d => d.lateMinutes > 0).length, earlyMinutes,
+      otMinutes, otApprovedMinutes: otApproved, otPendingMinutes: otPending,
+    },
+    earnings: { base, pieceRate, pieces, overtime, bonus, gross },
+    deductions: {
+      lateCut, earlyCut, advance, advanceDue, emi, emiDue, emiCapped: emi < emiDue, skipEmi: !!adj.skipEmi,
+      other: otherDeduction, otherNote: adj.note || '', total: round2(lateCut + earlyCut + advance + emi + otherDeduction),
+    },
+    net,
+    issues,
+    days,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Whole month (all staff) and month closing
+// ---------------------------------------------------------------------------
+function staffIdsFor(month) {
+  const info = monthInfo(month);
+  const ids = new Set(db.list('payroll.staffSummary').map(s => s.staffId));
+  for (const m of db.list('users.team')) ids.add(m.id);
+  // drop people who left before the month or joined after it
+  return [...ids].filter(id => {
+    const p = profile(id);
+    if (p.joinDate && p.joinDate > info.to) return false;
+    if (p.leaveDate && p.leaveDate < info.from) return false;
+    // paid through a full & final settlement
+    if (db.find('settlements', x => x.staffId === id && (x.months || []).includes(month)).length) return false;
+    if (!p.active && !db.find('payroll.dailyAttendance', r => r.staffId === id && r.date >= info.from && r.date <= info.to).length) return false;
+    return true;
+  });
+}
+
+function getRun(month) {
+  return db.get('payroll_runs', month);
+}
+function isLocked(month) {
+  const run = getRun(month);
+  return !!run && ['approved', 'paid'].includes(run.status);
+}
+
+function monthView(month, { withDays = true } = {}) {
+  const info = monthInfo(month);
+  const run = getRun(month);
+  let lines;
+  if (run && ['approved', 'paid'].includes(run.status)) {
+    lines = run.lines;
+  } else {
+    const adj = (run && run.adjustments) || {};
+    lines = staffIdsFor(month).map(id => staffMonth(id, month, adj));
+  }
+  const issues = [];
+  const pendingOt = [];
+  for (const l of lines) {
+    for (const i of l.issues || []) issues.push({ ...i, staffId: l.staffId, name: l.name });
+    for (const d of l.days || []) if (d.otStatus === 'pending') pendingOt.push({ staffId: l.staffId, name: l.name, date: d.date, otMinutes: d.otMinutes, workedMinutes: d.workedMinutes, checkIn: d.checkIn, checkOut: d.checkOut });
+  }
+  const sum = (f) => round2(lines.reduce((a, l) => a + f(l), 0));
+  return {
+    month, from: info.from, to: info.to, daysInMonth: info.days,
+    status: run ? run.status : 'open',
+    approvedBy: run && run.approvedBy, approvedAt: run && run.approvedAt,
+    canApprove: month < localDate().slice(0, 7),
+    rules: rules(),
+    issues, pendingOt,
+    totals: { gross: sum(l => l.earnings.gross), deductions: sum(l => l.deductions.total), net: sum(l => l.net), paid: sum(l => (l.payment ? l.net : 0)) },
+    lines: withDays ? lines : lines.map(({ days, ...rest }) => rest),
+  };
+}
+
+function setAdjustment(ctx, month, staffId, { bonus, deduction, note, skipEmi }) {
+  if (isLocked(month)) throw httpError(409, 'This month is approved and locked');
+  return db.tx(() => {
+    const run = getRun(month) || { id: month, month, status: 'draft', adjustments: {} };
+    run.adjustments = { ...(run.adjustments || {}), [staffId]: { bonus: Number(bonus) || 0, deduction: Number(deduction) || 0, note: note || '', skipEmi: !!skipEmi, by: ctx.name } };
+    db.put('payroll_runs', run, ctx.username);
+    db.audit(ctx.username, 'payroll-adjust', 'payroll', staffId, { staffId, by: ctx.name, month, bonus: Number(bonus) || 0, deduction: Number(deduction) || 0, note, skipEmi: !!skipEmi });
+    return run.adjustments[staffId];
+  });
+}
+
+function approveMonth(ctx, month) {
+  return db.tx(() => {
+    if (isLocked(month)) throw httpError(409, 'Already approved');
+    if (month >= localDate().slice(0, 7)) throw httpError(409, 'A month can be approved only after it has ended');
+    const view = monthView(month);
+    if (view.issues.length) {
+      throw httpError(409, `${view.issues.length} day(s) have a missed punch. Fix them first: ${view.issues.slice(0, 5).map(i => `${i.name} ${i.date}`).join(', ')}${view.issues.length > 5 ? '…' : ''}`);
+    }
+    const run = getRun(month) || { id: month, month, adjustments: {} };
+    const next = { ...run, status: 'approved', approvedBy: ctx.name, approvedAt: new Date().toISOString(), lines: view.lines, pendingOtAtApproval: view.pendingOt.length };
+    db.put('payroll_runs', next, ctx.username);
+    db.audit(ctx.username, 'payroll-approve', 'payroll_runs', month, { by: ctx.name, month, net: round2(view.lines.reduce((a, l) => a + l.net, 0)) });
+    return next;
+  });
+}
+
+function reopenMonth(ctx, month) {
+  return db.tx(() => {
+    const run = getRun(month);
+    if (!run || run.status === 'open' || run.status === 'draft') throw httpError(409, 'Month is not approved');
+    if (run.lines.some(l => l.payment)) throw httpError(409, 'Salaries of this month are already paid; it cannot be reopened');
+    const next = { ...run, status: 'draft', lines: undefined, reopenedBy: ctx.name, reopenedAt: new Date().toISOString() };
+    delete next.lines;
+    db.put('payroll_runs', next, ctx.username);
+    db.audit(ctx.username, 'payroll-reopen', 'payroll_runs', month, { by: ctx.name, month });
+    return next;
+  });
+}
+
+// Mark salaries paid. Recovers advances and loan EMIs at the same time.
+function payMonth(ctx, month, { staffIds, mode, date, ref }) {
+  return db.tx(() => {
+    const run = getRun(month);
+    if (!run || run.status === 'draft') throw httpError(409, 'Approve the month before paying');
+    const payDate = date || localDate();
+    const lines = run.lines.map(l => {
+      if (l.payment || (staffIds && !staffIds.includes(l.staffId))) return l;
+      // advances: oldest first
+      let left = l.deductions.advance;
+      for (const a of db.find('advances', a => a.staffId === l.staffId && round2(a.amount - (a.recovered || 0)) > 0).sort((x, y) => x.date.localeCompare(y.date))) {
+        if (left <= 0) break;
+        const take = Math.min(left, round2(a.amount - (a.recovered || 0)));
+        left = round2(left - take);
+        const recovered = round2((a.recovered || 0) + take);
+        db.put('advances', { ...a, recovered, recoveries: [...(a.recoveries || []), { month, amount: take }], status: recovered >= a.amount ? 'recovered' : 'part-recovered' }, ctx.username);
+      }
+      // loans
+      let emiLeft = l.deductions.emi;
+      for (const loan of db.find('payroll.loans', x => x.staffId === l.staffId && String(x.status || 'Active') === 'Active' && Number(x.remainingBalance) > 0)) {
+        if (emiLeft <= 0) break;
+        const take = round2(Math.min(emiLeft, Number(loan.monthlyEmi) || 0, Number(loan.remainingBalance) || 0));
+        if (take <= 0) continue;
+        emiLeft = round2(emiLeft - take);
+        const remaining = round2(Number(loan.remainingBalance) - take);
+        const history = loan.repaymentHistory || [];
+        db.put('payroll.loans', {
+          ...loan,
+          totalRepaid: round2((Number(loan.totalRepaid) || 0) + take), remainingBalance: remaining, status: remaining <= 0 ? 'Closed' : 'Active',
+          repaymentHistory: [...history, { emiNo: history.length + 1, date: payDate, amount: take, method: 'Salary deduction', note: `${month} salary` }],
+        }, ctx.username);
+      }
+      return { ...l, payment: { date: payDate, mode: mode || 'Bank Transfer', ref: ref || '', by: ctx.name } };
+    });
+    const allPaid = lines.every(l => l.payment || l.net === 0);
+    const next = { ...run, lines, status: allPaid ? 'paid' : 'approved' };
+    db.put('payroll_runs', next, ctx.username);
+    db.audit(ctx.username, 'payroll-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: payDate, people: lines.filter(l => l.payment && l.payment.date === payDate).length });
+    return next;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// HR corrections and OT approval
+// ---------------------------------------------------------------------------
+const HR_STATUSES = ['present', 'half', 'absent', 'paid_leave', 'unpaid_leave', 'off', 'holiday'];
+
+function fixDay(ctx, { staffId, date, status, checkIn, checkOut, note }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Date is required');
+  if (isLocked(date.slice(0, 7))) throw httpError(409, 'This month is approved and locked');
+  if (!db.get('users.team', staffId) && !db.get('payroll.staffSummary', staffId)) throw httpError(404, 'Staff member not found');
+  if (status && !HR_STATUSES.includes(status)) throw httpError(400, 'Unknown status');
+  const norm = (v) => {
+    if (v === undefined) return undefined;
+    if (v === null || v === '') return null;
+    const m = toMinutes(v);
+    if (m === null) throw httpError(400, `Time "${v}" is not valid (use 09:15 or 09:15 AM)`);
+    return toClock(m);
+  };
+  return db.tx(() => {
+    const key = `${date}|${staffId}`;
+    const p = profile(staffId);
+    const row = db.get('payroll.dailyAttendance', key) || { _id: key, date, staffId, name: p.name, role: p.role, shiftName: p.shift.name };
+    const next = { ...row };
+    const ci = norm(checkIn), co = norm(checkOut);
+    if (ci !== undefined) next.checkIn = ci;
+    if (co !== undefined) next.checkOut = co;
+    if (ci !== undefined || co !== undefined) next.hrEdited = true;
+    next.hrStatus = status || null;
+    next.hrNote = note || '';
+    next.hrBy = ctx.name;
+    next.hrAt = new Date().toISOString();
+    if (status) next.status = { present: 'Present', half: 'Half Day', absent: 'Absent', paid_leave: 'Paid Leave', unpaid_leave: 'Unpaid Leave', off: 'Weekly Off', holiday: 'Holiday' }[status];
+    db.put('payroll.dailyAttendance', next, ctx.username);
+    db.audit(ctx.username, 'attendance-fix', 'payroll.dailyAttendance', key, { staffId, by: ctx.name, date, status, checkIn: ci, checkOut: co, before: { checkIn: row.checkIn || null, checkOut: row.checkOut || null, hrStatus: row.hrStatus || null }, note });
+    return evaluateDay(p, date, next, localDate());
+  });
+}
+
+function decideOt(ctx, { staffId, date, decision, minutes }) {
+  if (!['approve', 'reject'].includes(decision)) throw httpError(400, 'decision must be approve or reject');
+  if (isLocked(String(date).slice(0, 7))) throw httpError(409, 'This month is approved and locked');
+  return db.tx(() => {
+    const key = `${date}|${staffId}`;
+    const row = db.get('payroll.dailyAttendance', key);
+    if (!row) throw httpError(404, 'No attendance for that day');
+    const day = evaluateDay(profile(staffId), date, row, localDate());
+    if (!day.otMinutes) throw httpError(400, 'No overtime on that day');
+    const approved = decision === 'approve' ? Math.min(day.otMinutes, minutes !== undefined && minutes !== '' ? Math.max(0, Number(minutes)) : day.otMinutes) : 0;
+    db.put('payroll.dailyAttendance', { ...row, otStatus: decision === 'approve' ? 'approved' : 'rejected', otApprovedMinutes: approved, otBy: ctx.name, otAt: new Date().toISOString() }, ctx.username);
+    db.audit(ctx.username, 'ot-decision', 'payroll', staffId, { staffId, by: ctx.name, date, decision, minutes: approved, of: day.otMinutes });
+    return { staffId, date, otMinutes: day.otMinutes, approvedMinutes: approved };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Salary advances
+// ---------------------------------------------------------------------------
+function giveAdvance(ctx, { staffId, amount, date, mode, note }) {
+  const amt = round2(Number(amount));
+  if (!(amt > 0)) throw httpError(400, 'Enter an amount');
+  const p = profile(staffId);
+  if (!db.get('users.team', staffId) && !db.get('payroll.staffSummary', staffId)) throw httpError(404, 'Staff member not found');
+  const rec = {
+    id: `ADV-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, staffId, name: p.name, amount: amt,
+    date: date || localDate(), mode: mode || 'Cash', note: note || '', recovered: 0, status: 'open', givenBy: ctx.name,
+  };
+  return db.tx(() => {
+    db.put('advances', rec, ctx.username);
+    db.audit(ctx.username, 'advance', 'advances', rec.id, { staffId, by: ctx.name, amount: amt, date: rec.date });
+    return rec;
+  });
+}
+
+// Payslip for the staff member's own screen.
+function payslip(staffId, month) {
+  const view = getRun(month);
+  let line;
+  if (view && ['approved', 'paid'].includes(view.status)) line = view.lines.find(l => l.staffId === staffId);
+  if (!line) line = staffMonth(staffId, month, (view && view.adjustments) || {});
+  const isCurrent = month === localDate().slice(0, 7);
+  return {
+    ...line,
+    month,
+    status: line.payment ? `Paid on ${line.payment.date}` : view && view.status === 'approved' ? 'Approved, payment pending' : isCurrent ? 'Running (month not closed)' : 'Not yet approved',
+  };
+}
+
+// Month-by-month summary per person for a range of months (yearly report).
+function rangeView(fromMonth, toMonth) {
+  monthInfo(fromMonth); monthInfo(toMonth);
+  if (toMonth < fromMonth) throw httpError(400, 'End month is before start month');
+  const months = [];
+  let [y, m] = fromMonth.split('-').map(Number);
+  const current = localDate().slice(0, 7);
+  while (true) {
+    const key = `${y}-${pad(m)}`;
+    if (key > toMonth || key > current) break;
+    months.push(key);
+    if (months.length > 24) throw httpError(400, 'Choose at most 24 months');
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  const people = new Map();
+  for (const month of months) {
+    const v = monthView(month, { withDays: false });
+    for (const l of v.lines) {
+      const p = people.get(l.staffId) || { staffId: l.staffId, name: l.name, role: l.role, wageType: l.wageType, months: {} };
+      p.months[month] = {
+        status: v.status, paidDays: l.attendance.paidDays, absent: l.attendance.absent, lateMinutes: l.attendance.lateMinutes,
+        earlyMinutes: l.attendance.earlyMinutes, otMinutes: l.attendance.otApprovedMinutes, gross: l.earnings.gross,
+        overtime: l.earnings.overtime, pieceRate: l.earnings.pieceRate, deductions: l.deductions.total, net: l.net, paid: !!l.payment,
+      };
+      people.set(l.staffId, p);
+    }
+  }
+  return { from: fromMonth, to: toMonth, months, people: [...people.values()] };
+}
+
+module.exports = {
+  rangeView, salaryHistory, wageOn, dayRate,
+  DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, payslip, isLocked, getRun, monthInfo,
+};

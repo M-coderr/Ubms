@@ -66,63 +66,180 @@ const HANDWORK_DEFAULTS = {
   allowedDeficitMax: 40 // for 1000 order, 960 is minimum allowed (1000 - 40)
 };
 
-// Generic helper to fetch collection with cache
-async function fetchEntity(endpoint, defaultData) {
-  const parseCleanJson = (rawText) => {
-    if (!rawText || typeof rawText !== 'string') return null;
-    const clean = rawText.replace(/^\uFEFF/, '').trim();
-    return JSON.parse(clean);
-  };
+// ---------------------------------------------------------------------------
+// Server connection. Every request carries the login cookie; the server checks
+// the user's role. Saves send only the records and fields that changed, so two
+// people working at the same time do not overwrite each other.
+// ---------------------------------------------------------------------------
+const API_HEADERS = { 'Content-Type': 'application/json', 'X-Ubms': '1' };
 
-  try {
-    const res = await fetch(`/api/${endpoint}?_t=${Date.now()}`, { cache: 'no-store' });
-    if (res.ok) {
-      const text = await res.text();
-      const data = parseCleanJson(text);
-      if (data) {
-        localStorage.setItem(`ubms_${endpoint}`, JSON.stringify(data));
-        return data;
-      }
-    }
-  } catch (e) {
-    console.warn(`API /api/${endpoint} unavailable, checking static fallback`, e);
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: API_HEADERS,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    window.dispatchEvent(new CustomEvent('ubms:signed-out'));
   }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+window.uBMS.api = api;
 
-  try {
-    const resStatic = await fetch(`data/${endpoint}.json?_t=${Date.now()}`, { cache: 'no-store' });
-    if (resStatic.ok) {
-      const textStatic = await resStatic.text();
-      const dataStatic = parseCleanJson(textStatic);
-      if (dataStatic) {
-        localStorage.setItem(`ubms_${endpoint}`, JSON.stringify(dataStatic));
-        return dataStatic;
-      }
-    }
-  } catch (e2) {}
+// Which field identifies a record in each collection (must match server/db.js)
+const COLLECTION_KEYS = {
+  orders: 'id', production: 'jobId', invoices: 'id', payments: 'id', estimates: 'id',
+  messages: 'threadId', products: 'id', label_types: 'id', catalogs: 'id',
+  production_cycles: 'id', inventory: 'id',
+  'users.team': 'id', 'users.customers': 'id',
+  'payroll.shifts': 'shiftId', 'payroll.staffSummary': 'staffId',
+  'payroll.dailyAttendance': '_id', 'payroll.pieceRateLedger': 'id', 'payroll.loans': 'loanId'
+};
+const OBJECT_PARTS = {
+  users: ['team', 'customers'],
+  payroll: ['shifts', 'staffSummary', 'dailyAttendance', 'pieceRateLedger', 'loans']
+};
 
-  try {
-    const cached = localStorage.getItem(`ubms_${endpoint}`);
-    if (cached) return parseCleanJson(cached);
-  } catch (e3) {}
+// Last version received from / sent to the server, per collection and record.
+const snapshots = {};
 
-  return defaultData;
+function recordKey(coll, rec) {
+  const f = COLLECTION_KEYS[coll];
+  let k = f ? rec[f] : undefined;
+  if (k === undefined || k === null || k === '') k = rec._id;
+  if ((k === undefined || k === null || k === '') && coll === 'payroll.dailyAttendance' && rec.date && rec.staffId) {
+    k = `${rec.date}|${rec.staffId}`;
+    rec._id = k;
+  }
+  if (k === undefined || k === null || k === '') {
+    k = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    rec._id = k;
+  }
+  return String(k);
 }
 
-// Generic helper to save collection
-async function saveEntity(endpoint, data) {
-  localStorage.setItem(`ubms_${endpoint}`, JSON.stringify(data));
-  try {
-    await fetch(`/api/${endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } catch (e) {
-    console.warn(`Could not sync ${endpoint} to server file system`, e);
+function remember(coll, list) {
+  const map = new Map();
+  (list || []).forEach(rec => { if (rec && typeof rec === 'object') map.set(recordKey(coll, rec), JSON.stringify(rec)); });
+  snapshots[coll] = map;
+}
+
+function rememberEntity(endpoint, data) {
+  if (OBJECT_PARTS[endpoint]) {
+    OBJECT_PARTS[endpoint].forEach(part => remember(`${endpoint}.${part}`, (data || {})[part]));
+  } else {
+    remember(endpoint, data);
   }
+}
+
+function diffCollection(coll, list) {
+  const before = snapshots[coll] || new Map();
+  const seen = new Set();
+  const upserts = [];
+  (list || []).forEach(rec => {
+    if (!rec || typeof rec !== 'object') return;
+    const id = recordKey(coll, rec);
+    seen.add(id);
+    const json = JSON.stringify(rec);
+    const prevJson = before.get(id);
+    if (prevJson === json) return;
+    if (!prevJson) { upserts.push({ id, set: rec, isNew: true }); return; }
+    const prev = JSON.parse(prevJson);
+    const set = {};
+    const unset = [];
+    Object.keys(rec).forEach(k => { if (JSON.stringify(rec[k]) !== JSON.stringify(prev[k])) set[k] = rec[k]; });
+    Object.keys(prev).forEach(k => { if (!(k in rec)) unset.push(k); });
+    if (Object.keys(set).length || unset.length) upserts.push({ id, set, unset });
+  });
+  const deletes = [...before.keys()].filter(id => !seen.has(id));
+  return { coll, upserts, deletes };
+}
+
+// Mirrors server/access.js so the browser does not ask for data the role
+// cannot see (the server refuses it anyway).
+const READ_PERMS = {
+  orders: ['orders.view', 'production.view', 'dispatch.manage', 'billing.view', 'handwork.view'],
+  production: ['production.view', 'production.costing', 'handwork.view', 'dispatch.manage'],
+  invoices: ['billing.view', 'accounting.view'],
+  payments: ['billing.view', 'accounting.view'],
+  estimates: ['orders.view'],
+  messages: ['orders.view'],
+  inventory: ['inventory.view', 'production.update', 'production.plan'],
+  payroll: ['payroll.view']
+};
+const CUSTOMER_READS = ['orders', 'invoices', 'payments', 'estimates', 'messages', 'products', 'label_types', 'catalogs', 'production_cycles', 'users'];
+
+function canRead(endpoint) {
+  const me = window.uBMS.me;
+  if (!me) return true;
+  if (me.kind === 'customer') return CUSTOMER_READS.includes(endpoint);
+  const need = READ_PERMS[endpoint];
+  return !need || need.some(p => me.permissions.includes(p));
+}
+
+async function fetchEntity(endpoint, defaultData) {
+  if (!canRead(endpoint)) {
+    rememberEntity(endpoint, defaultData);
+    return defaultData;
+  }
+  try {
+    const data = await api('GET', `/api/${endpoint}`);
+    rememberEntity(endpoint, data);
+    return data;
+  } catch (e) {
+    if (e.status === 403) {
+      // this role is not allowed to see this collection
+      rememberEntity(endpoint, defaultData);
+      return defaultData;
+    }
+    throw e;
+  }
+}
+
+async function saveEntity(endpoint, data) {
+  const changes = OBJECT_PARTS[endpoint]
+    ? OBJECT_PARTS[endpoint].map(part => diffCollection(`${endpoint}.${part}`, (data || {})[part]))
+    : [diffCollection(endpoint, data)];
+  const real = changes.filter(c => c.upserts.length || c.deletes.length);
+  if (!real.length) return { saved: 0, rejected: [] };
+  // optimistic: what we sent becomes the new baseline
+  rememberEntity(endpoint, data);
+  try {
+    const result = await api('POST', '/api/sync', { changes: real });
+    if (result.rejected && result.rejected.length) {
+      const msg = result.rejected.map(r => r.reason).filter((v, i, a) => a.indexOf(v) === i).join('; ');
+      window.dispatchEvent(new CustomEvent('ubms:save-rejected', { detail: { endpoint, message: msg, rejected: result.rejected } }));
+    }
+    window.dispatchEvent(new CustomEvent('ubms:saved', { detail: { endpoint, rev: result.rev } }));
+    return result;
+  } catch (e) {
+    window.dispatchEvent(new CustomEvent('ubms:save-rejected', { detail: { endpoint, message: e.message } }));
+    throw e;
+  }
+}
+
+async function createOrderOnServer(order) {
+  const { order: saved } = await api('POST', '/api/orders/create', { order });
+  // the order now exists on the server: include it in the baseline so the
+  // following saveOrders() does not send it again as new
+  const snap = snapshots.orders || new Map();
+  snap.set(saved.id, JSON.stringify(saved));
+  snapshots.orders = snap;
+  return saved;
 }
 
 const DataService = {
+  createOrder: (order) => createOrderOnServer(order),
+  fetchCollection: (name, def) => fetchEntity(name, def),
   fetchOrders: () => fetchEntity('orders', []),
   saveOrders: (data) => saveEntity('orders', data),
 
@@ -627,13 +744,25 @@ const CUSTOMER_NAV_GROUPS = [
   }
 ];
 
-const ADMIN_NAV_GROUPS = [
+// Every tab names the permission needed to see it (see server/roles.js).
+// The server enforces the same permissions on the data itself.
+const ALL_ADMIN_NAV_GROUPS = [
   {
     id: 'dashboard',
     label: 'Dashboard',
     defaultTab: 'dashboard',
     tabs: [
-      { key: 'dashboard', label: 'Dashboard Overview' }
+      { key: 'dashboard', label: 'Dashboard Overview', perm: ['orders.view'] }
+    ]
+  },
+  {
+    id: 'mywork',
+    label: 'My Work',
+    defaultTab: 'my_punch',
+    tabs: [
+      { key: 'my_punch', label: 'Punch In / Out', perm: ['self.punch'] },
+      { key: 'my_payslip', label: 'My Attendance & Pay', perm: ['self.payroll'] },
+      { key: 'my_leave', label: 'My Leave & Requests', perm: ['self.payroll'] }
     ]
   },
   {
@@ -641,48 +770,120 @@ const ADMIN_NAV_GROUPS = [
     label: 'Orders',
     defaultTab: 'all_orders',
     tabs: [
-      { key: 'place_order', label: 'Place Order' },
-      { key: 'all_orders', label: 'Order Register' }
+      { key: 'place_order', label: 'Place Order', perm: ['orders.create'] },
+      { key: 'all_orders', label: 'Order Register', perm: ['orders.view'] },
+      { key: 'order_pipeline', label: 'Live Order Pipeline', perm: ['orders.view', 'production.view', 'dispatch.manage'] }
     ]
   },
   {
     id: 'operations',
-    label: 'Operations',
-    defaultTab: 'production',
+    label: 'Production',
+    defaultTab: 'prod_floor',
     tabs: [
-      { key: 'production', label: 'Production Flow' },
-      { key: 'inventory', label: 'Raw Materials & Stock' },
-      { key: 'label_config', label: 'Paper Catalogs & Types' }
+      { key: 'prod_floor', label: 'Production Floor', perm: ['production.view'] },
+      { key: 'prod_costing', label: 'Costing Register', perm: ['production.costing'] },
+      { key: 'inventory', label: 'Raw Materials & Stock', perm: ['inventory.view'] },
+      { key: 'label_config', label: 'Paper Catalogs & Types', perm: ['inventory.manage'] }
+    ]
+  },
+  {
+    id: 'handwork',
+    label: 'Handwork',
+    defaultTab: 'hw_board',
+    tabs: [
+      { key: 'hw_board', label: 'Handwork Batches', perm: ['handwork.view'] },
+      { key: 'hw_costing', label: 'Handwork Costing', perm: ['handwork.costing'] }
+    ]
+  },
+  {
+    id: 'dispatch',
+    label: 'Dispatch',
+    defaultTab: 'dispatch_queue',
+    tabs: [
+      { key: 'dispatch_queue', label: 'Ready to Dispatch', perm: ['dispatch.manage'] }
+    ]
+  },
+  {
+    id: 'billing',
+    label: 'Billing',
+    defaultTab: 'bill_drafts',
+    tabs: [
+      { key: 'bill_drafts', label: 'Auto Bills to Review', perm: ['billing.manage'] },
+      { key: 'create_invoice', label: 'Create Invoice', perm: ['billing.manage'] },
+      { key: 'invoice_list', label: 'Invoice List', perm: ['billing.view'] },
+      { key: 'invoice_register', label: 'Invoice Register', perm: ['billing.view'] },
+      { key: 'payment_in', label: 'Payment In', perm: ['billing.manage'] },
+      { key: 'general_ledger', label: 'General Ledger', perm: ['billing.view'] },
+      { key: 'outstanding_ledger', label: 'Outstanding Ledger', perm: ['billing.view'] }
+    ]
+  },
+  {
+    id: 'accounting',
+    label: 'Accounting',
+    defaultTab: 'acc_overview',
+    tabs: [
+      { key: 'acc_overview', label: 'Overview & P&L', perm: ['accounting.view'] },
+      { key: 'acc_expenses', label: 'Expenses', perm: ['accounting.view'] },
+      { key: 'acc_purchases', label: 'Purchases & Vendors', perm: ['accounting.view'] },
+      { key: 'acc_cashbook', label: 'Cash & Bank Book', perm: ['accounting.view'] },
+      { key: 'acc_order_profit', label: 'Profit per Order', perm: ['accounting.view'] },
+      { key: 'acc_gst', label: 'GST Summary', perm: ['accounting.view'] }
     ]
   },
   {
     id: 'attendance_payroll',
     label: 'Attendance & Payroll',
-    defaultTab: 'attendance_dashboard',
+    defaultTab: 'payroll_month',
     tabs: [
-      { key: 'attendance_dashboard', label: 'Attendance Dashboard' },
-      { key: 'daily_attendance', label: 'Daily Punch Register' },
-      { key: 'shift_management', label: 'Shift Roster & Rules' },
-      { key: 'payroll_register', label: 'Payroll & Compensation' },
-      { key: 'staff_loans', label: 'Staff Loans & EMI' },
-      { key: 'attendance_reports', label: 'Monthly Reports' },
-      { key: 'mobile_punch_terminal', label: 'Android App & Terminal' }
+      { key: 'payroll_month', label: 'Monthly Payroll', perm: ['payroll.view'] },
+      { key: 'payroll_reports', label: 'Payroll Reports', perm: ['payroll.view'] },
+      { key: 'employees', label: 'Employees', perm: ['payroll.view'] },
+      { key: 'leave_requests', label: 'Leave & Requests', perm: ['payroll.view'] },
+      { key: 'ot_approvals', label: 'Overtime Approvals', perm: ['ot.approve'] },
+      { key: 'attendance_dashboard', label: 'Attendance Dashboard', perm: ['payroll.view'] },
+      { key: 'daily_attendance', label: 'Daily Punch Register', perm: ['payroll.view'] },
+      { key: 'shift_management', label: 'Shifts', perm: ['payroll.view'] },
+      { key: 'advances', label: 'Salary Advances', perm: ['payroll.view'] },
+      { key: 'staff_loans', label: 'Staff Loans & EMI', perm: ['payroll.view'] },
+      { key: 'payroll_rules', label: 'Payroll Rules & Holidays', perm: ['payroll.view', 'settings.manage'] },
+      { key: 'face_enroll', label: 'Face Registration', perm: ['face.enroll', 'users.manage'] },
+      { key: 'face_report', label: 'Face Punch Report', perm: ['payroll.view', 'face.enroll'] },
+      { key: 'punch_qr', label: 'QR Punch Setup', perm: ['settings.manage', 'payroll.manage'] },
+      { key: 'change_history', label: 'Change History', perm: ['payroll.view'] }
     ]
   },
   {
-    id: 'billing',
-    label: 'Billing & Finance',
-    defaultTab: 'create_invoice',
+    id: 'settings',
+    label: 'Settings',
+    defaultTab: 'users_access',
     tabs: [
-      { key: 'create_invoice', label: 'Create Invoice' },
-      { key: 'invoice_list', label: 'Invoice List' },
-      { key: 'invoice_register', label: 'Invoice Register' },
-      { key: 'payment_in', label: 'Payment In' },
-      { key: 'general_ledger', label: 'General Ledger' },
-      { key: 'outstanding_ledger', label: 'Outstanding Ledger' }
+      { key: 'users_access', label: 'Users & Access', perm: ['users.manage'] },
+      { key: 'company_settings', label: 'Company & Rates', perm: ['settings.manage'] }
     ]
   }
 ];
+
+// Filtered copy for the signed-in user (same array object, updated in place).
+const ADMIN_NAV_GROUPS = [];
+function applyNavPermissions(permissions) {
+  const perms = new Set(permissions || []);
+  const allowed = (tab) => !tab.perm || tab.perm.some(p => perms.has(p));
+  const filtered = ALL_ADMIN_NAV_GROUPS.map(g => {
+    const tabs = g.tabs.filter(allowed);
+    if (!tabs.length) return null;
+    const defaultTab = tabs.some(t => t.key === g.defaultTab) ? g.defaultTab : tabs[0].key;
+    return { ...g, tabs, defaultTab };
+  }).filter(Boolean);
+  ADMIN_NAV_GROUPS.splice(0, ADMIN_NAV_GROUPS.length, ...filtered);
+  return ADMIN_NAV_GROUPS;
+}
+function firstAllowedTab() {
+  const g = ADMIN_NAV_GROUPS[0];
+  return g ? g.defaultTab : 'my_punch';
+}
+function canSeeTab(tab) {
+  return ADMIN_NAV_GROUPS.some(g => g.tabs.some(t => t.key === tab));
+}
 
 function getCustomerGroupForTab(tab) {
   if (tab === 'profile') return 'dashboard';
@@ -693,14 +894,18 @@ function getCustomerGroupForTab(tab) {
 
 function getAdminGroupForTab(tab) {
   if (tab === 'profile') return 'dashboard';
-  if (['create_invoice', 'invoice_list', 'invoice_register', 'payment_in', 'general_ledger', 'outstanding_ledger', 'all_invoices', 'payments', 'ledgers'].includes(tab)) return 'billing';
-  if (['attendance_dashboard', 'daily_attendance', 'shift_management', 'payroll_register', 'staff_loans', 'attendance_reports', 'mobile_punch_terminal', 'payroll'].includes(tab)) return 'attendance_payroll';
-  if (['production', 'inventory', 'label_config'].includes(tab)) return 'operations';
-  const grp = ADMIN_NAV_GROUPS.find(g => g.tabs.some(t => t.key === tab));
+  if (['all_invoices', 'payments', 'ledgers'].includes(tab)) return 'billing';
+  if (['mobile_punch_terminal', 'payroll', 'payroll_register', 'attendance_reports'].includes(tab)) return 'attendance_payroll';
+  if (tab === 'production') return 'operations';
+  const grp = ALL_ADMIN_NAV_GROUPS.find(g => g.tabs.some(t => t.key === tab));
   return grp ? grp.id : 'orders';
 }
 
 window.uBMS.CUSTOMER_NAV_GROUPS = CUSTOMER_NAV_GROUPS;
 window.uBMS.ADMIN_NAV_GROUPS = ADMIN_NAV_GROUPS;
+window.uBMS.ALL_ADMIN_NAV_GROUPS = ALL_ADMIN_NAV_GROUPS;
+window.uBMS.applyNavPermissions = applyNavPermissions;
+window.uBMS.firstAllowedTab = firstAllowedTab;
+window.uBMS.canSeeTab = canSeeTab;
 window.uBMS.getCustomerGroupForTab = getCustomerGroupForTab;
 window.uBMS.getAdminGroupForTab = getAdminGroupForTab;

@@ -2941,6 +2941,9 @@ function CustomerPortal({
                                  (order.status || 'Pending').replace(/_/g, ' ')}
                               </span>
                             </span>
+                            {window.uBMS.OrderTracker && !['pending', 'placed', 'rejected', 'cancelled'].includes(order.status) && (
+                              <window.uBMS.OrderTracker order={order} compact />
+                            )}
                             {!isApproved && (
                               <button
                                 onClick={() => handleOpenEditModal(order)}

@@ -4,21 +4,96 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
-## [2026-12-03] — Version 4.0
+## [2026-12-03] — Version 4.3
 
-### Production module rebuilt (job cards, shop-floor queues, handwork, dispatch)
-- **New file `js/components/ProductionModule.js`** replaces ~2,500 lines of job code in `AdminPortal.js`.
-- **Job cards**: one per order item, numbered `JO-0001`, `JO-0002`… (no customer code, never clashes). Each pc of the item (P1, P2…) is cut, printed and punched separately.
-- **Simple creation screen**: party, order, paper and size come from the order (read-only). Manager enters only ups and colours per pc, plus priority and an optional note. Sheets are auto-calculated (editable) and checked against paper stock. Ups/colours are reused from the last job of the same item code.
-- **Wastage rule**: 200 tags per full 5,000, minimum 200, per pc (3,000 → 200, 7,500 → 200, 10,000 → 400).
-- **Flow**: Cutting operator marks cut → printing operator starts/ends with helpers and enters sheets printed → punching operator starts/ends with helpers and enters sheets punched. When all pcs are punched, the manager assigns one karigar to the item; the karigar enters tags made; the manager dispatches the item.
-- **Phone-first operator screens** for cutting, printing, punching, helper and karigar roles (full screen, no sidebar). Helpers see the jobs they are working on.
-- **Time tracking**: printing and punching record start/end; job detail shows machine time and man-time (including helpers) for job costing.
-- **Billing**: tags made becomes the item's produced quantity; the invoice screen warns if it is above order qty + wastage.
-- **Manager board**: floor summary, approved orders waiting for job cards, searchable job list with filters, job detail drawer with history, print job ticket, hold/resume, cancel.
-- **Fixed**: duplicate job numbers; multi-pc items paying the karigar and using dori/plastic twice; handwork deducting every dori/plastic stock line (and even when "None"); made-up operator names and random tracking numbers; several orders updated in one action overwriting each other.
-- **Removed**: production cycles, the 9-field job form, the shortage modal and job-card artwork cropping.
-- **Dummy team**: added cutting operator (Ramesh), helpers (Raju, Vikram, Ajay) and a second karigar (Sunita).
+### 👥 Employees, leave and settlement
+- **Employees** screen: joining date, phone, department, shift, bank account (IFSC checked) and UPI; **salary history** with effective dates — the payroll engine now pays every day at the salary in force that day (a raise from the 16th is paid half-and-half; switching daily ↔ monthly works mid-month). Production costing uses the same dated hourly rate.
+- **Leave management**: leave types and yearly quotas (Paid 12, Sick 6, LWP unlimited by default; April–March year), pro-rated for people who join during the year; staff request leave from their phone; HR approves/rejects (with reason) or enters leave directly; approved leave is written to attendance; balances per person.
+- **Punch corrections**: staff who forgot to punch OUT see a reminder in the phone app and on the kiosk the next morning, send the time to HR, and HR approves with one tap.
+- **Full & final settlement**: wages from the last paid month to the last working day, optional leave encashment, additions/deductions, whole loan balance and advances recovered; confirming disables the login, deletes face data, closes loans, excludes the person from later payroll, posts to the cash/bank book and P&L; printable settlement letter.
+- **Change History**: every change to attendance, salaries, leave, OT, advances, payroll months and settlements, including edits made on the older attendance screens.
+- **Sandwich rule** setting (off by default).
+
+### 🧹 Clean-up
+- Removed from the old attendance screens: salary "Disburse" buttons and pending-payroll queue (they bypassed Monthly Payroll and the accounts), Payroll & Compensation register, old Monthly Reports, Android app simulator, duplicate tab bar and the "Add New Employee" form (now in Users & Access with login). The attendance dashboard now counts **today only** (it counted every day ever recorded).
+- Offline stylesheet rebuilt for the new screens.
+- `server/tests/hr.test.js` (7 tests); 36 tests in total.
+
+---
+
+## [2026-12-03] — Version 4.2
+
+### 📊 Payroll reports
+- New **Payroll Reports** tab (`js/components/PayrollReports.js`) built on the payroll engine, so every number matches Monthly Payroll:
+  - **Employee Monthly Report**: day-by-day register plus full pay calculation, with signature lines on print.
+  - **Late & Overtime**: per employee late days/minutes/cut, early leaving, OT pending/approved/rejected and OT pay; optional day-wise list.
+  - **Loans & Advances**: principal, EMI, repaid, balance, EMIs left, expected end month, EMI history per loan; open advances.
+  - **Muster Roll**: everyone × every day (P / ½ / A / WO / H / L / LWP / M) with totals, printed landscape.
+  - **Salary Payment Sheet**: net pay with signature column for cash payment.
+  - **Yearly Summary**: month-by-month per person for any range (defaults to the financial year) — net, gross, paid days, absences, late minutes or OT hours. New endpoint `GET /api/payroll/range`.
+- Every report: Excel (CSV) and Print / PDF (clean printable page with the company name).
+- The old Monthly Reports tab (separate, older calculation) is replaced.
+
+---
+
+## [2026-12-03] — Version 4.1
+
+### 🙂 Face punch kiosk
+- `/kiosk` for the gate tablet: on-device face recognition with face-api (MIT, `lib/face`, offline); needs one face in the circle, the same match over 3 frames, a clear lead over the next-closest person, and a blink or small head turn; then shows **IN ✓ / OUT ✓** with name and time; 90-second repeat lock; QR backup in the corner; wake lock and full screen.
+- Dedicated **gate tablet login** (role `gate_kiosk`, permission `kiosk.use`): can only fetch face data and punch; cannot see orders, payroll or accounts.
+- **Face Registration** screen: consent text and checkbox, 5 guided samples, checks that all samples are the same person and warns when a face is very close to someone already registered; delete face data. Only 128-number descriptors are stored.
+- Snapshot (240 px JPEG) saved with every face punch, deleted after 90 days; **Face Punch Report** with first-try %, confidence per person, unrecognised/blink failures per day and snapshot viewer.
+- Server checks the reported match against the strictness settings and requires the blink when it is switched on.
+- Detection tries several image scales (320/224/416) because a close face was missed at the single 416 scale during testing.
+
+### 💵 Payroll engine (`server/payrollEngine.js`)
+- Every day classified from punches and HR corrections: present, half day, absent, weekly off, holiday, paid/unpaid leave, missed OUT, at work.
+- Agreed rules: monthly salary ÷ days in month with Sundays & holidays paid; exact late minutes (after grace) and early-leaving minutes cut at the hourly rate; overtime after 30 min extra in 30-min steps at 1× hourly, paid only when approved (Sunday/holiday work all overtime); forgotten OUT punch must be fixed by HR before approval.
+- Salary advances recovered in full (remainder carried over); loan EMIs capped at 50% of pay with "skip this month"; bonus and other deductions per person.
+- Month close: approve & lock (attendance edits refused for that month) → mark paid (advances and loans updated, salary entries in cash/bank book) → payslips on staff phones; owner can reopen before payment.
+- Production costing now uses the same hourly rate (salary ÷ days in month ÷ shift hours).
+- Screens: Monthly Payroll, Overtime Approvals, Salary Advances, Payroll Rules & Holidays; "My pay" on desktop and phone shows the new payslip. The old Payroll & Compensation tab is replaced.
+- Accounting: salaries come from paid payroll months (piece wages not counted twice), advances and staff loans appear in the cash/bank book.
+- `server/tests/payroll.test.js`: 9 tests with exact rupee checks for the rules, month close and the kiosk.
+
+---
+
+## [2026-12-01] — Version 4.0
+
+### 🔐 Real backend, logins and role-based access
+- **Node.js + SQLite server** (`server/`) replaces `server.ps1` + JSON files. No npm install needed (Node 22.13+ has SQLite built in). On first run all `data/*.json` files are imported into `server-data/ubms.db` (the broken `inventory.json` `{value, Count}` shape is handled).
+- **Logins** for every staff member and customer are created on first run with temporary passwords (`server-data/FIRST_LOGIN_PASSWORDS.txt`); everyone must set their own at first sign-in. Passwords hashed with scrypt; HttpOnly session cookie; lockout after 8 failed attempts; cross-site write protection header.
+- **10 roles** (`server/roles.js`): owner, manager, accountant, sales, production supervisor, operator, handwork supervisor, karigar, dispatch, staff, plus customer. Menus are filtered per role (`js/data.js`) and the server checks every read and write (`server/access.js`). Customers receive only their own orders (without internal notes), finalized bills and payments.
+- **No more lost saves**: the browser now sends only changed fields per record (`/api/sync`); the server merges them into the latest version inside a transaction. Creating a record whose number already exists is refused.
+- `DataService.createOrder` was referenced by the order studios but never defined; it now calls `/api/orders/create`, which issues the sequential `TGRSnn-ORD-YYYY-ABCnn` / `ABCnn` IDs on the server.
+- The `data/` folder and the database are no longer served to the browser.
+- Persona switcher removed from the header and sidebar; replaced by an account menu (change password, sign out) and a phone menu.
+
+### ⚙️ Automated order flow
+- `server/workflow.js` works out each order's stage after every change: Approved → Paper Cutting → Printing → Punching → Handwork (only items with dori/plastic) → Ready to Dispatch → Dispatched → Delivered. Stage moves are written to the customer timeline.
+- Handwork batches are created automatically when all job cards of an item finish punching.
+- Dispatching an order creates a **draft bill** with the dispatched quantity, order rate and item image (Billing → Auto Bills to Review); finalizing makes it visible to the customer.
+- Customer order register shows a stage bar; new **Live Order Pipeline** board for staff.
+- Job cards now record `itemIndex`; "Start Production" opens the new Production Floor.
+
+### 🏭 Production, handwork and costing
+- **Production Floor**: entries per step with crew (minimum crew per step: cutting 1, printing 3, punching 2; supervisor override with reason), start/finish time or start/stop timer, good and waste sheets (waste can be calculated automatically). Cutting deducts paper sheets from the catalog.
+- **Production Costing Register**: paper (sheets × sheet rate) + other material + labour (hours × sum of crew hourly cost, from each person's monthly salary / working days / shift hours, or daily wage / shift hours). Per job and per order, CSV export.
+- **Handwork**: pieces per karigar, piece rates from settings, wages mirrored to the payroll piece-rate ledger. **Handwork Costing Register** kept separate from production cost.
+
+### 💰 Accounting
+- Overview & P&L, expenses (15 categories), vendors and supplier bills with payments (paper lines linked to a catalog add stock and can update the sheet rate), cash & bank book with opening balances, profit per order, GST summary.
+
+### 📱 Staff phone app and QR punch
+- `/staff`: installable phone app (manifest + service worker), plain JavaScript for speed. Punch by scanning the factory QR (BarcodeDetector or jsQR), own attendance and pay for this and last month, production and handwork entries for those roles.
+- `/gate`: QR that changes every 30 s (HMAC token valid ~2 min); location checked against the factory position and allowed distance; optional printable fixed QR. Punches fill the existing daily attendance register (check-in/out, hours, overtime, late, half day).
+
+### 🧰 Other
+- `css/tailwind.css` built from the code so pages stay styled without internet (Tailwind CDN still used when online).
+- `start-ubms.bat`, `start-tunnel.bat` (Cloudflare quick tunnel), `server.ps1` now starts the Node server; daily database backups (14 kept) and "Back up now".
+- `npm test`: 19 end-to-end tests covering roles, concurrency, the full order flow, costing, handwork, dispatch/billing, QR punch, accounting and user management.
+
+---
 
 ## [2026-11-21] — Version 3.11
 

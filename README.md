@@ -1,194 +1,229 @@
-# uBMS — Unified Business & Order Management System
+# uBMS — Unified Business Management System
 
-**uBMS** is a specialized, lightweight enterprise Order Management System (OMS) built for hangtag, price tag, woven label, and garment accessories manufacturing units. It coordinates the complete manufacturing lifecycle—from customer artwork submission and interactive cropping to paper catalog management, sheet-allocation production planning, operator piece-rate tracking, invoicing, and dual ledgers.
+**uBMS** runs a hangtag, price tag and label factory from one place: **orders → approval → production → handwork → dispatch → billing → accounting**, plus **attendance and payroll** with punch in/out from staff phones.
 
----
+## Aim
 
-## Key Highlights
-
-- **Streamlined Place Order Console & Fastener Rate Decoupling**: Clean, distraction-free order creation interface across Customer and Admin portals. Fastener rates are decoupled from order entry—customers and order placers select trims (`None`, `Regular`, `Custom`) without distracting rate numbers. Custom Dori defaults to ₹0.40/pc and Custom Plastic defaults to ₹0.15/pc. Admins review orders in a dedicated **Order Review Modal** with live rate overrides and commercials recalculation prior to manufacturing approval. Features searchable autocomplete live Combobox for paper catalogs (`PaperCatalogCombobox`) filtering 30 active boards by code/GSM/finish, hierarchical multi-piece tag naming (`1st Pc (Base Pc)`, `2nd Pc (Middle Pc)`, `3rd Pc (Upper Pc)`), renamed `Product Size`, de-congested spacious handwork segmented buttons, and clean job tickets without material board clutter.
-- **Unified Outstanding Ledger & Payments on Account Integration**: Comprehensive accounts receivable and dues ledger in both Customer and Admin portals unifying **Unpaid Bills**, **Partially Paid Bills**, and unallocated **Payments on Account (Advance Receipts)**. Features 4 high-density KPI cards (Net Outstanding with Credit Balance vs Payment Due badges, Gross Bills Due, Total Payments on Account, and 0-30d Aging), quick filter pills (`All`, `Unpaid Bills`, `Partial Paid`, `Payment on Account`) with real-time counts, color-coded debit/credit balance impacts (`+₹17,110.00` debit vs `-₹50,000.00 (Credit)`), top header status badges, and an automated **Net Outstanding Settlement Summary** footer.
-- **Full Parity Edit Manufacturing Order Modal**: Customers can seamlessly edit orders prior to admin approval with 100% feature parity to Order Creation: full Paper Catalog Combobox support across all 30 sheet boards, Product Size specifications, dynamic multi-piece layer configuration (1 PC, 2 PC, 3 PC with `+ Add 3rd Piece` and `× Remove`), PU Leather attributes (Origin, Thickness Gauge, Finished Size), 3-button Handwork Fasteners (`None`, `Regular`, `Custom`), Artwork upload/replace, and live Order Total recalculation.
-- **Two-Tier Navigation Hierarchy**: Structured two-level navigation across Customer and Admin portals—Level 1 Module Groups on the slim Left Sidebar Strip (`LeftSidebarStrip.js`) and Level 2 Dynamic Sub-Navigation on the Top Bar.
-- **Dual-Portal Architecture**: Tailored interfaces for both **Customers** (placing orders, tracking stages, viewing ledgers) and the **Internal Team** (executives, printing/punching operators, handwork laborers).
-- **Multi-User Concurrency & Guaranteed Unique Dual IDs**: Thread-monitor locked atomic endpoint (`/api/create-order`) prevents race conditions, issuing dual sequential IDs: Admin format `TGRS25-ORD-2026-MGC07` and Customer format `MGC07`.
-- **Per-Column Search & Register Filtering**: Full feature parity across Customer and Admin Order Registers, with dedicated per-column search inputs (`Order ID`, `Customer`, `Specs`, `Dori/Plastic`, `Amt/Qty`) and interactive status counters.
-- **Dynamic Production Flow Pipeline & Mandatory Approval Gate**: Seamless workflow from approved orders into active manufacturing. Strict business rule enforcement: orders must be approved before production can start; the 'Start Production' button is strictly hidden on unapproved orders and unlocks only upon approval. Features visual artwork thumbnail previews with hover-crop and file upload, compact job card numbering (`JO_01_P1`), prominent Customer Order Number displays (`Order: MGC01`), operator assignment dropdowns (Cutting, Printing, Punching), finished tags produced input in Handwork (pcs/tags, not sheets), system-automated live wastage calculation, customizable production cycles, multi-card component job cards, mandatory 9-field job tickets, proportional tag wastage (200 extra tags per 5,000 tags), and exact sheet issuance without post-sheet buffers.
-- **In-Browser Artwork Studio**: Live artwork cropping with industry-standard hangtag aspect ratios (2:3 standard, 1:1 square, 1:2 slim tag, 3:4 card tag), zoom, rotate, and pan.
-- **Dedicated Attendance & Shift-Based Payroll Suite (PagarBook Compliant)**: Decoupled from production with a dedicated Level-1 Left Sidebar module. Features an Executive Attendance Dashboard showing live present/absent rates, active floor shift coverage, and a prominent **Payroll Pending to Give** queue with instant single-click and bulk disbursement actions; an **Instant Click-to-Edit Punch Time Register** allowing check-in/out times to be modified inline with auto-recalculation of hours worked, overtime, and late marks; a **Staff Loans & Advance EMI Ledger** tracking principal disbursements, monthly EMI auto-deductions during salary settlement, and remaining balances; **Month-Wise Attendance & Overtime Reports** detailing on-time days, late arrival marks, OT hours logged, and a 31-day visual calendar sheet; a prominent **Staff Enrollment System (`+ Add Employee`)**; **Shift Types (Daily Basis vs Monthly Basis)** calculating daily wages vs pro-rated monthly salaries; and an interactive Android App simulator demonstrating biometric Face Scan auto-identification, GPS/Wi-Fi geofencing, and Karigar Job Moving.
-- **Zero-Dependency Lightweight Stack**: Runs pure React 18 and Tailwind CSS directly in the browser via a standalone PowerShell HTTP server (`server.ps1`) with flat-file JSON persistence—no heavy Node/npm runtime required.
-- **Enterprise Minimalist Aesthetic**: Designed with an off-white Warm Ivory Paper Linen palette (`#F9F8F5`), crisp slate-900 typography, semantic status badges, and an emoji-free professional UI.
+1. **Fully automated order flow.** An order moves to the next stage by itself as soon as the work is recorded. Nobody has to change statuses by hand.
+2. **One system for everyone, limited by role.** Each person signs in with their own login and sees only what their role allows. The server checks this on every request.
+3. **Customers see only where their order is** (Printing, Punching, Handwork…), never internal counts, costs or notes.
+4. **True cost of every job.** A production costing register gives paper + material + labour per job. Handwork has its own costing register, kept separate.
+5. **Proper billing and accounts.** Bills are created automatically on dispatch with item images. Expenses, purchases, a cash/bank book, P&L, GST and profit per order are included.
+6. **Face punch at the gate** on a tablet (QR punch from the phone as backup). Payroll is worked out automatically from punches with clear rules for overtime, late arrival, advances and loans. Staff can see their own attendance and pay for this month and last month.
 
 ---
 
-## System Architecture
+## The automatic order flow
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                              uBMS Frontend                             │
-│                  (React 18 + Babel + Tailwind CSS CDN)                 │
-├───────────────────────────────────┬────────────────────────────────────┤
-│          Customer Portal          │            Admin Portal            │
-│  • Level 1 Groups (Left Strip)    │  • Level 1 Groups (Left Strip)     │
-│    - Dashboard                    │    - Dashboard                     │
-│    - Orders (Studio & Register)   │    - Orders (Studio & Register)    │
-│    - Billing (Invoices & Ledgers) │    - Operations (Production/Stock) │
-│    - Support (Account Chat)       │    - Attendance & Payroll (Shifts) │
-│                                   │    - Billing & Finance (Invoices)  │
-│  • Level 2 Dynamic Top Sub-Nav    │  • Level 2 Dynamic Top Sub-Nav     │
-│  • In-Browser Artwork Cropper     │  • Kanban & Order Register Search  │
-│  • Order Status & Live Timeline   │  • Production Flow (5-Step Cycle)  │
-│  • Aging Outstanding Ledger       │  • Attendance Dashboard & Roster   │
-│  • General Ledger (Debit/Credit)  │  • Shift-Based Payroll Register    │
-│                                   │  • Android Biometric Kiosk Preview │
-└───────────────────────────────────┴────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                   PowerShell REST Server (server.ps1)                  │
-│       Listens on: http://localhost:8080/ • Thread-Monitor Concurrency  │
-└────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                       JSON Flat-File Persistence                       │
-│    orders.json • users.json • inventory.json • catalogs.json • etc.    │
-└────────────────────────────────────────────────────────────────────────┘
+Customer / sales places order ──▶ Awaiting approval
+        owner / manager approves ──▶ Approved
+   supervisor creates job cards ──▶ Paper Cutting ─▶ Printing ─▶ Punching
+     (each step: crew, start/finish time, good + waste sheets)
+   all cards of an item punched ──▶ Handwork batch created automatically
+                                    (only items with dori / plastic)
+          handwork qty complete ──▶ Ready to Dispatch
+              dispatch recorded ──▶ Dispatched  +  draft bill created automatically
+           accountant finalizes ──▶ Bill visible to customer, enters ledgers & P&L
 ```
 
----
-
-## Role-Based Personas
-
-uBMS comes pre-configured with operational team members and customer accounts:
-
-### Internal Team
-| Name | Role / Title | Department | Primary Responsibilities |
-|---|---|---|---|
-| **Meet** | Super Admin | Executive Management | Full platform control, business KPIs, user management |
-| **Parth** | Admin | Operations & Management | Order approvals, paper allocation, dispatch scheduling |
-| **Niraj** | Admin | Operations & Management | Pricing approvals, invoicing, customer accounts |
-| **Kanu** | Printing Operator | Printing Unit | Machine queue, sheet loading, offset/digital press tracking |
-| **Shivakant** | Punching Operator | Punching & Packing | Die-punching, card cutting, QC sheet verification |
-| **Sumit** | Dori Plastic | Handwork & Assembly | Dori attachment, plastic lock fitting, piece-rate tracking (₹0.30/tag) |
-
-### Customer Accounts
-| Contact Person | Firm / Brand | Abbreviation | Typical Products |
-|---|---|---|---|
-| **Mohit Samnani** | MG Creation | `MGC` | Premium clothing hangtags, luxury card tags |
-| **Umesh Sonaiya** | Aariya Creation | `ARC` | Ethnic wear tags, woven labels |
-| **Parth Thakkar** | TagX | `TGX` | Fast-fashion labels, price stickers |
-| **Niraj Dalwani** | D Tag | `DTAG` | Garment badges, booklet tags |
+The server works out every order's stage after each change (`server/workflow.js`). An order with several items shows the stage of its slowest item. Each stage change is added to the customer's order timeline.
 
 ---
 
-## Core Features & Workflow
+## Modules
 
-### 1. Two-Tier Navigation Hierarchy
-- **Level 1 (Left Floating Strip)**: Displays high-level functional groups (`Dashboard`, `Orders`, `Operations`, `Billing`, `Support`) with active state tooltips and profile selector.
-- **Level 2 (Top Navigation Bar)**: Dynamically renders only the sub-navigation tabs belonging to the selected group, eliminating clutter and horizontal overflow.
-
-### 2. Customer Ordering & Artwork Processing
-- **Production Order Studio (Bespoke Manufacturing UI)**: A focused, distraction-free manufacturing order studio divided into a Production Specification Sheet (~58%) and Visual Proof Canvas & Job Ticket (~42%). Features run type switcher (`+ New Design Order` vs `&#8635; Repeat Past Item`), searchable past item autocomplete with floating cards, customer saved brand chips with auto-assigned references, multi-card piece format, master paper board selector, handwork fastener configuration (Dori & Barcode Plastic Seal), volume presets (`1k/2.5k/5k/10k`), prepress silhouette dropzone with 3mm drill-hole simulator, live job ticket, and instant transition to the Order Register upon booking.
-- **In-Browser Image Cropping**: Interactive cropping tool with presets (`2:3`, `1:1`, `1:2`, `3:4`), rotate 90°, zoom, and drag-to-pan.
-- **Approval Lifecycle**: Orders submitted by customers enter `pending_approval` status before committing raw materials.
-
-### 3. Manufacturing & Production Flow
-- **Dynamic 5-Step Production Cycle**: Standard sequence (`Paper Cutting` -> `Printing` -> `Punching & Packing` -> `Handwork Process` -> `Dispatch`) loaded dynamically from `production_cycles.json`, with full extensible support for Admins to create and assign alternative cycles.
-- **Multi-Card Component Job Cards**: Tags containing multiple paper components (e.g. 2-piece or 3-piece tag sets) generate individual job cards for each individual paper component.
-- **Mandatory 9 Job Card Fields**: Standardized job records capturing: Date, Job Number, Order Number, Party Name, Paper Name, Order Quantity, Number of Printing Colors, Name of Printing Colors, and Priority.
-- **Wastage Rule & Exact Sheet Issuance**: Proportional tag wastage applied directly at the source (200 extra tags per 5,000 tags ordered; 5,000 -> 5,200 tags, 10,000 -> 10,400 tags). Exact sheets issued from total production tags (`ceil(productionQty / ups)`) without adding arbitrary post-sheet buffers. Minimum floor threshold (`ceil(orderQty / ups)`) safeguards fulfillment.
-- **Bulk Production Movement**: Batch move multiple approved orders into production with one click.
-
-### 4. Inventory & Paper Catalog
-- Complete tracking of master sheet stocks (e.g. 18x23, 20x30, 23x36), GSM (250, 300, 350, 400), finishes (Gloss, Matte, Velvet), and reel inventory.
-- Preserved 30 actual papers with standardized `Paper #01`, `Paper #02` nomenclature.
-- Real-time stock alerts and reorder thresholds.
-
-### 5. Billing & Finance Suite
-- **Create Invoice Console**: Simplified, streamlined billing studio designed to create tax-compliant sales invoices with complete clarity:
-  - **Customer / Brand First**: Asks for Customer Name or Brand Name first. Selecting customer name is identical to selecting brand name (e.g. selecting `Denim Club` resolves to `MG Creation`). Features instant autocomplete search and 1-click brand quick-chips.
-  - **Multi-Order Ready-to-Dispatch Item Selector**: Queries all orders for the selected customer, featuring items marked `Ready to Dispatch` with full artwork preview thumbnails, item codes, brand badges, and trims.
-  - **Interactive Final Made Qty**: Editable number input initialized to ordered quantity. Adjusting final produced piece quantity dynamically recalculates line total and invoice subtotal in real time.
-  - **Multi-Order Bundling**: Allows checking and bundling items across multiple separate customer orders into a single consolidated invoice (e.g. bundling items from `MGC01` and `MGC03`).
-  - **Default 0% Tax**: Default GST tax rate is strictly set to **0% (Tax Exempt / Nil Rated)** by default.
-  - **Direct Line Items**: Supports adding custom extra charges, finishing, or packaging charges on the fly.
-- **Strict Customer Order ID Masking**:
-  - Clients and customers are strictly shown only their own Customer Order ID (e.g. `MGC01`, `ARC02`), never the internal Admin Order ID (`TGRS25-ORD-...`), on printed bills/invoices (`InvoiceModal.js`), Invoice List, Invoice Register, Order Register, and Edit Order modals.
-- **Commercial Invoice List**: Executive invoice-level master overview featuring 5 top KPI summary cards (Total Invoiced, Total Collected, Net Balance Due, Settlement Status breakdown, and Overdue count), status filter tabs (`All`, `Paid`, `Unpaid`, `Partial`, `Overdue`), global search, and 1-click "Pay In" action buttons.
-- **Commercial Invoice Register**: Item-level sales registry built with full per-column real-time search row (`Invoice & Order ID`, `Artwork`, `Customer Party`, `Brand & Specs`, `Dori & Plastic`, `Qty`, `Rate & Total`, `Status`), high-resolution artwork zoom lightbox modal, and contextual empty states.
-- **Payment In (Receipts Hub)**: Dedicated client collections console with customer party selector, invoice knock-off dropdown with "Fill Full Due" shortcut, payment mode selection (NEFT/RTGS, UPI, Cheque, Cash, NetBanking), and live collections log.
-- **Customer General Ledger**: Party-wise double-entry statement of account with debits, credits, running balance, and quick clickable party selection chips.
-- **Outstanding & Aging Ledger**: Real-time receivables aging analysis across 0-30 days (Current), 31-60 days (Attention), and 60+ days (Critical) buckets with party-wise breakdown cards and direct collection shortcuts.
+| Module | What it does |
+|---|---|
+| **Orders** | Order studio (artwork crop, paper catalog, multi-piece tags), order register, approval, **Live Order Pipeline** board |
+| **Production** | **Production Floor**: per job card and step, record crew (minimum crew per step enforced), start/finish time or a start/stop timer, good and waste sheets (waste can be worked out automatically). **Costing Register**: paper (sheets × rate) + other material + labour (hours × hourly cost of each crew member, from their salary), per job and per order, CSV export |
+| **Handwork** | Batches created automatically per item; pieces recorded per karigar; piece wages go to payroll. **Handwork Costing**: labour + material vs. dori/plastic charged to the customer |
+| **Dispatch** | Queue of ready orders; carrier, LR no., packages, quantity sent; mark delivered |
+| **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
+| **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
+| **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
+| **My Work** | Every staff member: own punches, attendance and pay |
+| **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, backup |
+| **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, production and handwork entries |
+| **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
+| **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
 
 ---
 
-## Project Structure
+## Roles
+
+The owner assigns roles in **Settings → Users & Access**. The full list of permissions is in `server/roles.js`.
+
+| Role | Can use |
+|---|---|
+| Owner / Super Admin | Everything |
+| Operations Manager | Orders (incl. approval), production, handwork, dispatch, costing, stock; sees billing & payroll |
+| Accountant | Billing, accounting, payroll, costing registers |
+| Sales / Order Desk | Place and edit orders, see bills |
+| Production Supervisor | Job cards, production entries, handwork view, dispatch |
+| Machine Operator | Production floor entries |
+| Handwork Supervisor | Handwork entries |
+| Karigar / General Staff | Own punch, attendance and pay only |
+| Dispatch | Dispatch queue |
+| Customer | Own orders (stage only), own bills, ledgers, chat |
+
+---
+
+## Running it on the office PC
+
+**Needs:** Windows 10/11 and **Node.js 22.13 or newer** ([nodejs.org](https://nodejs.org), LTS). No `npm install` is needed; SQLite is built into Node.
+
+1. Double-click **`start-ubms.bat`**. The old command `powershell -ExecutionPolicy Bypass -File server.ps1` still works too.
+2. On the first run the existing `data/*.json` files are imported into the database `server-data/ubms.db`, and a login is created for every staff member and customer. The temporary passwords are shown in the window and saved in `server-data/FIRST_LOGIN_PASSWORDS.txt`. **Hand them out, then delete that file.** Everyone must choose their own password at first sign-in.
+3. Open `http://localhost:8080/` on the PC, or the "Office Wi-Fi" address shown in the window from other devices on the same Wi-Fi.
+
+Optional: set `UBMS_OWNER_PASSWORD` before the first run to choose the owner's starting password, and `PORT` to use another port.
+
+### Reaching it from outside (phones on mobile data, customers)
+
+Run **`start-tunnel.bat`** after the server is started. It uses [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/); install it once with `winget install Cloudflare.cloudflared`. It prints an `https://….trycloudflare.com` address. That quick address changes every time it restarts. For a permanent address, create a named tunnel on your own domain. The phone camera and location (QR punch) work **only over https** or on `localhost`.
+
+The PC must stay on while people use uBMS. Moving to a cloud server later is a copy of the folder plus `server-data/`, then `node server/index.js` there.
+
+### Phones and QR punch
+
+1. **Attendance & Payroll → QR Punch Setup**: stand at the factory and press *Use my current location*, set the allowed distance, and save.
+2. Put a tablet or old phone at the gate, open `/gate`, and sign in as the owner or HR. It shows a QR code that changes every 30 s.
+3. Each person opens `/staff` on their phone once, signs in, and adds it to the home screen. To punch, they scan the gate code with the phone camera or the app's Scan button. The first scan of the day is IN, the next is OUT. The attendance register and payroll fill in by themselves.
+4. A fixed printable QR is also available as a backup. It only works inside the allowed distance.
+
+### Face punch at the gate
+
+1. **Attendance & Payroll → Face Registration → Create gate tablet login.** Note the username and password. This login can only run the kiosk; it can't see orders, pay or accounts.
+2. On the gate tablet, open the https tunnel address followed by **`/kiosk`**, sign in with that login, and tap **Full screen**. The first start takes about a minute while the recognition models load.
+3. **Register each person** (Face Registration → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
+4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, the QR code in the corner works with their phone.
+5. During the first week, check the **Face Punch Report** (first-try %, confidence per person). Register again anyone with low confidence.
+
+**Placement:** face height; light in front of people, **not behind them** (don't face the open gate); 50–80 cm away.
+**Accuracy:** recognition runs on the tablet using face-api (MIT). In testing, the same face in different light scored 0.11–0.16 and different people 0.57–0.72, against a strictness limit of 0.45. A still photo held to the camera was not punched, because of the blink/head-turn check. A video of the person could still fool a normal camera, which is why a snapshot of every punch is kept for 90 days. Face data is deleted with **Delete** in Face Registration.
+
+### Payroll rules
+
+Set in **Attendance & Payroll → Payroll Rules & Holidays** (owner only):
+
+| Rule | Default |
+|---|---|
+| Monthly salary | ÷ days in the month; Sundays (weekly off) and holidays are paid |
+| Daily wage | paid for days worked (half day = ½) |
+| Late arrival | after the shift's grace minutes, the **exact minutes late** are cut at the hourly rate (from shift start) |
+| Leaving early | exact minutes before shift end are cut |
+| Half day | worked less than 4.5 hours |
+| Overtime | counted after 30 minutes extra, in 30-minute steps, at 1× the hourly rate; **paid only after a supervisor approves it**. Work on a Sunday or holiday is all overtime. |
+| Forgotten OUT punch | shown as *Missed OUT*; the month can't be approved until HR enters the time or marks the day |
+| Salary advance | cut in full from the next salary (the rest carries over if pay isn't enough) |
+| Loan EMI | cut every month, never more than 50% of that month's pay; can be skipped for one month |
+
+Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a 30-day month with an 8-hour shift = ₹125/hour). The same rate is used for labour in the production costing register.
+
+| Sandwich rule | **off** by default; when switched on, a Sunday/holiday is not paid if the person is absent on the working day before and after it |
+
+**Salary changes** are entered in Employees → Salary history with the date they start. Days before that date keep the old salary, so a raise from the 16th is paid half-and-half that month. Approved months are never changed.
+
+**Leave:** leave types and yearly quotas (default Paid leave 12, Sick leave 6, Leave without pay unlimited; year April–March) are set in Leave & Requests. Someone who joins during the year gets the quota for the remaining months. Staff ask for leave from their phone and HR approves it; approved leave is marked on attendance automatically.
+
+**Forgotten OUT punch:** staff see a reminder in the phone app (and on the gate kiosk the next morning) and can send the time to HR; HR approves it with one tap.
+
+**Full & final settlement** (Employees → person → Full & final): wages from the last paid month up to the last working day, optional pay for unused paid leave, other additions or deductions, minus the whole loan balance and open advances. Confirming disables the login, deletes face data, closes loans, leaves the person out of later payroll, posts the payment to the accounts, and prints a settlement letter.
+
+**Change History** shows every change to attendance, salaries, leave, overtime, advances and payroll months, with who made it and when (including changes made on the older attendance screens).
+
+**Closing a month:** Monthly Payroll → fix missed punches → approve overtime → *Approve & lock month* (attendance for that month is then locked) → *Mark salaries paid*. Advances and EMIs are recovered, the payment goes into the cash/bank book, and payslips show as paid on staff phones. Only the owner can reopen an approved month, and only before anything is paid.
+
+### Payroll reports
+
+**Attendance & Payroll → Payroll Reports.** Every figure comes from the same calculation as Monthly Payroll. Each report has *Excel (CSV)* and *Print / PDF* (choose "Save as PDF" in the print window).
+
+| Report | What it shows |
+|---|---|
+| Employee Monthly Report | One person, one month: every day (IN/OUT, worked, late, early, OT and its status, HR notes) and the full pay calculation, with signature lines |
+| Late & Overtime | Everyone for a month: late days, minutes and cut; early leaving; OT days, pending, approved, rejected; OT pay. Optional day-wise detail |
+| Loans & Advances | Running loans: principal, EMI, repaid, balance, EMIs left, end month, EMI history; open salary advances |
+| Muster Roll | Everyone × every day: P, ½, A, WO, H, L, LWP, M (missed punch), with totals |
+| Salary Payment Sheet | Paid days, gross, deductions, net, payment date/mode and a signature column |
+| Yearly Summary | Month by month per person (net, gross, paid days, absences, late minutes or OT hours) with totals; defaults to the current financial year |
+
+### Backups
+
+A copy of the database is written to `server-data/backups/` every day, and the last 14 days are kept. You can also back up any time from **Settings → Company & Rates → Back up now**. Copy that folder to a pen drive or cloud drive regularly.
+
+---
+
+## Architecture
+
+```
+Browser (React 18 + in-browser Babel, Tailwind)      Phones (/staff, plain JS, installable)
+   │   login cookie, only changed fields are sent           │
+   ▼                                                         ▼
+Node.js server (server/)  ── auth.js      logins, sessions, password hashing (scrypt)
+                          ── roles.js     roles → permissions
+                          ── access.js    who may read/write which record; field-level merge
+                          ── workflow.js  automatic stages, handwork batches, dispatch → bill
+                          ── operations.js production entries, costing, handwork
+                          ── accounting.js expenses, purchases, cash book, P&L, GST, profit
+                          ── payroll.js   QR punch, attendance register
+                          ── payrollEngine.js day-by-day attendance, pay rules, month approve/pay
+                          ── face.js      face registration, kiosk punch, snapshots, report
+                          ── hr.js        employee profiles, salary history, leave, corrections, change history
+                          ── settlement.js full & final settlement
+   │
+   ▼
+SQLite database (server-data/ubms.db) — one row per record, writes in transactions
+```
+
+**Why saves no longer overwrite each other:** the browser sends only the fields it changed (`js/data.js`). The server merges them into the latest stored record. Two people changing different things on the same order both keep their changes. Creating a record with a number someone else just used is refused rather than overwriting it.
+
+## Project structure
 
 ```
 Ubms/
-├── index.html                   # Application entry point & React mounting root
-├── server.ps1                   # Local PowerShell HTTP & REST API daemon (with mutex lock)
-├── README.md                    # Project documentation & reference
-├── STATUS.md                    # Living project status, roadmap, & commit logs
-├── LOG.md                       # Comprehensive reverse-chronological development log
-├── css/
-│   └── styles.css               # Theme overrides, custom scrollbars, printing styles
+├── start-ubms.bat / server.ps1     Start the server (Windows)
+├── start-tunnel.bat                https address for phones and customers
+├── server/                         Node.js server (see Architecture)
+│   └── tests/flow.test.js          End-to-end test of the whole flow
+├── index.html                      Main app (staff and customers)
+├── staff.html, js/staff.js         Phone app for staff
+├── gate.html, js/gate.js           Gate QR screen
+├── kiosk.html, js/kiosk.js         Gate face-punch kiosk
+├── js/faceEngine.js                Face recognition on the device (uses lib/face)
 ├── js/
-│   ├── app.js                   # Root React orchestrator & state manager (v2.9)
-│   ├── data.js                  # Navigation groups, mock seed & state persistence helpers
+│   ├── app.js                      Sign-in, role-based shell, live refresh
+│   ├── data.js                     Server connection, navigation per permission, ledgers
 │   └── components/
-│       ├── Header.js            # Global navigation & persona switcher
-│       ├── LeftSidebarStrip.js  # Level 1 Module Group navigation strip
-│       ├── DashboardV18.js       # Video-replica executive metrics dashboard
-│       ├── AdminPortal.js       # Full enterprise administrative back-office
-│       ├── CustomerPortal.js    # Client-facing ordering, tracking, & ledgers
-│       ├── ImageCropModal.js    # In-browser artwork frame & crop tool
-│       └── InvoiceModal.js      # Printable commercial invoice component
-├── data/                        # JSON flat-file data persistence
-│   ├── catalogs.json
-│   ├── estimates.json
-│   ├── inventory.json
-│   ├── invoices.json
-│   ├── label_types.json
-│   ├── messages.json
-│   ├── orders.json
-│   ├── payments.json
-│   ├── payroll.json
-│   ├── production.json
-│   ├── production_cycles.json
-│   ├── products.json
-│   └── users.json
-└── lib/                         # Bundled offline libraries (no node_modules needed)
-    ├── react.min.js             # React 18 core
-    ├── react-dom.min.js         # React DOM renderer
-    └── babel.min.js             # In-browser JSX transpiler
+│       ├── Auth.js                 Sign-in / change password
+│       ├── Modules.js              Shared UI, module router, order stage tracker, pipeline
+│       ├── ProductionModule.js     Production floor + costing register
+│       ├── HandworkDispatch.js     Handwork, handwork costing, dispatch, auto bills
+│       ├── AccountingModule.js     Accounting screens
+│       ├── AdminSettings.js        Users & access, company & rates, QR setup, My Work
+│       ├── PayrollModule.js        Monthly payroll, overtime, advances, rules, face registration & report
+│       ├── PayrollReports.js       Payroll reports
+│       ├── HrModule.js             Employees, leave & requests, change history, my leave
+│       ├── AdminPortal.js          Orders, billing, stock, payroll screens
+│       ├── CustomerPortal.js       Customer portal
+│       └── …                       Header, sidebar, dashboard, cropper, invoice print
+├── css/tailwind.css                Built styles so the app works without internet
+├── data/*.json                     Seed data imported on first run (not updated after)
+├── lib/                            React, Babel, qrcode-generator (MIT), jsQR (Apache-2.0), face-api + models (MIT)
+└── server-data/                    Database, backups, first-run passwords (not in git)
 ```
 
----
+## Development
 
-## Getting Started
-
-### Prerequisites
-- Windows 10/11 with **PowerShell 5.1+** or **PowerShell Core 7+**
-- Any modern web browser (Chrome, Edge, Firefox, Brave)
-
-### Running the Local Server
-From the project root directory, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File server.ps1
+```bash
+npm test             # end-to-end test on an in-memory database
+npm start            # start the server
+npm run build:css    # rebuild css/tailwind.css after adding new class names
 ```
 
-Once running, access the portal at:
-- **Local Browser**: [http://localhost:8080/](http://localhost:8080/)
-- **LAN Devices**: `http://<YOUR_LAN_IP>:8080/`
-
----
-
-## Maintenance & Contribution Policy
+## Maintenance & contribution policy
 
 > [!IMPORTANT]
-> **Mandatory Update on Push**: For every future Git push, `README.md`, `STATUS.md`, and `LOG.md` **must be updated** to reflect any newly implemented features, fixed bugs, architectural adjustments, or updated milestone progress.
+> **Mandatory update on push**: for every push, `README.md`, `STATUS.md` and `LOG.md` **must be updated** to reflect new features, fixes, architecture changes or milestone progress.
 
-For the detailed date-wise changelog of all revisions, see [LOG.md](LOG.md).
+For the date-wise changelog see [LOG.md](LOG.md).
