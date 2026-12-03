@@ -4,6 +4,17 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.8: Attendance & Payroll pages cleaned up
+
+- Every Attendance & Payroll page checked. Titles shortened and made plain (Daily Attendance, Shifts, Staff loans, New staff loan, Loan history, Recognition report, One employee); long descriptions cut to one line.
+- Removed boxes that repeated information: stat cards on Daily Attendance, Staff loans, Employees and Face Punch; the six report cards on Payroll Reports became buttons.
+- Removed all emojis and symbol icons (light bulb, money, scroll, sun, calendar, tick, cross, pencil); the GPS tick is gone (QR/GPS punch was removed in 4.6). Modal close is a plain ×.
+- Empty states added for Daily Attendance ("No punches for …") and Staff loans.
+- Change History: "1 person" instead of "1 people".
+- `index.html` cache versions bumped to 4.8 (the Pay button change was hidden by the old cached script).
+
+---
+
 ## [2026-12-03] — Pay salary per person
 
 - Monthly Payroll: after *Approve & lock month*, every unpaid row with a net salary has a **Pay** button. It opens the payment form for that person only (mode, date, reference) and pays their net salary; advances and EMIs for that person are recovered and the entry goes into the cash or bank book on that date. The bulk button is renamed **Pay all unpaid**. The month shows *paid* once everyone is paid.
