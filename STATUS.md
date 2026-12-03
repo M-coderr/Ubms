@@ -1,7 +1,7 @@
 # Project Status — uBMS
 
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
-**Branch**: `claude/zen-hamilton-rd6vof` (v4.3 + job-card rework; to be merged into `beta`)  
+**Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
 **Version**: 4.5  
 **Last Updated**: December 3, 2026  
