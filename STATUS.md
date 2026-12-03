@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.6  
+**Version**: 4.7  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.7 — December 3, 2026
+- "+ Place Order" / "+ Order" / "+ Book Order" buttons removed from the top header and the tab bars (staff and customer). Orders → Place Order (and the dashboard's New Order) remain.
+- Header and footer restyled to match the rest of the UI: they sit on the page background, with the same rounded tile, white pill and stone colours as the dashboard.
 
 ### Version 4.6 — December 3, 2026
 - QR punch removed completely: QR Punch Setup page, gate QR screen (`/gate`), printed QR, phone QR scan, the QR fallback on the face kiosk, `/api/punch*` routes and the saved QR sites/secrets. Punching is by face kiosk; HR adds missing times.

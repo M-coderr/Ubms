@@ -2934,18 +2934,8 @@ function AdminPortal({
             {renderGroupTabs()}
           </div>
 
-          {/* Right: Quick actions & expand toggle */}
+          {/* Right: expand toggle */}
           <div className="flex items-center space-x-2 shrink-0">
-            {canDo('orders.create') && (
-            <button
-              onClick={() => setActiveTab('place_order')}
-              className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-medium shadow-xs transition-all flex items-center space-x-1"
-              title="Book Order"
-            >
-              <span>+ Order</span>
-            </button>
-            )}
-
             <button
               onClick={() => setBannerMinimized(false)}
               className="bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 transition-all flex items-center space-x-1"
@@ -2983,14 +2973,6 @@ function AdminPortal({
             </div>
 
             <div className="flex items-center space-x-2">
-              {canDo('orders.create') && (
-              <button
-                onClick={() => setActiveTab('place_order')}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
-              >
-                <span>+ Book Order</span>
-              </button>
-              )}
               {canDo('inventory.manage') && (
               <button
                 onClick={() => setActiveTab('label_config')}

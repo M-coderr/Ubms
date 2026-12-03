@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.7
+
+### 🎨 Header & footer
+- Removed the order buttons from the header (`Header.js`, `canPlaceOrder`/`onNewOrderClick` props dropped), the admin tab bar and expanded banner (`AdminPortal.js`) and the customer tab bar (`CustomerPortal.js`).
+- Header: transparent on the page background (`#ECEAE4`, blurred when scrolled) instead of a white strip with a border; dark rounded logo tile and round user pill like the dashboard's top row.
+- Footer: no separate band; sits inside the page width with a thin divider and one white pill for version and signed-in user.
+
+---
+
 ## [2026-12-03] — One-click update
 
 ### 🔄 start-ubms.bat updates itself

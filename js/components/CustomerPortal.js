@@ -1556,14 +1556,6 @@ function CustomerPortal({
                 Due: ₹0.00
               </span>
             )}
-            {activeTab !== 'place_order' && (
-              <button
-                onClick={() => setActiveTab('place_order')}
-                className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-semibold shadow-xs transition-all"
-              >
-                + Place Order
-              </button>
-            )}
             <button
               onClick={() => setBannerMinimized(false)}
               className="bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 transition-all"
