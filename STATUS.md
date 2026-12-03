@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.7  
+**Version**: 4.8  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,13 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.8 — December 3, 2026
+- Attendance & Payroll pages cleaned up: every page has a plain title and a one-line description; emojis and symbol icons removed (buttons say Save, Cancel, Edit, Remove).
+- Boxes removed where they repeated other things: Daily Attendance stat cards (now one line: present, late, absent), Staff loans stat cards (one line: lent, repaid, still due, EMI this month), Employees stat cards (counts moved into the Working / Left / All buttons), Face Punch strictness and blink cards (already in Recognition settings), the six large Payroll Reports cards (now buttons; the chosen report's description is the page subtitle).
+- Shifts page renamed from "Factory Shift Master & Wage Calculation Rules"; each shift card shows grace time, pay basis, overtime rate and staff as a simple list.
+- Clearer column names (Daily Attendance: Name, Shift, In, Out, Worked, Punched by, Mark as; Staff loans: Given on, Amount, EMI, Repaid, Still due).
+- Script/CSS cache versions bumped so browsers load the new pages.
 
 ### Version 4.7 — December 3, 2026
 - "+ Place Order" / "+ Order" / "+ Book Order" buttons removed from the top header and the tab bars (staff and customer). Orders → Place Order (and the dashboard's New Order) remain.

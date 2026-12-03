@@ -105,7 +105,7 @@ Each person opens `/staff` on their phone once, signs in, and adds it to the hom
 2. On the gate tablet, open the https tunnel address followed by **`/kiosk`**, sign in with that login, and tap **Full screen**. The first start takes about a minute while the recognition models load.
 3. **Register each person** (Face Punch → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
 4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, HR adds the time in Daily Attendance.
-5. During the first week, check **How well it is working** at the bottom of the Face Punch page (first-try %, confidence per person). Register again anyone with low confidence.
+5. During the first week, check the **Recognition report** at the bottom of the Face Punch page (first-try %, confidence per person). Register again anyone with low confidence.
 
 **Placement:** face height; light in front of people, **not behind them** (don't face the open gate); 50–80 cm away.
 **Accuracy:** recognition runs on the tablet using face-api (MIT). In testing, the same face in different light scored 0.11–0.16 and different people 0.57–0.72, against a strictness limit of 0.45. A still photo held to the camera was not punched, because of the blink/head-turn check. A video of the person could still fool a normal camera, which is why a snapshot of every punch is kept for 90 days. Face data is deleted with **Delete** on the Face Punch page.
@@ -148,7 +148,7 @@ Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a
 
 | Report | What it shows |
 |---|---|
-| Employee Monthly Report | One person, one month: every day (IN/OUT, worked, late, early, OT and its status, HR notes) and the full pay calculation, with signature lines |
+| One employee | One person, one month: every day (IN/OUT, worked, late, early, OT and its status, HR notes) and the full pay calculation, with signature lines |
 | Late & Overtime | Everyone for a month: late days, minutes and cut; early leaving; OT days, pending, approved, rejected; OT pay. Optional day-wise detail |
 | Loans & Advances | Running loans: principal, EMI, repaid, balance, EMIs left, end month, EMI history; open salary advances |
 | Muster Roll | Everyone × every day: P, ½, A, WO, H, L, LWP, M (missed punch), with totals |

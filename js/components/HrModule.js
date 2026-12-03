@@ -26,7 +26,7 @@ window.uBMS = window.uBMS || {};
           <div key={i} className="flex gap-2">
             <input className="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs" placeholder="What for" value={x.label} onChange={e => set(k, form[k].map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
             <input className="w-24 border border-slate-300 rounded-lg px-2 py-1 text-xs" type="number" placeholder="₹" value={x.amount} onChange={e => set(k, form[k].map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} />
-            <button className="text-rose-600 text-xs" onClick={() => set(k, form[k].filter((_, j) => j !== i))} aria-label="Remove">✕</button>
+            <button className="text-rose-600 text-xs" onClick={() => set(k, form[k].filter((_, j) => j !== i))} >Remove</button>
           </div>
         ))}
       </div>
@@ -177,17 +177,12 @@ window.uBMS = window.uBMS || {};
     const missingBank = data.employees.filter(e => e.active && !e.bank.accountNo && !e.upi).length;
     return (
       <div>
-        <PageHeader title="Employees" subtitle="Joining date, salary account, salary changes, leave balances and full & final settlement. New people are added in Settings → Users & Access (with their login)."
+        <PageHeader title="Employees" subtitle="Click a person for joining date, bank details, salary changes, leave and full & final settlement. New people are added with their login in Settings, Users & Access."
           actions={can(me, 'users.manage') && <Btn onClick={() => setTab('users_access')}>+ Add employee</Btn>} />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-          <Stat label="Working now" value={num(data.employees.filter(e => e.active).length)} />
-          <Stat label="Monthly salary bill" value={inr(data.employees.filter(e => e.active && e.wageType === 'Monthly Basis').reduce((a, e) => a + e.monthlySalary, 0), 0)} sub="monthly-basis staff" />
-          <Stat label="No bank / UPI saved" value={num(missingBank)} tone={missingBank ? 'warn' : undefined} />
-          <Stat label="Left" value={num(data.employees.filter(e => !e.active).length)} />
-        </div>
-        <div className="flex flex-wrap gap-2 mb-3">
-          {[['active', 'Working'], ['left', 'Left'], ['all', 'All']].map(([k, l]) => <button key={k} onClick={() => setShow(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${show === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l}</button>)}
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          {[['active', 'Working', data.employees.filter(e => e.active).length], ['left', 'Left', data.employees.filter(e => !e.active).length], ['all', 'All', data.employees.length]].map(([k, l, n]) => <button key={k} onClick={() => setShow(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${show === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l} ({n})</button>)}
+          <span className="text-xs text-slate-600 ml-2">Monthly salary bill <b className="text-slate-900">{inr(data.employees.filter(e => e.active && e.wageType === 'Monthly Basis').reduce((a, e) => a + e.monthlySalary, 0), 0)}</b>{missingBank ? <> &middot; <span className="text-amber-700">{missingBank} without bank / UPI</span></> : null}</span>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
         </div>
         <Card>
           <Table head={['Name', 'Department', 'Joined', 'Shift', 'Salary', 'Bank / UPI', { label: 'PL left', right: true }, { label: 'Loan + advance', right: true }, 'Status']} empty={!list.length && <Empty>No employees.</Empty>}>
@@ -238,7 +233,7 @@ window.uBMS = window.uBMS || {};
     const types = (policy && policy.types) || [];
     return (
       <div>
-        <PageHeader title="Leave & Requests" subtitle="Leave requests and punch corrections sent by staff from their phones. Approving leave marks the days on attendance; approving a correction fixes the punch."
+        <PageHeader title="Leave & Requests" subtitle="Leave and punch corrections asked for by staff from their phones. Approving updates attendance."
           actions={canEdit && <Btn onClick={() => setAdd({ staffId: '', type: types[0] ? types[0].key : '', from: today(), to: today(), reason: '' })}>+ Enter leave for someone</Btn>} />
         <div className="flex flex-wrap gap-2 mb-4">
           {[['pending', `Waiting (${pendingLeave.length + pendingCorr.length})`], ['balances', 'Leave balances'], ['all', 'All requests'], ['policy', 'Leave types & quota']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${view === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l}</button>)}
@@ -316,7 +311,7 @@ window.uBMS = window.uBMS || {};
                   <Input className="col-span-2" label={i === 0 ? 'Days / year' : ''} type="number" placeholder="no limit" value={t.perYear ?? ''} disabled={!canEdit} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, perYear: e.target.value === '' ? null : Number(e.target.value) } : y)) }))} />
                   <label className="col-span-1 text-xs flex items-center gap-1 pb-2"><input type="checkbox" disabled={!canEdit} checked={!!t.paid} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, paid: e.target.checked } : y)) }))} />Paid</label>
                   <label className="col-span-2 text-xs flex items-center gap-1 pb-2"><input type="checkbox" disabled={!canEdit} checked={!!t.encash} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, encash: e.target.checked } : y)) }))} />Encash on leaving</label>
-                  {canEdit && <button className="col-span-1 text-rose-600 text-xs pb-2" onClick={() => setPolicy(x => ({ ...x, types: x.types.filter((_, j) => j !== i) }))} aria-label="Remove type">✕</button>}
+                  {canEdit && <button className="col-span-1 text-rose-600 text-xs pb-2" onClick={() => setPolicy(x => ({ ...x, types: x.types.filter((_, j) => j !== i) }))} >Remove</button>}
                 </div>
               ))}
               <p className="text-[11px] text-slate-500">Someone who joins during the year gets the quota for the remaining months only.</p>
@@ -358,7 +353,7 @@ window.uBMS = window.uBMS || {};
         case 'ot-decision': return `${fmtDate(d.date)}: ${d.decision} ${d.minutes} of ${d.of} min`;
         case 'payroll-adjust': return `${d.month}: bonus ${inr(d.bonus, 0)}, deduction ${inr(d.deduction, 0)}${d.skipEmi ? ', EMI skipped' : ''}${d.note ? ` (${d.note})` : ''}`;
         case 'payroll-approve': return `${d.month} net ${inr(d.net, 0)}`;
-        case 'payroll-paid': return `${d.month}: ${d.people} people by ${d.mode} on ${d.date}`;
+        case 'payroll-paid': return `${d.month}: ${d.people} ${d.people === 1 ? 'person' : 'people'} by ${d.mode} on ${d.date}`;
         case 'advance': return `${inr(d.amount, 0)} on ${fmtDate(d.date)}`;
         case 'settlement': return `last day ${fmtDate(d.lastDay)}, net ${inr(d.net, 0)}`;
         case 'sync': return `${e.ref}: ${(d.changed || []).join(', ')}`;
@@ -367,7 +362,7 @@ window.uBMS = window.uBMS || {};
     };
     return (
       <div>
-        <PageHeader title="Change History" subtitle="Every change to attendance, salaries, leave, overtime, advances and payroll months: who did it and when." />
+        <PageHeader title="Change History" subtitle="Who changed attendance, salaries, leave, overtime, advances or payroll, and when." />
         <div className="flex flex-wrap items-end gap-2 mb-4">
           <Input label="From" type="date" value={f.from} onChange={e => setF(x => ({ ...x, from: e.target.value }))} />
           <Input label="To" type="date" value={f.to} onChange={e => setF(x => ({ ...x, to: e.target.value }))} />

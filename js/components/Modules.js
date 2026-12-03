@@ -144,7 +144,7 @@ function Modal({ title, onClose, children, wide }) {
       <div role="dialog" aria-modal="true" className={`bg-white rounded-2xl shadow-2xl w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} my-4`}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
           <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-900 text-sm px-1" aria-label="Close">✕</button>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-900 text-xl leading-none px-1" aria-label="Close">&times;</button>
         </div>
         <div className="p-5">{children}</div>
       </div>

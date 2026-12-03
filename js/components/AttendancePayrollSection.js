@@ -12,6 +12,7 @@ function AttendancePayrollSection({
   formatCurrency,
   formatDate
 }) {
+  const { PageHeader } = window.uBMS.ui;
   const staffSummary = payroll?.staffSummary || [];
   const dailyAttendance = payroll?.dailyAttendance || [];
   // the dashboard shows today only (the register keeps every day)
@@ -462,88 +463,40 @@ function AttendancePayrollSection({
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-2 animate-bounce border border-slate-700">
-          <span className="text-emerald-400 font-bold">✓</span>
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 1. TODAY'S ATTENDANCE SUMMARY (shown above the daily punch register) */}
-      {/* ========================================================================= */}
+      {/* DAILY ATTENDANCE: punches for one day, times editable inline */}
       {activeTab === 'daily_attendance' && (
-        <div className="space-y-6 animate-fade-in">
-          
-          {/* TOP 6 METRICS STRIP */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            
-            {/* 1. Total Workforce */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Staff</span>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-2xl font-bold text-slate-900 font-mono">{totalStaffCount}</span>
-                <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-medium">
-                  {staffSummary.filter(s => s.employeeType === 'Office Staff').length} Off &bull; {staffSummary.filter(s => s.employeeType !== 'Office Staff').length} Shop
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">Karigars &amp; operators enrolled</p>
-            </div>
+        <div className="space-y-4 animate-fade-in">
+          <PageHeader
+            title="Daily Attendance"
+            subtitle="Punches for one day. Click an IN or OUT time to correct it; hours, overtime and late status update by themselves."
+            actions={<button type="button" onClick={() => setShowManualPunchModal(true)} className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer">+ Add punch</button>}
+          />
 
-            {/* 2. Present Today */}
-            <div className="bg-white border border-emerald-200/80 rounded-2xl p-4 shadow-xs bg-gradient-to-br from-white to-emerald-50/20">
-              <span className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider">Present Today</span>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-2xl font-bold text-emerald-700 font-mono">{presentCount}</span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
-                  {attendanceRate}% Present
-                </span>
-              </div>
-              <p className="text-[10px] text-emerald-600 mt-1">{lateCount > 0 ? `${lateCount} Late Check-in` : 'All On-Time'}</p>
-            </div>
-
-            {/* 3. Absent / On Leave */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Absent / Leave</span>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-2xl font-bold text-rose-600 font-mono">{absentOrLeaveCount}</span>
-                <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full font-medium">
-                  {absentOrLeaveCount === 0 ? 'Full Presence' : 'Leave logged'}
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">Roster vacancy tracking</p>
-            </div>
-
-          </div>
-
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* 2. DAILY PUNCH REGISTER TAB (WITH INSTANT INLINE CLICK-TO-EDIT TIMES) */}
-      {/* ========================================================================= */}
-      {activeTab === 'daily_attendance' && (
-        <div className="space-y-6 animate-fade-in">
-          
           {/* FILTER CONTROLS BAR */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               {/* Date Selector */}
               <div className="flex items-center space-x-2">
-                <label className="text-xs font-semibold text-slate-500">Date:</label>
+                <label className="text-xs font-semibold text-slate-500">Date</label>
                 <input
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-1.5 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  className="bg-white border border-slate-200 text-xs rounded-xl px-3 py-1.5 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"
                 />
               </div>
 
               {/* Employee Type Filter */}
-              <div className="flex items-center space-x-1 bg-slate-100 p-0.5 rounded-xl text-xs font-medium">
+              <div className="flex items-center space-x-1 bg-white border border-slate-200 p-0.5 rounded-xl text-xs font-medium">
                 <button
                   onClick={() => setTypeFilter('all')}
                   className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'all' ? 'bg-white shadow-2xs font-bold text-slate-900' : 'text-slate-600'}`}
                 >
-                  All Staff
+                  Everyone
                 </button>
                 <button
                   onClick={() => setTypeFilter('office')}
@@ -591,49 +544,32 @@ function AttendancePayrollSection({
               </select>
             </div>
 
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => setShowManualPunchModal(true)}
-                className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-3.5 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer"
-              >
-                + Add Custom Punch
-              </button>
-            </div>
+            <p className="text-xs text-slate-600">
+              <b className="text-emerald-700">{presentCount}</b> present{lateCount > 0 ? <> &middot; <b className="text-amber-700">{lateCount}</b> late</> : null} &middot; <b className="text-rose-700">{absentOrLeaveCount}</b> absent or on leave &middot; {totalStaffCount} staff
+            </p>
           </div>
 
           {/* ATTENDANCE TABLE WITH INSTANT CLICK-TO-EDIT TIMES */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">
-                  Daily Shift Attendance Register &mdash; {selectedDate}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  💡 <strong>Instant Edit</strong>: Click directly on any <strong>Check-In</strong> or <strong>Check-Out</strong> time to modify it inline. System auto-recalculates hours worked, overtime, and late status.
-                </p>
-              </div>
-              <span className="text-xs text-slate-500 font-mono">
-                {filteredDailyAttendance.length} records shown
-              </span>
-            </div>
-
-            <div className="overflow-x-auto mt-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Staff Member</th>
-                    <th className="py-3 px-4 font-semibold">Shift &amp; Wage Model</th>
-                    <th className="py-3 px-4 font-semibold">Check-In (Click to Edit)</th>
-                    <th className="py-3 px-4 font-semibold">Check-Out (Click to Edit)</th>
-                    <th className="py-3 px-4 font-semibold">Hours Worked</th>
+                    <th className="py-3 px-4 font-semibold">Name</th>
+                    <th className="py-3 px-4 font-semibold">Shift</th>
+                    <th className="py-3 px-4 font-semibold">In</th>
+                    <th className="py-3 px-4 font-semibold">Out</th>
+                    <th className="py-3 px-4 font-semibold">Worked</th>
                     <th className="py-3 px-4 font-semibold">Overtime</th>
-                    <th className="py-3 px-4 font-semibold">Punch Verification</th>
+                    <th className="py-3 px-4 font-semibold">Punched by</th>
                     <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 text-right font-semibold">Quick Actions</th>
+                    <th className="py-3 px-4 text-right font-semibold">Mark as</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {filteredDailyAttendance.length === 0 && (
+                    <tr><td colSpan={9} className="py-10 text-center text-slate-500">No punches for {formatDate ? formatDate(selectedDate) : selectedDate}.</td></tr>
+                  )}
                   {filteredDailyAttendance.map(att => {
                     const isEditingIn = editingPunch?.staffId === att.staffId && editingPunch?.field === 'checkIn';
                     const isEditingOut = editingPunch?.staffId === att.staffId && editingPunch?.field === 'checkOut';
@@ -642,7 +578,7 @@ function AttendancePayrollSection({
                       <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="font-bold text-slate-900">{att.name}</div>
-                          <div className="text-[10px] text-slate-400 font-mono">{att.staffId} &bull; {att.role}</div>
+                          <div className="text-[11px] text-slate-500">{att.role}</div>
                         </td>
 
                         <td className="py-3.5 px-4">
@@ -679,17 +615,15 @@ function AttendancePayrollSection({
                                   handleQuickEditPunch(att.staffId, 'checkIn', val);
                                 }}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-2 py-1 rounded-lg cursor-pointer"
-                                title="Save"
                               >
-                                ✓
+                                Save
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingPunch(null)}
                                 className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-1.5 py-1 rounded-lg cursor-pointer"
-                                title="Cancel"
                               >
-                                ✕
+                                Cancel
                               </button>
                             </div>
                           ) : (
@@ -699,7 +633,7 @@ function AttendancePayrollSection({
                               title="Click to edit Check-In time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkIn || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">✎ Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -729,17 +663,15 @@ function AttendancePayrollSection({
                                   handleQuickEditPunch(att.staffId, 'checkOut', val);
                                 }}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-2 py-1 rounded-lg cursor-pointer"
-                                title="Save"
                               >
-                                ✓
+                                Save
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingPunch(null)}
                                 className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-1.5 py-1 rounded-lg cursor-pointer"
-                                title="Cancel"
                               >
-                                ✕
+                                Cancel
                               </button>
                             </div>
                           ) : (
@@ -749,7 +681,7 @@ function AttendancePayrollSection({
                               title="Click to edit Check-Out time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkOut || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">✎ Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -771,11 +703,6 @@ function AttendancePayrollSection({
                             }`}>
                               {att.punchMethod || 'Face Scan'}
                             </span>
-                            {att.locationVerified && (
-                              <span className="text-[10px] text-emerald-600 font-bold" title={att.location || 'Factory GPS radius verified'}>
-                                ✓ GPS
-                              </span>
-                            )}
                           </div>
                         </td>
 
@@ -823,8 +750,8 @@ function AttendancePayrollSection({
             <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
               <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-900 text-base">Record Custom Punch</h3>
-                  <button onClick={() => setShowManualPunchModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+                  <h3 className="font-bold text-slate-900 text-base">Add a punch</h3>
+                  <button onClick={() => setShowManualPunchModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="space-y-4 mt-4">
                   <div>
@@ -895,93 +822,37 @@ function AttendancePayrollSection({
       {activeTab === 'shift_management' && (
         <div className="space-y-6 animate-fade-in">
           
-          {/* MASTER SHIFTS LIST */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h3 className="font-bold text-slate-900 text-base">Factory Shift Master &amp; Wage Calculation Rules</h3>
-                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                    Daily &amp; Monthly Types
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">Shifts can operate on either <strong>Daily Basis</strong> (calculated per day present) or <strong>Monthly Basis</strong> (fixed salary pro-rated across working days).</p>
-              </div>
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewShiftModal(true)}
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-3.5 rounded-xl transition-colors cursor-pointer"
-                >
-                  + Define New Shift
-                </button>
-              </div>
-            </div>
+          <PageHeader
+            title="Shifts"
+            subtitle="Working hours, grace time and break for each shift. People are put on a shift in Employees."
+            actions={<button type="button" onClick={() => setShowNewShiftModal(true)} className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer">+ New shift</button>}
+          />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-              {shifts.map(shift => {
-                const assigned = calculatedStaffList.filter(s => s.shiftId === shift.shiftId);
-
-                return (
-                  <div key={shift.shiftId} className="border border-slate-200 rounded-2xl p-5 bg-gradient-to-br from-white to-slate-50/40 shadow-xs">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
-                            {shift.category}
-                          </span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                            shift.shiftType === 'Daily Basis'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                              : 'bg-blue-100 text-blue-800 border border-blue-200'
-                          }`}>
-                            {shift.shiftType || 'Monthly Basis'}
-                          </span>
-                        </div>
-                        <h4 className="text-sm font-bold text-slate-900 mt-2">{shift.name}</h4>
-                        <span className="text-[11px] font-mono text-slate-400">{shift.shiftId}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xs font-bold text-slate-900 font-mono">
-                          {shift.startTime} &ndash; {shift.endTime}
-                        </span>
-                        <span className="block text-[10px] text-slate-500 font-mono">({shift.standardHours}h Net Work)</span>
-                      </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {shifts.map(shift => {
+              const assigned = calculatedStaffList.filter(s => s.shiftId === shift.shiftId);
+              return (
+                <div key={shift.shiftId} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">{shift.name}</h3>
+                      {shift.category && <p className="text-[11px] text-slate-500">{shift.category}</p>}
                     </div>
-
-                    <p className="text-xs text-slate-600 mt-2.5">{shift.description}</p>
-
-                    <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center">
-                      <div className="bg-white p-2 rounded-xl border border-slate-200/60">
-                        <span className="text-[10px] text-slate-400 block">Grace Window</span>
-                        <span className="text-xs font-bold text-slate-800 font-mono">{shift.gracePeriodMinutes} mins</span>
-                      </div>
-                      <div className="bg-white p-2 rounded-xl border border-slate-200/60">
-                        <span className="text-[10px] text-slate-400 block">Wage Model</span>
-                        <span className="text-xs font-bold text-indigo-700 font-mono">
-                          {shift.shiftType === 'Daily Basis' ? `₹${shift.dailyWage}/day` : 'Pro-rated / Mo'}
-                        </span>
-                      </div>
-                      <div className="bg-white p-2 rounded-xl border border-slate-200/60">
-                        <span className="text-[10px] text-slate-400 block">Overtime Rate</span>
-                        <span className="text-xs font-bold text-emerald-700 font-mono">₹{shift.overtimeRatePerHour}/hr</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 font-medium">Assigned Team:</span>
-                      <div className="flex items-center space-x-1">
-                        {assigned.map(m => (
-                          <span key={m.staffId} className="bg-slate-200 text-slate-800 font-bold text-[10px] px-2 py-0.5 rounded-full" title={`${m.name} (${m.role})`}>
-                            {m.name}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-semibold text-slate-900 tabular-nums">{shift.startTime} &ndash; {shift.endTime}</div>
+                      <div className="text-[11px] text-slate-500">{shift.standardHours} h of work</div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                  {shift.description && <p className="text-xs text-slate-600 mt-2">{shift.description}</p>}
+                  <dl className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                    <dt className="text-slate-500">Grace time</dt><dd className="text-slate-900">{shift.gracePeriodMinutes || 0} min</dd>
+                    <dt className="text-slate-500">Pay basis</dt><dd className="text-slate-900">{shift.shiftType === 'Daily Basis' ? `Daily wage${shift.dailyWage ? ` ₹${shift.dailyWage}/day` : ''}` : 'Monthly salary'}</dd>
+                    {Number(shift.overtimeRatePerHour) > 0 && <><dt className="text-slate-500">Overtime rate</dt><dd className="text-slate-900">₹{shift.overtimeRatePerHour}/hour</dd></>}
+                    <dt className="text-slate-500">Staff</dt><dd className="text-slate-900">{assigned.length ? assigned.map(m => m.name).join(', ') : <span className="text-slate-400">nobody yet</span>}</dd>
+                  </dl>
+                </div>
+              );
+            })}
           </div>
 
           {/* NEW SHIFT MODAL (WITH DAILY VS MONTHLY BASIS SELECTOR) */}
@@ -989,8 +860,8 @@ function AttendancePayrollSection({
             <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
               <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-900 text-base">Define New Factory Shift</h3>
-                  <button onClick={() => setShowNewShiftModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+                  <h3 className="font-bold text-slate-900 text-base">New shift</h3>
+                  <button onClick={() => setShowNewShiftModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="space-y-4 mt-4 text-xs">
                   <div>
@@ -998,15 +869,15 @@ function AttendancePayrollSection({
                     <input type="text" id="newShiftName" placeholder="e.g. Night Offset Press Shift" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" />
                   </div>
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Calculation Basis (PagarBook Rule)</label>
+                    <label className="font-semibold text-slate-700 block mb-1">Pay basis</label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="flex items-center space-x-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
                         <input type="radio" name="newShiftType" value="Daily Basis" defaultChecked />
-                        <span className="font-medium text-slate-900">☀️ Daily Basis (Per-Day Wage)</span>
+                        <span className="font-medium text-slate-900">Daily wage</span>
                       </label>
                       <label className="flex items-center space-x-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
                         <input type="radio" name="newShiftType" value="Monthly Basis" />
-                        <span className="font-medium text-slate-900">📅 Monthly Basis (Salaried)</span>
+                        <span className="font-medium text-slate-900">Monthly salary</span>
                       </label>
                     </div>
                   </div>
@@ -1080,101 +951,73 @@ function AttendancePayrollSection({
       {activeTab === 'staff_loans' && (
         <div className="space-y-6 animate-fade-in">
           
-          {/* LOAN METRICS STRIP */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Total Disbursed</span>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">{formatCurrency(totalLoanPrincipal)}</span>
-              <span className="text-[10px] text-slate-400 mt-1 block">{loans.length} staff loans recorded</span>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs bg-amber-50/20">
-              <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">Balance Outstanding</span>
-              <span className="text-2xl font-black text-amber-900 font-mono mt-1 block">{formatCurrency(totalLoanBalance)}</span>
-              <span className="text-[10px] text-amber-700 mt-1 block">To be recovered from salaries</span>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-xs bg-emerald-50/20">
-              <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider block">Recovered to Date</span>
-              <span className="text-2xl font-black text-emerald-700 font-mono mt-1 block">{formatCurrency(totalLoanRepaid)}</span>
-              <span className="text-[10px] text-emerald-600 mt-1 block">Via salary EMIs &amp; cash</span>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">This Month&apos;s EMI</span>
-                <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">{formatCurrency(monthlyEmiDue)}</span>
+                <h3 className="text-sm font-bold text-slate-900">Staff loans</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Repaid by a fixed EMI cut from each month&apos;s salary.</p>
+                {loans.length > 0 && (
+                  <p className="text-xs text-slate-600 mt-2">
+                    Lent <b className="text-slate-900">{formatCurrency(totalLoanPrincipal)}</b> &middot; repaid <b className="text-emerald-700">{formatCurrency(totalLoanRepaid)}</b> &middot; still due <b className="text-amber-700">{formatCurrency(totalLoanBalance)}</b> &middot; EMI this month <b className="text-slate-900">{formatCurrency(monthlyEmiDue)}</b>
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => setShowGrantLoanModal(true)}
-                className="w-full mt-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs py-2 rounded-xl transition-all shadow-xs cursor-pointer"
+                className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer"
               >
-                + Grant Loan (monthly EMI)
+                + New loan
               </button>
-            </div>
-          </div>
-
-          {/* ACTIVE LOANS REGISTER TABLE */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Staff Loans (monthly EMI)</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Monthly EMIs are automatically deducted from the employee&apos;s payroll slip during salary disbursement.</p>
-              </div>
-              <span className="text-xs text-slate-500 font-mono">{loans.length} Loans active</span>
             </div>
 
             <div className="overflow-x-auto mt-4">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Loan ID &amp; Date</th>
-                    <th className="py-3 px-4 font-semibold">Employee</th>
+                    <th className="py-3 px-4 font-semibold">Name</th>
+                    <th className="py-3 px-4 font-semibold">Given on</th>
                     <th className="py-3 px-4 font-semibold">Reason</th>
-                    <th className="py-3 px-4 font-semibold">Principal</th>
-                    <th className="py-3 px-4 font-semibold">Monthly EMI</th>
-                    <th className="py-3 px-4 font-semibold">Repaid</th>
-                    <th className="py-3 px-4 font-semibold">Remaining Balance</th>
+                    <th className="py-3 px-4 font-semibold text-right">Amount</th>
+                    <th className="py-3 px-4 font-semibold text-right">EMI</th>
+                    <th className="py-3 px-4 font-semibold text-right">Repaid</th>
+                    <th className="py-3 px-4 font-semibold text-right">Still due</th>
                     <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 text-right font-semibold">Actions</th>
+                    <th className="py-3 px-4"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {loans.length === 0 && (
+                    <tr><td colSpan={9} className="py-10 text-center text-slate-500">No staff loans.</td></tr>
+                  )}
                   {loans.map(loan => {
                     const percentRepaid = loan.principalAmount > 0 ? Math.round((loan.totalRepaid / loan.principalAmount) * 100) : 100;
 
                     return (
                       <tr key={loan.loanId} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4">
-                          <span className="font-mono font-bold text-slate-900 block">{loan.loanId}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{loan.disbursedDate}</span>
+                          <div className="font-semibold text-slate-900">{loan.staffName}</div>
+                          <div className="text-[11px] text-slate-500">{loan.role}</div>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <div className="font-bold text-slate-900">{loan.staffName}</div>
-                          <div className="text-[10px] text-slate-400 font-mono">{loan.role} &bull; {loan.staffId}</div>
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-600 font-medium">
-                          {loan.reason}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-sm">
-                          {formatCurrency(loan.principalAmount)}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-amber-700">
-                          {formatCurrency(loan.monthlyEmi)}/mo
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-emerald-700">
+                        <td className="py-3.5 px-4 text-slate-600">{formatDate ? formatDate(loan.disbursedDate) : loan.disbursedDate}</td>
+                        <td className="py-3.5 px-4 text-slate-600">{loan.reason}</td>
+                        <td className="py-3.5 px-4 text-right tabular-nums text-slate-900">{formatCurrency(loan.principalAmount)}</td>
+                        <td className="py-3.5 px-4 text-right tabular-nums text-slate-900">{formatCurrency(loan.monthlyEmi)}</td>
+                        <td className="py-3.5 px-4 text-right tabular-nums text-emerald-700">
                           {formatCurrency(loan.totalRepaid)}
-                          <span className="block text-[9px] text-slate-400 font-mono">({percentRepaid}%)</span>
+                          <span className="block text-[10px] text-slate-500">{percentRepaid}%</span>
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                        <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-slate-900">
                           {formatCurrency(loan.remainingBalance)}
-                          <div className="w-20 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                          <div className="w-20 ml-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                             <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${percentRepaid}%` }}></div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase ${
-                            loan.status === 'Active' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                            loan.status === 'Active' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           }`}>
-                            {loan.status}
+                            {loan.status === 'Active' ? 'running' : 'closed'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
@@ -1184,7 +1027,7 @@ function AttendancePayrollSection({
                               onClick={() => setCollectingLoanEmi(loan)}
                               className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer"
                             >
-                              💸 Record Repayment
+                              Record repayment
                             </button>
                           )}
                           <button
@@ -1192,7 +1035,7 @@ function AttendancePayrollSection({
                             onClick={() => setViewingLoanLedger(loan)}
                             className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-[10px] font-medium cursor-pointer"
                           >
-                            📜 History
+                            History
                           </button>
                         </td>
                       </tr>
@@ -1208,8 +1051,8 @@ function AttendancePayrollSection({
             <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
               <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-900 text-base">Grant Loan or Salary Advance</h3>
-                  <button onClick={() => setShowGrantLoanModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+                  <h3 className="font-bold text-slate-900 text-base">New staff loan</h3>
+                  <button onClick={() => setShowGrantLoanModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="space-y-4 mt-4 text-xs">
                   <div>
@@ -1271,8 +1114,8 @@ function AttendancePayrollSection({
             <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
               <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-900 text-base">Record Repayment</h3>
-                  <button onClick={() => setCollectingLoanEmi(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+                  <h3 className="font-bold text-slate-900 text-base">Record repayment</h3>
+                  <button onClick={() => setCollectingLoanEmi(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="space-y-4 mt-4 text-xs">
                   <div>
@@ -1318,10 +1161,10 @@ function AttendancePayrollSection({
               <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">Loan Repayment Ledger</h3>
+                    <h3 className="font-bold text-slate-900 text-base">Loan history</h3>
                     <span className="text-[11px] text-slate-500">{viewingLoanLedger.loanId} &bull; {viewingLoanLedger.staffName}</span>
                   </div>
-                  <button onClick={() => setViewingLoanLedger(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+                  <button onClick={() => setViewingLoanLedger(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="mt-4 space-y-3">
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-center font-mono text-xs">

@@ -358,11 +358,11 @@ window.uBMS = window.uBMS || {};
 
   // -------------------------------------------------------------- page
   const REPORTS = [
-    { key: 'employee', title: 'Employee Monthly Report', desc: 'One person, one month: every day and the full pay calculation.', C: EmployeeMonth },
+    { key: 'employee', title: 'One employee', desc: 'One person, one month: every day and the full pay calculation.', C: EmployeeMonth },
     { key: 'lateot', title: 'Late & Overtime', desc: 'Late minutes, early leaving and overtime for everyone, with cuts and OT pay.', C: LateOt },
     { key: 'loans', title: 'Loans & Advances', desc: 'Running loans with EMIs left and end month; open salary advances.', C: LoansAdvances },
-    { key: 'muster', title: 'Muster Roll', desc: 'Everyone × every day attendance sheet (P / A / ½ / WO / H / L).', C: MusterRoll },
-    { key: 'salary', title: 'Salary Payment Sheet', desc: 'Net pay per person with signature column, for cash payment.', C: SalarySheet },
+    { key: 'muster', title: 'Muster Roll', desc: 'Attendance sheet for everyone, every day: P present, A absent, ½ half day, WO weekly off, H holiday, L leave.', C: MusterRoll },
+    { key: 'salary', title: 'Salary Payment Sheet', desc: 'Net pay per person with a signature column, for paying in cash. Print / PDF opens a printable page.', C: SalarySheet },
     { key: 'yearly', title: 'Yearly Summary', desc: 'Month by month per person: pay, paid days, absences, late and OT.', C: YearlySummary },
   ];
 
@@ -371,13 +371,12 @@ window.uBMS = window.uBMS || {};
     const r = REPORTS.find(x => x.key === key);
     return (
       <div>
-        <PageHeader title="Payroll Reports" subtitle="Every figure comes from the same calculation as Monthly Payroll. Print / PDF opens a printable page; choose “Save as PDF” in the print window." />
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 mb-5">
+        <PageHeader title="Payroll Reports" subtitle={r.desc} />
+        <div className="flex flex-wrap gap-2 mb-4">
           {REPORTS.map(x => (
             <button key={x.key} onClick={() => setKey(x.key)} aria-pressed={key === x.key}
-              className={`text-left rounded-2xl border px-3 py-2.5 transition-colors ${key === x.key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:border-slate-400'}`}>
-              <div className="text-xs font-bold">{x.title}</div>
-              <div className={`text-[11px] mt-0.5 ${key === x.key ? 'text-slate-300' : 'text-slate-500'}`}>{x.desc}</div>
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${key === x.key ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-400'}`}>
+              {x.title}
             </button>
           ))}
         </div>

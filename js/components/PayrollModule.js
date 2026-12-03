@@ -110,7 +110,7 @@ window.uBMS = window.uBMS || {};
               {line.days.map(d => (
                 <tr key={d.date} className={d.kind === 'missed_out' ? 'bg-rose-50' : d.weeklyOff || d.holiday ? 'bg-slate-50/60' : ''}>
                   <td className="p-2 whitespace-nowrap">{d.date.slice(8)} {WEEKDAY[d.weekday]}</td>
-                  <td className="p-2">{d.sandwich ? <Badge tone="red">Weekly off, unpaid (sandwich)</Badge> : <Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>}{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-400" title={d.note || 'Changed by HR'}> ✎</span> : null}</td>
+                  <td className="p-2">{d.sandwich ? <Badge tone="red">Weekly off, unpaid (sandwich)</Badge> : <Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>}{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-500" title={d.note || 'Changed by HR'}> (edited)</span> : null}</td>
                   <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}</td>
                   <td className="p-2 text-right tabular-nums">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.lateMinutes || ''}</td>
@@ -182,7 +182,7 @@ window.uBMS = window.uBMS || {};
       <div>
         <PageHeader
           title={`Monthly Payroll — ${monthName(month)}`}
-          subtitle="Worked out from punches and HR corrections with your rules: salary ÷ days in month (Sundays & holidays paid), exact minutes cut for late arrival and early leaving, approved overtime at the hourly rate, advances and loan EMIs recovered."
+          subtitle="Pay for each person, worked out from punches and your payroll rules. Click a row for the day-by-day detail."
           actions={<><MonthPicker month={month} setMonth={setMonth} /><Btn kind="secondary" onClick={exportCsv}>Export CSV</Btn></>}
         />
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
@@ -301,10 +301,10 @@ window.uBMS = window.uBMS || {};
     const open = list.data.filter(a => a.status !== 'recovered');
     return (
       <div>
-        <PageHeader title="Loans & Advances" subtitle="A salary advance is cut in full from the next salary (if the salary is not enough, the rest is cut the month after). A staff loan is recovered by a monthly EMI — see Staff loans below." />
+        <PageHeader title="Loans & Advances" subtitle="An advance is cut in full from the next salary. A loan is repaid by a monthly EMI." />
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           {can(me, 'payroll.manage') && (
-            <Card title="Give an advance">
+            <Card title="New salary advance">
               <div className="space-y-2">
                 <Select label="Staff" value={form.staffId} onChange={e => setForm(f => ({ ...f, staffId: e.target.value }))}>
                   <option value="">Choose…</option>{team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -319,7 +319,7 @@ window.uBMS = window.uBMS || {};
               </div>
             </Card>
           )}
-          <Card title={`Advances (${inr(open.reduce((a, x) => a + x.amount - (x.recovered || 0), 0), 0)} still to recover)`} className="xl:col-span-2">
+          <Card title={`Salary advances · ${inr(open.reduce((a, x) => a + x.amount - (x.recovered || 0), 0), 0)} to recover`} className="xl:col-span-2">
             <Table head={['Date', 'Name', { label: 'Amount', right: true }, { label: 'Recovered', right: true }, 'Status', 'Reason']} empty={!list.data.length && <Empty>No advances.</Empty>}>
               {list.data.map(a => (
                 <tr key={a.id}>
@@ -379,7 +379,7 @@ window.uBMS = window.uBMS || {};
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={!!r.dailyPaidHolidays} onChange={e => set('dailyPaidHolidays', e.target.checked)} /> Pay daily-wage staff for holidays</label>
               <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday (or holiday) is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
               {r.sandwichRule && <label className="flex items-center gap-2 text-xs ml-5"><input type="checkbox" disabled={!isOwner} checked={r.sandwichHolidays !== false} onChange={e => set('sandwichHolidays', e.target.checked)} /> Also for holidays</label>}
-              <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift start/end times, break and grace are set per shift in Shift Roster &amp; Rules.</p>
+              <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift times, break and grace time are set in Setup, Shifts.</p>
               {isOwner && <Btn onClick={async () => { await post('/api/settings/payroll_rules', r, showToast, 'Rules saved'); reload(true); }}>Save rules</Btn>}
             </div>
           </Card>
@@ -513,19 +513,16 @@ window.uBMS = window.uBMS || {};
     const done = data.staff.filter(s => s.enrolled).length;
     return (
       <div>
-        <PageHeader title="Face Punch" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. People who are not registered are marked by HR in the punch register."
+        <PageHeader title="Face Punch" subtitle="Register each person once. The gate tablet recognises them and punches IN or OUT."
           actions={can(me, 'users.manage') && <Btn kind="secondary" onClick={async () => {
             const username = prompt('Username for the gate tablet login:', 'gate');
             if (!username) return;
             const r = await post('/api/admin/kiosk-login', { username }, showToast);
             setKiosk(r);
           }}>Create gate tablet login</Btn>} />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-          <Stat label="Registered" value={`${done} / ${data.staff.filter(s => s.active).length}`} />
-          <Stat label="Gate tablet page" value="/kiosk" sub="Open on the tablet, sign in with the gate login" />
-          <Stat label="Strictness" value={face ? face.matchThreshold : '—'} sub="lower = stricter" />
-          <Stat label="Blink / head-turn check" value={face && face.requireBlink ? 'On' : 'Off'} />
-        </div>
+        <p className="text-xs text-slate-600 mb-3">
+          <b className="text-slate-900">{done} of {data.staff.filter(s => s.active).length}</b> people registered &middot; on the gate tablet open <b className="text-slate-900">/kiosk</b> and sign in with the gate login
+        </p>
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           <Card className="xl:col-span-2">
             <Table head={['Name', 'Role', 'Face', 'Registered', '']}>
@@ -585,8 +582,8 @@ window.uBMS = window.uBMS || {};
       <div className="mt-8 pt-6 border-t border-slate-200">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">How well it is working</h2>
-            <p className="text-xs text-slate-500 max-w-2xl">How well the gate tablet is recognising people. Confidence is how far each match was inside the strictness limit (higher is better).</p>
+            <h2 className="text-lg font-bold text-slate-900">Recognition report</h2>
+            <p className="text-xs text-slate-500 max-w-2xl">How well the gate tablet recognised people this month. Higher confidence is better.</p>
           </div>
           <MonthPicker month={month} setMonth={setMonth} />
         </div>
