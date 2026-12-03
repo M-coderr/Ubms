@@ -3,7 +3,7 @@
 window.uBMS = window.uBMS || {};
 
 (function () {
-  const { inr, num, fmtDate, fmtDateTime, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
+  const { inr, num, fmtDate, fmtDateTime, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
   const can = (me, ...p) => !!(me && p.some(x => (me.permissions || []).includes(x)));
   const wageText = (e) => (e.wageType === 'Monthly Basis' ? `${inr(e.monthlySalary, 0)} / month` : e.wageType === 'Daily Basis' ? `${inr(e.dailyWage, 0)} / day` : `Piece rate${e.ratePerTag ? ` ${inr(e.ratePerTag)}/pc` : ''}`);
 
@@ -325,7 +325,7 @@ window.uBMS = window.uBMS || {};
         {add && (
           <Modal title="Enter leave" onClose={() => setAdd(null)}>
             <div className="space-y-3">
-              <Select label="Employee" value={add.staffId} onChange={e => setAdd(a => ({ ...a, staffId: e.target.value }))}><option value="">Choose…</option>{bal.data.people.map(p => <option key={p.staffId} value={p.staffId}>{p.name}</option>)}</Select>
+              <StaffSearch label="Employee" people={bal.data.people.map(p => ({ id: p.staffId, name: p.name, role: p.role }))} value={add.staffId} onChange={id => setAdd(a => ({ ...a, staffId: id }))} />
               <Select label="Type" value={add.type} onChange={e => setAdd(a => ({ ...a, type: e.target.value }))}>{types.map(t => <option key={t.key} value={t.key}>{t.name}</option>)}</Select>
               <div className="grid grid-cols-2 gap-3"><Input label="From" type="date" value={add.from} onChange={e => setAdd(a => ({ ...a, from: e.target.value }))} /><Input label="To" type="date" value={add.to} onChange={e => setAdd(a => ({ ...a, to: e.target.value }))} /></div>
               <Input label="Reason" value={add.reason} onChange={e => setAdd(a => ({ ...a, reason: e.target.value }))} />
@@ -368,7 +368,7 @@ window.uBMS = window.uBMS || {};
         <div className="flex flex-wrap items-end gap-2 mb-4">
           <Input label="From" type="date" value={f.from} onChange={e => setF(x => ({ ...x, from: e.target.value }))} />
           <Input label="To" type="date" value={f.to} onChange={e => setF(x => ({ ...x, to: e.target.value }))} />
-          <Select label="Employee" value={f.staffId} onChange={e => setF(x => ({ ...x, staffId: e.target.value }))}><option value="">Everyone</option>{team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
+          <StaffSearch label="Employee" className="w-56" allLabel="Everyone" people={team.map(t => ({ id: t.id, name: t.name, role: t.roleLabel || t.role }))} value={f.staffId} onChange={id => setF(x => ({ ...x, staffId: id }))} />
           {data && <Btn kind="secondary" className="ml-auto" onClick={() => window.uBMS.downloadCsv('change-history.csv', [['When', 'Who', 'What', 'Employee', 'Details'], ...data.entries.map(e => [e.at, e.who, e.text, e.name, describe(e)])])}>Excel (CSV)</Btn>}
         </div>
         {loading || error ? <Loading error={error} /> : (

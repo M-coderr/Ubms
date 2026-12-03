@@ -2,7 +2,7 @@
 window.uBMS = window.uBMS || {};
 
 (function () {
-  const { inr, num, fmtDate, fmtDateTime, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
+  const { inr, num, fmtDate, fmtDateTime, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
   const can = (me, ...p) => !!(me && p.some(x => (me.permissions || []).includes(x)));
 
   // -------------------------------------------------------------------------
@@ -27,9 +27,7 @@ window.uBMS = window.uBMS || {};
           {batch.karigarId ? (
             <div className="text-xs">Karigar: <strong>{batch.karigarName}</strong> (assigned)</div>
           ) : (
-            <Select label="Karigar" value={form.karigarId} onChange={e => set('karigarId', e.target.value)}>
-              {list.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-            </Select>
+            <StaffSearch label="Karigar" people={list.map(k => ({ id: k.id, name: k.name, role: k.roleLabel || k.role }))} value={form.karigarId} onChange={id => set('karigarId', id)} />
           )}
           {!batch.karigarId && board.karigars.length > 0 && (
             <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
@@ -66,9 +64,7 @@ window.uBMS = window.uBMS || {};
           {num(batch.requiredQty)} tags • the biller is alerted above {num(batch.limitQty || batch.requiredQty)}
         </div>
         <div className="space-y-3">
-          <Select label="Karigar (one per item)" value={karigarId} onChange={e => setKarigarId(e.target.value)}>
-            {list.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-          </Select>
+          <StaffSearch label="Karigar (one per item)" people={list.map(k => ({ id: k.id, name: k.name, role: k.roleLabel || k.role }))} value={karigarId} onChange={setKarigarId} />
           {board.karigars.length > 0 && (
             <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
           )}

@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.11: staff search on every page, no expandable banner
+
+- `StaffSearch` now used in Daily Attendance (Add punch, replaces `manualStaffSelect`), Leave & Requests (Enter leave), Change History (new `allLabel="Everyone"` option), Payroll Reports (One employee) and Handwork (karigar pickers). Production machine-operator pickers (short per-machine lists) left as dropdowns.
+- `AdminPortal.js`: removed `bannerMinimized`, the Expand / Minimize buttons and the full "Enterprise Operations Control" hero banner; only the compact tab bar remains.
+
+---
+
 ## [2026-12-03] — v4.10: edit / delete advances, staff search
 
 - `POST /api/payroll/advances/update` and `/api/payroll/advances/delete` (`payroll.manage`): refused with 409 once any part is recovered, or while an approved, unpaid payroll month already cuts the person's advance. Audited as `advance-edit` / `advance-delete` ("Salary advance changed / deleted"); the generic delete row is hidden from Change History.

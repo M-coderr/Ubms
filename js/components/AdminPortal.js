@@ -229,7 +229,6 @@ function AdminPortal({
   const [adminSearchDoriPlastic, setAdminSearchDoriPlastic] = React.useState('');
   const [adminSearchQty, setAdminSearchQty] = React.useState('');
   const [adminSearchRateTotal, setAdminSearchRateTotal] = React.useState('');
-  const [bannerMinimized, setBannerMinimized] = React.useState(activeTab !== 'dashboard');
 
   // Inventory Management State
   const [inventoryFilter, setInventoryFilter] = React.useState('all');
@@ -252,11 +251,6 @@ function AdminPortal({
     setRestockQty('');
     setRestockSupplier('');
   };
-
-  // Automatically minimize on non-dashboard tabs, expand on dashboard
-  React.useEffect(() => {
-    setBannerMinimized(activeTab !== 'dashboard');
-  }, [activeTab]);
 
   const formatCurrency = window.uBMS.formatCurrency;
   const formatDate = window.uBMS.formatDate;
@@ -2922,78 +2916,16 @@ function AdminPortal({
   return (
     <div className="space-y-6">
       
-      {/* Top Banner: Minimized Compact Bar (hidden on AI dashboard) */}
-      {activeTab !== 'dashboard' && (bannerMinimized ? (
-        <div className="bg-white/95 rounded-2xl px-4 py-2.5 text-slate-800 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3 animate-fade-in sticky top-16 z-30 backdrop-blur-md">
-          {/* Navigation Sub-Tabs for Active Group */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-0.5 flex-1 min-w-[280px]">
-            <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-lg shrink-0">
-              {activeGroup?.label || 'Orders'}
-            </span>
-            <span className="text-slate-300 text-xs">/</span>
-            {renderGroupTabs()}
-          </div>
-
-          {/* Right: expand toggle */}
-          <div className="flex items-center space-x-2 shrink-0">
-            <button
-              onClick={() => setBannerMinimized(false)}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 transition-all flex items-center space-x-1"
-              title="Expand full operations banner"
-            >
-              <span className="text-[11px]">Expand &darr;</span>
-            </button>
-          </div>
+      {/* Tab bar for the active group (hidden on the dashboard) */}
+      {activeTab !== 'dashboard' && (
+        <div className="bg-white/95 rounded-2xl px-4 py-2.5 text-slate-800 shadow-xs border border-slate-200 flex flex-wrap items-center gap-x-2 gap-y-1.5 animate-fade-in sticky top-16 z-30 backdrop-blur-md">
+          <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-lg shrink-0">
+            {activeGroup?.label || 'Orders'}
+          </span>
+          <span className="text-slate-300 text-xs">/</span>
+          {renderGroupTabs()}
         </div>
-      ) : (
-        /* Full Hero Banner (on Dashboard or when manually expanded) */
-        <div className="bg-white rounded-2xl p-6 sm:p-7 text-slate-800 shadow-xs border border-slate-200 relative animate-fade-in">
-          {/* Minimize Toggle in Top Right */}
-          <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-            <button
-              onClick={() => setBannerMinimized(true)}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 transition-all flex items-center space-x-1"
-              title="Minimize header banner to save screen space"
-            >
-              <span className="text-[11px]">Minimize &uarr;</span>
-            </button>
-          </div>
-
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pr-16 sm:pr-24">
-            <div>
-              <div className="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium mb-2 border border-slate-200">
-                <span>Tags &amp; Labels Operations Console</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Enterprise Operations Control
-              </h1>
-              <p className="text-slate-500 text-xs sm:text-sm mt-1">
-                Logged in: <strong className="text-slate-900">{currentMember.name}</strong> ({currentMember.roleLabel || currentMember.role}) &bull; Department: {currentMember.department}
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              {canDo('inventory.manage') && (
-              <button
-                onClick={() => setActiveTab('label_config')}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3.5 py-2 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1 border border-slate-200"
-              >
-                <span>Paper &amp; Types</span>
-              </button>
-              )}
-            </div>
-          </div>
-
-          {/* Modular Sub-Navigation Bar */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-6 pt-4 border-t border-slate-100">
-            <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-lg shrink-0">
-              {activeGroup?.label || 'Orders'}
-            </span>
-            <span className="text-slate-300 text-xs">/</span>
-            {renderGroupTabs()}
-          </div>
-        </div>
-      ))}
+      )}
 
       {/* New modules (production floor, handwork, dispatch, accounting, settings, my work) */}
       {window.uBMS.isModuleTab && window.uBMS.isModuleTab(activeTab) && (

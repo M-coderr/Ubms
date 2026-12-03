@@ -121,7 +121,9 @@ function Input(all) {
 
 // Pick a person by typing part of their name (instead of a long dropdown).
 // people: [{ id, name, role? }]; value: chosen id ('' when none).
-function StaffSearch({ label = 'Staff', people, value, onChange, placeholder = 'Type a name' }) {
+// allLabel: when given, '' means everyone and the list starts with that choice.
+function StaffSearch({ label = 'Staff', people, value, onChange, placeholder, allLabel, className = '' }) {
+  placeholder = placeholder || allLabel || 'Type a name';
   const chosen = people.find(p => p.id === value);
   const [q, setQ] = React.useState(chosen ? chosen.name : '');
   const [open, setOpen] = React.useState(false);
@@ -130,16 +132,17 @@ function StaffSearch({ label = 'Staff', people, value, onChange, placeholder = '
   chosenRef.current = chosen;
   React.useEffect(() => { setQ(chosen ? chosen.name : ''); }, [value]);
   const term = chosen && q === chosen.name ? '' : q.trim().toLowerCase();
-  const matches = people.filter(p => !term || `${p.name} ${p.role || ''}`.toLowerCase().includes(term)).slice(0, 8);
-  const pick = (p) => { onChange(p.id); setQ(p.name); setOpen(false); };
+  const found = people.filter(p => !term || `${p.name} ${p.role || ''}`.toLowerCase().includes(term)).slice(0, 8);
+  const matches = allLabel && !term ? [{ id: '', name: allLabel }, ...found] : found;
+  const pick = (p) => { onChange(p.id); setQ(p.id ? p.name : ''); setOpen(false); };
   return (
-    <div className="relative">
+    <div className={`relative ${className}`}>
       {label && <span className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</span>}
       <input
         value={q} placeholder={placeholder} role="combobox" aria-expanded={open} aria-label={label || placeholder} autoComplete="off"
         onFocus={(e) => { setOpen(true); e.target.select(); }}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(chosenRef.current ? chosenRef.current.name : ''); }, 150)}
-        onChange={e => { setQ(e.target.value); setOpen(true); setHi(0); if (value) onChange(''); }}
+        onChange={e => { setQ(e.target.value); setOpen(true); setHi(0); if (value && !allLabel) onChange(''); }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(h => Math.min(h + 1, matches.length - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(h - 1, 0)); }
@@ -151,10 +154,10 @@ function StaffSearch({ label = 'Staff', people, value, onChange, placeholder = '
       {open && (
         <ul role="listbox" className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg p-1">
           {matches.map((p, i) => (
-            <li key={p.id} role="option" aria-selected={p.id === value}
+            <li key={p.id || '_all'} role="option" aria-selected={p.id === value}
               onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => setHi(i)}
               className={`px-3 py-1.5 rounded-lg text-sm cursor-pointer flex justify-between gap-3 ${i === hi ? 'bg-slate-100' : ''}`}>
-              <span className="text-slate-900">{p.name}</span>{p.role && <span className="text-xs text-slate-500">{p.role}</span>}
+              <span className={p.id ? 'text-slate-900' : 'text-slate-500'}>{p.name}</span>{p.role && <span className="text-xs text-slate-500">{p.role}</span>}
             </li>
           ))}
           {!matches.length && <li className="px-3 py-1.5 text-sm text-slate-500">Nobody matches "{q}"</li>}

@@ -4,7 +4,7 @@
 window.uBMS = window.uBMS || {};
 
 (function () {
-  const { inr, num, fmtDate, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Empty, Loading, Table } = window.uBMS.ui;
+  const { inr, num, fmtDate, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Empty, Loading, Table } = window.uBMS.ui;
 
   const thisMonth = () => today().slice(0, 7);
   const prevMonth = (m) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -128,7 +128,7 @@ window.uBMS = window.uBMS || {};
     return (
       <div>
         <MonthBar month={month} setMonth={setMonth}
-          extra={<Select label="Employee" value={line.staffId} onChange={ev => setStaffId(ev.target.value)}>{data.lines.map(l => <option key={l.staffId} value={l.staffId}>{l.name}</option>)}</Select>}
+          extra={<StaffSearch label="Employee" className="w-56" people={data.lines.map(l => ({ id: l.staffId, name: l.name, role: l.role }))} value={line.staffId} onChange={id => id && setStaffId(id)} />}
           onCsv={() => window.uBMS.downloadCsv(`attendance-${line.name}-${month}.csv`, [...csvOf(dayHead, dayRows), [], ...csvOf(sumHead, sumRows)])}
           onPrint={() => printReport({ title: `Employee Monthly Report — ${monthName(month)}`, subtitle: `${line.name} • ${line.role || ''} • ${line.shift || ''} • ${statusText(data.status)}`,
             sections: [{ heading: 'Day by day', head: dayHead, rows: dayRows }, { heading: 'Pay', head: sumHead, rows: sumRows }], signatures: ['Employee', 'HR / Accounts', 'Authorised signatory'] })}

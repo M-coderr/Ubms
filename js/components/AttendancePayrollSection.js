@@ -14,6 +14,7 @@ function AttendancePayrollSection({
 }) {
   const { PageHeader, StaffSearch } = window.uBMS.ui;
   const [loanStaffId, setLoanStaffId] = React.useState('');
+  const [punchStaffId, setPunchStaffId] = React.useState('');
   const staffSummary = payroll?.staffSummary || [];
   const dailyAttendance = payroll?.dailyAttendance || [];
   // the dashboard shows today only (the register keeps every day)
@@ -756,15 +757,7 @@ function AttendancePayrollSection({
                 </div>
                 <div className="space-y-4 mt-4">
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">Select Employee</label>
-                    <select
-                      id="manualStaffSelect"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
-                    >
-                      {staffSummary.map(s => (
-                        <option key={s.staffId} value={s.staffId}>{s.name} ({s.role})</option>
-                      ))}
-                    </select>
+                    <StaffSearch label="Employee" people={staffSummary.map(s => ({ id: s.staffId, name: s.name, role: s.role }))} value={punchStaffId} onChange={setPunchStaffId} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -797,7 +790,8 @@ function AttendancePayrollSection({
                     <button
                       type="button"
                       onClick={() => {
-                        const selStaffId = document.getElementById('manualStaffSelect').value;
+                        const selStaffId = punchStaffId;
+                        if (!selStaffId) { alert('Choose the employee'); return; }
                         const inVal = document.getElementById('manualPunchIn').value;
                         const outVal = document.getElementById('manualPunchOut').value;
                         handleQuickEditPunch(selStaffId, 'checkIn', inVal);
