@@ -21,6 +21,18 @@ const PORT = Number(process.env.PORT) || 8080;
 const { imported, seeded } = app.init();
 
 const server = http.createServer(app.handle);
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error('==========================================================');
+    console.error(`  Port ${PORT} is already in use, so uBMS could not start.`);
+    console.error('  Most likely uBMS is already running in another window:');
+    console.error('  close that window, then start uBMS again.');
+    console.error(`  (Or another program uses port ${PORT}: set PORT=9000 to use another port.)`);
+    console.error('==========================================================');
+    process.exit(1);
+  }
+  throw err;
+});
 server.listen(PORT, () => {
   const lan = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log('==========================================================');

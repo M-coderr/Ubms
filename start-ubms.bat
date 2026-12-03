@@ -13,6 +13,9 @@ cd /d "%~dp0"
     pause
     exit /b 1
   )
+  REM Stop a uBMS server that is still running from before on the same port, so the new one can start.
+  REM Only a node "server\index.js" or PowerShell "server.ps1" process is stopped; other programs are left alone.
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$port = if ($env:PORT) { [int]$env:PORT } else { 8080 }; foreach ($c in @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if ($p -and ($p.CommandLine -like '*server\index.js*' -or $p.CommandLine -like '*server.ps1*')) { Write-Host ('[start] Stopping the uBMS server that was already running (process ' + $p.ProcessId + ')...'); Stop-Process -Id $p.ProcessId -Force; Start-Sleep -Milliseconds 800 } }"
   node --disable-warning=ExperimentalWarning server\index.js
   pause
   exit /b 0

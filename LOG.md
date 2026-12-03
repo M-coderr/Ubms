@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Restart replaces the old server
+
+- `start-ubms.bat` stops a uBMS server that is still running on the same port (a node `server\index.js` or PowerShell `server.ps1` process only) before starting the new one, so updating by double-click no longer fails with `EADDRINUSE`.
+- `server/index.js`: if the port is still busy, prints a plain message instead of a stack trace.
+
+---
+
 ## [2026-12-03] — Version 4.7
 
 ### 🎨 Header & footer
