@@ -419,6 +419,10 @@ route('GET', '/api/punch/static-qr', async (req, res, { ctx, url }) => {
 // --- payroll (monthly engine) -------------------------------------------------
 const monthParam = (url) => url.searchParams.get('month') || pay.localDate().slice(0, 7);
 route('GET', '/api/payroll/month', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.monthView(monthParam(url))); });
+route('GET', '/api/payroll/range', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  send(res, 200, engine.rangeView(url.searchParams.get('from'), url.searchParams.get('to')));
+});
 route('GET', '/api/payroll/ot-pending', async (req, res, { ctx, url }) => {
   requireStaff(ctx, 'ot.approve');
   const v = engine.monthView(monthParam(url));

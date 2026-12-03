@@ -226,3 +226,13 @@ test('face kiosk: separate login, consent, strict match, blink, snapshot', async
   assert.equal(att.punchMethod, 'Face (gate kiosk)');
   assert.equal((await owner.del(`/api/face/${daily}`)).data.deleted, true, 'face data can be deleted');
 });
+
+test('yearly summary: month by month per person', async () => {
+  const r = await owner.get(`/api/payroll/range?from=2026-10&to=${MONTH}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.months, ['2026-10', '2026-11']);
+  const p = r.data.people.find(x => x.staffId === monthly);
+  assert.equal(p.months[MONTH].status, 'paid');
+  assert.equal(p.months[MONTH].net, engine.getRun(MONTH).lines.find(l => l.staffId === monthly).net);
+  assert.equal((await owner.get('/api/payroll/range?from=2026-11&to=2026-10')).status, 400);
+});

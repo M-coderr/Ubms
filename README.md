@@ -41,7 +41,7 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Dispatch** | Queue of ready orders; carrier, LR no., packages, quantity sent; mark delivered |
 | **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
-| **Attendance & Payroll** | **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
+| **Attendance & Payroll** | **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
 | **My Work** | Every staff member: own punches, attendance and pay |
 | **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, backup |
 | **Staff app** (`/staff`) | Phone app: scan QR to punch, my pay (this and last month), production and handwork entries |
@@ -122,6 +122,19 @@ Set in **Attendance & Payroll → Payroll Rules & Holidays** (owner only):
 Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a 30-day month with an 8-hour shift = ₹125/hour). The same rate is used for labour in the production costing register.
 
 **Closing a month:** Monthly Payroll → fix missed punches → approve overtime → *Approve & lock month* (attendance for that month is then locked) → *Mark salaries paid*. Advances and EMIs are recovered, the payment goes into the cash/bank book, and payslips show as paid on staff phones. Only the owner can reopen an approved month, and only before anything is paid.
+
+### Payroll reports
+
+**Attendance & Payroll → Payroll Reports.** Every figure comes from the same calculation as Monthly Payroll. Each report has *Excel (CSV)* and *Print / PDF* (choose "Save as PDF" in the print window).
+
+| Report | What it shows |
+|---|---|
+| Employee Monthly Report | One person, one month: every day (IN/OUT, worked, late, early, OT and its status, HR notes) and the full pay calculation, with signature lines |
+| Late & Overtime | Everyone for a month: late days, minutes and cut; early leaving; OT days, pending, approved, rejected; OT pay. Optional day-wise detail |
+| Loans & Advances | Running loans: principal, EMI, repaid, balance, EMIs left, end month, EMI history; open salary advances |
+| Muster Roll | Everyone × every day: P, ½, A, WO, H, L, LWP, M (missed punch), with totals |
+| Salary Payment Sheet | Paid days, gross, deductions, net, payment date/mode and a signature column |
+| Yearly Summary | Month by month per person (net, gross, paid days, absences, late minutes or OT hours) with totals; defaults to the current financial year |
 
 ### Backups
 

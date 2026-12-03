@@ -120,6 +120,8 @@ function App() {
   React.useEffect(() => {
     window.uBMS.me = me;
     if (!me || me.mustChange) return;
+    // company name for printed reports
+    window.uBMS.api('GET', '/api/settings').then(s => { window.uBMS.companyName = s.company && s.company.name; }).catch(() => {});
     if (me.kind !== 'customer') {
       window.uBMS.applyNavPermissions(me.permissions);
       setAdminTabRaw(window.uBMS.canSeeTab('dashboard') ? 'dashboard' : window.uBMS.firstAllowedTab());

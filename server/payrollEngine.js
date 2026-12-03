@@ -494,7 +494,38 @@ function payslip(staffId, month) {
   };
 }
 
+// Month-by-month summary per person for a range of months (yearly report).
+function rangeView(fromMonth, toMonth) {
+  monthInfo(fromMonth); monthInfo(toMonth);
+  if (toMonth < fromMonth) throw httpError(400, 'End month is before start month');
+  const months = [];
+  let [y, m] = fromMonth.split('-').map(Number);
+  const current = localDate().slice(0, 7);
+  while (true) {
+    const key = `${y}-${pad(m)}`;
+    if (key > toMonth || key > current) break;
+    months.push(key);
+    if (months.length > 24) throw httpError(400, 'Choose at most 24 months');
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  const people = new Map();
+  for (const month of months) {
+    const v = monthView(month, { withDays: false });
+    for (const l of v.lines) {
+      const p = people.get(l.staffId) || { staffId: l.staffId, name: l.name, role: l.role, wageType: l.wageType, months: {} };
+      p.months[month] = {
+        status: v.status, paidDays: l.attendance.paidDays, absent: l.attendance.absent, lateMinutes: l.attendance.lateMinutes,
+        earlyMinutes: l.attendance.earlyMinutes, otMinutes: l.attendance.otApprovedMinutes, gross: l.earnings.gross,
+        overtime: l.earnings.overtime, pieceRate: l.earnings.pieceRate, deductions: l.deductions.total, net: l.net, paid: !!l.payment,
+      };
+      people.set(l.staffId, p);
+    }
+  }
+  return { from: fromMonth, to: toMonth, months, people: [...people.values()] };
+}
+
 module.exports = {
+  rangeView,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
   setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, payslip, isLocked, getRun, monthInfo,
 };

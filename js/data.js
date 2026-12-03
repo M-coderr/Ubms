@@ -835,13 +835,13 @@ const ALL_ADMIN_NAV_GROUPS = [
     defaultTab: 'payroll_month',
     tabs: [
       { key: 'payroll_month', label: 'Monthly Payroll', perm: ['payroll.view'] },
+      { key: 'payroll_reports', label: 'Payroll Reports', perm: ['payroll.view'] },
       { key: 'ot_approvals', label: 'Overtime Approvals', perm: ['ot.approve'] },
       { key: 'attendance_dashboard', label: 'Attendance Dashboard', perm: ['payroll.view'] },
       { key: 'daily_attendance', label: 'Daily Punch Register', perm: ['payroll.view'] },
       { key: 'shift_management', label: 'Shifts', perm: ['payroll.view'] },
       { key: 'advances', label: 'Salary Advances', perm: ['payroll.view'] },
       { key: 'staff_loans', label: 'Staff Loans & EMI', perm: ['payroll.view'] },
-      { key: 'attendance_reports', label: 'Monthly Reports', perm: ['payroll.view'] },
       { key: 'payroll_rules', label: 'Payroll Rules & Holidays', perm: ['payroll.view', 'settings.manage'] },
       { key: 'face_enroll', label: 'Face Registration', perm: ['face.enroll', 'users.manage'] },
       { key: 'face_report', label: 'Face Punch Report', perm: ['payroll.view', 'face.enroll'] },
@@ -891,7 +891,7 @@ function getCustomerGroupForTab(tab) {
 function getAdminGroupForTab(tab) {
   if (tab === 'profile') return 'dashboard';
   if (['all_invoices', 'payments', 'ledgers'].includes(tab)) return 'billing';
-  if (['mobile_punch_terminal', 'payroll', 'payroll_register'].includes(tab)) return 'attendance_payroll';
+  if (['mobile_punch_terminal', 'payroll', 'payroll_register', 'attendance_reports'].includes(tab)) return 'attendance_payroll';
   if (tab === 'production') return 'operations';
   const grp = ALL_ADMIN_NAV_GROUPS.find(g => g.tabs.some(t => t.key === tab));
   return grp ? grp.id : 'orders';

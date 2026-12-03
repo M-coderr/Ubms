@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `claude/sharp-maxwell-5t0ixr` (to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.1  
+**Version**: 4.2  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -54,6 +54,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
 | **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
 | | Month close | ✅ Complete | Missed-punch fixes required, approve & lock, mark paid, advances + loan EMIs (max 50%) recovered, cash book posting, payslips |
+| | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
 | | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
 | **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; QR scan punch; my pay (this & last month); production and handwork entries |
 | | Gate QR screen `/gate` | ✅ Complete | QR changes every 30 s; GPS distance check; printable fixed QR as backup |
@@ -103,6 +104,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.2 — December 3, 2026
+- Payroll Reports: employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary (CSV and print/PDF). Replaces the old Monthly Reports tab.
 
 ### Version 4.1 — December 3, 2026
 - Face punch kiosk for the gate tablet (`/kiosk`) with registration, consent, blink check, snapshots and accuracy report.

@@ -4,6 +4,21 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.2
+
+### 📊 Payroll reports
+- New **Payroll Reports** tab (`js/components/PayrollReports.js`) built on the payroll engine, so every number matches Monthly Payroll:
+  - **Employee Monthly Report**: day-by-day register plus full pay calculation, with signature lines on print.
+  - **Late & Overtime**: per employee late days/minutes/cut, early leaving, OT pending/approved/rejected and OT pay; optional day-wise list.
+  - **Loans & Advances**: principal, EMI, repaid, balance, EMIs left, expected end month, EMI history per loan; open advances.
+  - **Muster Roll**: everyone × every day (P / ½ / A / WO / H / L / LWP / M) with totals, printed landscape.
+  - **Salary Payment Sheet**: net pay with signature column for cash payment.
+  - **Yearly Summary**: month-by-month per person for any range (defaults to the financial year) — net, gross, paid days, absences, late minutes or OT hours. New endpoint `GET /api/payroll/range`.
+- Every report: Excel (CSV) and Print / PDF (clean printable page with the company name).
+- The old Monthly Reports tab (separate, older calculation) is replaced.
+
+---
+
 ## [2026-12-03] — Version 4.1
 
 ### 🙂 Face punch kiosk
