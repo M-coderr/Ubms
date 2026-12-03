@@ -145,6 +145,8 @@ const STATUS_PERMS = {
   shipped: ['dispatch.manage'], delivered: ['dispatch.manage'],
 };
 
+const DISPATCH_ONLY_STATUSES = ['shipped', 'delivered'];
+
 function changedKeys(before, after) {
   const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
   return [...keys].filter(k => JSON.stringify((before || {})[k]) !== JSON.stringify((after || {})[k]));
@@ -162,6 +164,11 @@ function guard(ctx, coll, before, after, isDelete = false) {
   if (coll === 'orders' && !isDelete) {
     const from = before ? before.status : null;
     const to = after.status;
+    // Dispatched / delivered come only from the dispatch screen (which writes the
+    // dispatch record and the auto bill) and "Mark delivered".
+    if (to !== from && DISPATCH_ONLY_STATUSES.includes(to)) {
+      throw httpError(409, `Orders move to "${to}" through Dispatch, not by editing the status`);
+    }
     if (to !== from && to && STATUS_PERMS[to] && !can(ctx, ...STATUS_PERMS[to])) {
       throw httpError(403, `Your role cannot move an order to "${to}"`);
     }

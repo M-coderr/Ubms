@@ -46,7 +46,7 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Production** | **Production Floor**: job cards grouped by number with their pcs; create job cards for waiting orders (ups, colours, sheets worked out, stock warning), Mark cut, Start with helpers / End with sheets, hold, cancel (with reason), print job ticket, manual entry for corrections. **Costing Register**: paper (sheets × rate) + other material + labour (hours × hourly cost of each crew member, from their salary), per job and per order, CSV export |
 | **Handwork** | Batches created automatically per item once all its pcs are punched; manager assigns one karigar per item; the karigar enters tags made on the phone; piece wages go to payroll. **Handwork Costing**: labour + material vs. dori/plastic charged to the customer |
 | **Dispatch** | Queue of finished items (an item can go before the rest of its order); quantity defaults to tags made, with an alert above order + wastage; carrier, LR no., packages; mark delivered |
-| **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
+| **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images, the order's GST rate and its share of the order discount); create invoice (items already on a bill are hidden, so nothing is billed twice), invoice list/register, payment in (an amount above the bill's balance is kept on account), general and outstanding ledgers. Draft bills are not counted as money owed until finalized |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
 | **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
 | **My Work** | Every staff member: own punches, attendance and pay |
@@ -54,6 +54,8 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, **Work**: cutting (Mark cut), printing/punching (Start with helpers → End with sheets), helpers see the job they are on, karigar enters tags made |
 | **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
 | **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
+
+**Order status**: pending → approved / rejected / cancelled is set by hand (singly or in bulk). In production, ready to dispatch, dispatched and delivered are set by the workflow (job cards, handwork, the Dispatch screen and "Mark delivered"); the server refuses dispatched / delivered set any other way.
 
 **Test user dropdown**: while Settings → Testing is on, the owner sees a yellow "Test user" box at the bottom right of every screen (office and phone). Pick anyone to see uBMS exactly as they do, with their rights, without their password; pick the owner to come back. "Phone" / "Office" jumps between the two apps. Turn it off before real use.
 
@@ -225,7 +227,7 @@ Ubms/
 ## Development
 
 ```bash
-npm test             # end-to-end test on an in-memory database
+npm test             # end-to-end and billing tests on an in-memory database
 npm start            # start the server
 npm run build:css    # rebuild css/tailwind.css after adding new class names
 ```

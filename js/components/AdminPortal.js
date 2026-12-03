@@ -226,9 +226,10 @@ function AdminPortal({
     const deliveredOrders = orders.filter(o => o.status === 'delivered');
 
     const totalOrderRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-    const totalInvoiced = invoices.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+    const postedInvoices = invoices.filter(window.uBMS.isPostedInvoice);
+    const totalInvoiced = postedInvoices.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
     const totalCollected = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    const totalOutstanding = invoices.reduce((sum, i) => sum + (Number(i.balanceDue) || 0), 0);
+    const totalOutstanding = postedInvoices.reduce((sum, i) => sum + (Number(i.balanceDue) || 0), 0);
     const totalClientsCount = (users?.customers || []).length;
     const activeStaffCount = (payroll?.staffSummary || []).length;
 
@@ -1396,14 +1397,7 @@ function AdminPortal({
   };
 
   // --- BILLING MODULES (1. Create Invoice, 2. Invoice List, 3. Invoice Register, 4. Payment In, 5. General Ledger, 6. Outstanding Ledger) ---
-  const nextInvoiceId = React.useMemo(() => {
-    const existingNums = (invoices || []).map(i => {
-      const match = (i.id || '').match(/INV-\d{4}-(\d+)/);
-      return match ? parseInt(match[1], 10) : 0;
-    });
-    const maxNum = existingNums.length > 0 ? Math.max(...existingNums, 0) : 0;
-    return 'INV-2026-' + String(maxNum + 1).padStart(3, '0');
-  }, [invoices]);
+  const nextInvoiceId = React.useMemo(() => window.uBMS.nextInvoiceId(invoices), [invoices]);
 
   // MODULE 1: CREATE INVOICE STATE
   const [invCustomerId, setInvCustomerId] = React.useState(users.customers[0]?.id || 'CUST-001');
@@ -1431,16 +1425,22 @@ function AdminPortal({
   }, [orders, invSelectedCust]);
 
   // Aggregate candidate items across all customer orders (multi-order aggregation)
-  const candidateItems = React.useMemo(() => {
+  const [candidateItems, invAlreadyBilledCount] = React.useMemo(() => {
     const list = [];
+    let billedCount = 0;
     customerOrders.forEach(ord => {
+      if (['rejected', 'cancelled'].includes(ord.status)) return;
       const isOrderReady = ['ready_dispatch', 'delivered', 'shipped'].includes(ord.status);
       const custOrdId = ord.customerOrderId || (window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(ord) : (ord.id ? ord.id.split('-').pop() : '01'));
       (ord.items || []).forEach((it, idx) => {
         const uniqueKey = `${ord.id}_${idx}`;
-        const isReady = isOrderReady || it.readyToDispatch === true || it.status === 'ready_dispatch';
+        // An item already on an invoice (including an auto bill made at
+        // dispatch) must not be billed a second time.
+        if (window.uBMS.findInvoiceForItem(invoices, ord, it, idx)) { billedCount++; return; }
+        const isReady = isOrderReady || it.dispatched === true || it.readyToDispatch === true || it.status === 'ready_dispatch';
         list.push({
           uniqueKey,
+          itemIndex: idx,
           orderId: ord.id,
           customerOrderId: custOrdId,
           orderDate: ord.createdAt,
@@ -1456,13 +1456,13 @@ function AdminPortal({
           plastic: it.plastic || '',
           image: it.image || null,
           orderedQty: Number(it.quantity) || 1,
-          defaultMadeQty: Number(it.producedQuantity || it.finalMadeQty || it.quantity) || 1,
+          defaultMadeQty: Number(it.dispatchedQty || it.producedQuantity || it.finalMadeQty || it.quantity) || 1,
           unitPrice: Number(it.unitPrice) || 0
         });
       });
     });
-    return list;
-  }, [customerOrders, invSelectedCust]);
+    return [list, billedCount];
+  }, [customerOrders, invSelectedCust, invoices]);
 
   // Auto-select ready-to-dispatch items and initialize final made qty when customer changes
   React.useEffect(() => {
@@ -1532,7 +1532,8 @@ function AdminPortal({
 
   const handleCreateInvoiceSubmit = (e, openPrint = false) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!selectedCust) return alert('Please select a valid customer party.');
+    const billCust = invSelectedCust;
+    if (!billCust) return alert('Please select a valid customer party.');
 
     const billedItems = [];
     candidateItems.forEach(it => {
@@ -1555,6 +1556,7 @@ function AdminPortal({
           unitPrice: it.unitPrice,
           total: total,
           sourceOrderId: it.orderId,
+          sourceItemIndex: it.itemIndex,
           sourceCustomerOrderId: it.customerOrderId
         });
       }
@@ -1566,7 +1568,7 @@ function AdminPortal({
           id: it.id,
           itemCode: 'CUSTOM',
           name: it.name,
-          brandName: selectedCust.brands?.[0] || selectedCust.company,
+          brandName: billCust.brands?.[0] || billCust.company,
           type: 'Custom',
           material: it.specs || 'Service / Finishing',
           quantity: Number(it.quantity) || 1,
@@ -1598,11 +1600,11 @@ function AdminPortal({
       orderId: orderIdDisplay,
       orderIds: selectedCustOrderIds,
       adminOrderIds: selectedAdminOrderIds,
-      customerId: selectedCust.id,
-      customerName: selectedCust.name,
-      customerCompany: selectedCust.company,
-      customerPhone: selectedCust.phone || '+91 98201 11223',
-      customerEmail: selectedCust.email || 'customer@ubms.internal',
+      customerId: billCust.id,
+      customerName: billCust.name,
+      customerCompany: billCust.company,
+      customerPhone: billCust.phone || '',
+      customerEmail: billCust.email || '',
       issueDate: invIssueDate ? new Date(invIssueDate).toISOString() : new Date().toISOString(),
       dueDate: invDueDate ? new Date(invDueDate).toISOString() : new Date(Date.now() + 10 * 24 * 3600 * 1000).toISOString(),
       items: billedItems,
@@ -1621,6 +1623,10 @@ function AdminPortal({
     if (openPrint) {
       onOpenInvoice(newInv);
     }
+    // clear the form for the next bill
+    setInvDirectItems([]);
+    setInvSelectedKeys({});
+    setInvShipping(0);
     setActiveTab('invoice_list');
   };
 
@@ -1630,6 +1636,7 @@ function AdminPortal({
 
   const filteredInvoiceList = React.useMemo(() => {
     return (invoices || []).filter(inv => {
+      if (inv.status === 'draft') return false;
       if (invListStatusFilter === 'paid' && inv.status !== 'paid') return false;
       if (invListStatusFilter === 'unpaid' && (inv.status === 'paid' || (inv.paidAmount > 0 && inv.balanceDue > 0))) return false;
       if (invListStatusFilter === 'partial' && (inv.paidAmount <= 0 || inv.balanceDue <= 0)) return false;
@@ -1660,7 +1667,10 @@ function AdminPortal({
   const flattenedInvoiceItems = React.useMemo(() => {
     const list = [];
     (invoices || []).forEach(inv => {
-      const linkedOrder = orders.find(o => o.id === inv.orderId);
+      if (inv.status === 'draft') return;
+      const adminIds = [...(inv.adminOrderIds || []), ...((inv.items || []).map(it => it.sourceOrderId))].filter(Boolean);
+      const custIds = [inv.orderId, ...(inv.orderIds || [])].filter(Boolean);
+      const linkedOrder = orders.find(o => adminIds.includes(o.id) || custIds.includes(o.id) || (o.customerOrderId && custIds.includes(o.customerOrderId)));
       const items = (inv.items && inv.items.length > 0) ? inv.items : (linkedOrder?.items || [{ name: 'Commercial Goods', quantity: 1, unitPrice: inv.total, total: inv.total }]);
       items.forEach((item, idx) => {
         list.push({
@@ -1729,7 +1739,7 @@ function AdminPortal({
   const [payNotes, setPayNotes] = React.useState('');
   const [paySearch, setPaySearch] = React.useState('');
 
-  const custPendingInvoices = (invoices || []).filter(i => i.customerId === payCustId && Number(i.balanceDue) > 0);
+  const custPendingInvoices = (invoices || []).filter(i => i.customerId === payCustId && window.uBMS.isPostedInvoice(i) && Number(i.balanceDue) > 0);
 
   const handleInitiatePaymentForInvoice = (inv) => {
     setPayCustId(inv.customerId);
@@ -1740,16 +1750,24 @@ function AdminPortal({
 
   const handleRecordPayment = (e) => {
     e.preventDefault();
-    if (!payAmount || Number(payAmount) <= 0) return alert('Enter a valid payment amount.');
+    const amt = Math.round((Number(payAmount) || 0) * 100) / 100;
+    if (!(amt > 0)) return alert('Enter a valid payment amount.');
+    if (!payCustId) return alert('Choose the customer who paid.');
 
     const payCust = users.customers.find(c => c.id === payCustId);
-    const payId = 'PAY-2026-0' + Math.floor(100 + Math.random() * 900);
-    const amt = Number(payAmount);
+    const againstInv = payInvId ? invoices.find(i => i.id === payInvId) : null;
+    if (payInvId && (!againstInv || againstInv.customerId !== payCustId || !window.uBMS.isPostedInvoice(againstInv))) {
+      return alert('The selected bill does not belong to this customer or is not finalized. Choose the bill again.');
+    }
+    if (againstInv && amt > (Number(againstInv.balanceDue) || 0) + 0.001) {
+      const extra = Math.round((amt - Number(againstInv.balanceDue)) * 100) / 100;
+      if (!confirm(`Only ${formatCurrency(againstInv.balanceDue)} is due on ${againstInv.id}. The extra ${formatCurrency(extra)} will be kept on account for ${payCust?.company || 'this customer'}. Continue?`)) return;
+    }
 
     const newPayment = {
-      id: payId,
+      id: window.uBMS.nextPaymentId(payments),
       invoiceId: payInvId || 'General Account',
-      orderId: 'N/A',
+      orderId: againstInv ? (againstInv.orderId || 'N/A') : 'N/A',
       customerId: payCustId,
       customerName: payCust?.name || 'Customer',
       customerCompany: payCust?.company || 'Company',
@@ -1761,11 +1779,11 @@ function AdminPortal({
       notes: payNotes.trim()
     };
 
-    onSavePayment(newPayment, payInvId, amt);
+    onSavePayment(newPayment, againstInv ? againstInv.id : null, amt);
     setPayAmount('');
     setPayRefNo('');
     setPayNotes('');
-    alert(`Payment of ${amt} recorded under Receipt ${newPayment.id}!`);
+    setPayInvId('');
   };
 
   // MODULE 5: GENERAL LEDGER (DOUBLE-ENTRY PARTY STATEMENT)
@@ -1803,6 +1821,7 @@ function AdminPortal({
     });
 
     const unpaidInvoices = (invoices || []).filter(i => {
+      if (!window.uBMS.isPostedInvoice(i)) return false;
       if (outstandingPartyFilter !== 'all' && i.customerId !== outstandingPartyFilter) return false;
       return Number(i.balanceDue) > 0;
     });
@@ -2612,6 +2631,7 @@ function AdminPortal({
     if (isNonePlastic) initPlastic = 0;
     else if (isCustomPlastic) initPlastic = typeof firstItem.plasticRate === 'number' && firstItem.plasticRate > 0 && firstItem.plasticRate !== 0.10 ? firstItem.plasticRate : 0.15;
     else initPlastic = typeof firstItem.plasticRate === 'number' ? firstItem.plasticRate : 0.10;
+    setReviewDoriRate(initDori);
     setReviewPlasticRate(initPlastic);
     setReviewBaseRate(Number(firstItem.unitPrice) || 0);
     setReviewItemQty(Number(firstItem.quantity) || Number(order.totalQuantity) || 1000);
@@ -2623,7 +2643,8 @@ function AdminPortal({
     const dRate = Number(reviewDoriRate) || 0;
     const pRate = Number(reviewPlasticRate) || 0;
     const bRate = Number(reviewBaseRate) || 0;
-    const qty = Number(reviewItemQty) || 1000;
+    const qty = Number(reviewItemQty) || Number(reviewModalOrder.items?.[0]?.quantity) || 1000;
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
     const updatedItems = (reviewModalOrder.items || []).map((it, idx) => {
       if (idx === 0) {
@@ -2631,19 +2652,31 @@ function AdminPortal({
           ...it,
           doriRate: dRate,
           plasticRate: pRate,
+          quantity: qty,
           unitPrice: bRate,
-          total: qty * bRate
+          total: r2(qty * bRate)
         };
       }
       return it;
     });
 
-    const newSubtotal = updatedItems.reduce((acc, it) => acc + (Number(it.total) || 0), 0);
+    // Keep the order's discount, GST and shipping; only the goods value changes.
+    const o = reviewModalOrder;
+    const oldSubtotal = Number(o.subtotal) || (o.items || []).reduce((acc, it) => acc + (Number(it.total) || 0), 0);
+    const discount = Number(o.discount) || 0;
+    const shipping = Number(o.shipping) || 0;
+    const taxRate = o.taxRate !== undefined && o.taxRate !== null
+      ? Number(o.taxRate) || 0
+      : (Number(o.tax) > 0 && oldSubtotal - discount > 0 ? Number(o.tax) / (oldSubtotal - discount) * 100 : 0);
+    const newSubtotal = r2(updatedItems.reduce((acc, it) => acc + (Number(it.total) || 0), 0));
+    const taxable = Math.max(0, newSubtotal - discount);
+    const tax = r2(taxable * taxRate / 100);
     return {
-      ...reviewModalOrder,
+      ...o,
       items: updatedItems,
       subtotal: newSubtotal,
-      total: newSubtotal
+      tax,
+      total: r2(taxable + tax + shipping)
     };
   };
 
@@ -2739,31 +2772,63 @@ function AdminPortal({
     handleOpenMoveToProduction(order);
   };
 
+  // Status moves that may be made by hand. Production, ready-to-dispatch and
+  // dispatched are set by the workflow (job cards, handwork, dispatch entry),
+  // so they are not offered here: setting them by hand would skip job cards,
+  // the dispatch record and the auto bill.
+  const MANUAL_MOVES = {
+    pending: ['approved', 'rejected', 'cancelled'],
+    placed: ['approved', 'rejected', 'cancelled'],
+    approved: ['pending', 'rejected', 'cancelled'],
+    confirmed: ['pending', 'rejected', 'cancelled'],
+    rejected: ['pending'],
+    cancelled: ['pending']
+  };
+  const BULK_STATUS_TARGETS = STAGES.filter(st => ['approved', 'rejected', 'cancelled', 'pending'].includes(st.key));
+  const manualStatusOptions = (current) => {
+    const allowed = MANUAL_MOVES[current] || [];
+    const cur = STAGES.find(st => st.key === current) || { key: current, label: String(current || 'pending').replace(/_/g, ' ') };
+    return [cur, ...STAGES.filter(st => allowed.includes(st.key))];
+  };
+  const canMoveStatus = (from, to) => (MANUAL_MOVES[from] || []).includes(to);
+
+  const buildStatusUpdate = (o, newStatus, title, description, formattedDate) => ({
+    ...o,
+    status: newStatus,
+    ...(newStatus === 'approved' && o.status !== 'approved' ? { approvedBy: currentMember.name } : {}),
+    timeline: [
+      ...(o.timeline || []),
+      { stage: newStatus, title, description, timestamp: formattedDate, author: currentMember.name }
+    ]
+  });
+
+  const handleManualStatusChange = (o, newStg) => {
+    if (!newStg || newStg === o.status) return;
+    if (!canMoveStatus(o.status, newStg)) {
+      alert('This status is set by the workflow. Use Start Production, the Production Floor or Dispatch instead.');
+      return;
+    }
+    if (newStg === 'rejected') { handleOpenRejectModal(o); return; }
+    if (newStg === 'cancelled' && !confirm(`Cancel order ${o.customerOrderId || o.id}?`)) return;
+    const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    onUpdateOrder(buildStatusUpdate(o, newStg, `Status Changed to ${newStg.replace(/_/g, ' ')}`, `Updated by ${currentMember.name}.`, formattedDate));
+  };
+
   const handleBulkStatusChange = (newStatus) => {
     if (selectedOrderIds.length === 0) return;
     const formattedStage = newStatus.replace(/_/g, ' ');
-    if (!confirm(`Are you sure you want to move ${selectedOrderIds.length} order(s) to "${formattedStage}"?`)) return;
+    const chosen = orders.filter(o => selectedOrderIds.includes(o.id));
+    const movable = chosen.filter(o => canMoveStatus(o.status, newStatus));
+    const skipped = chosen.filter(o => !canMoveStatus(o.status, newStatus));
+    if (!movable.length) {
+      alert(`None of the selected orders can be moved to "${formattedStage}" from their current status.`);
+      return;
+    }
+    const skipNote = skipped.length ? `\n\n${skipped.length} order(s) will be left as they are: ${skipped.map(o => o.customerOrderId || o.id).join(', ')}` : '';
+    if (!confirm(`Move ${movable.length} order(s) to "${formattedStage}"?${skipNote}`)) return;
     const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-    
-    selectedOrderIds.forEach(orderId => {
-      const o = orders.find(x => x.id === orderId);
-      if (o) {
-        const updated = {
-          ...o,
-          status: newStatus,
-          timeline: [
-            ...(o.timeline || []),
-            {
-              stage: newStatus,
-              title: `Bulk Status Update to ${formattedStage}`,
-              description: `Bulk status update executed by ${currentMember.name}.`,
-              timestamp: formattedDate,
-              author: currentMember.name
-            }
-          ]
-        };
-        onUpdateOrder(updated);
-      }
+    movable.forEach(o => {
+      onUpdateOrder(buildStatusUpdate(o, newStatus, `Bulk Status Update to ${formattedStage}`, `Bulk status update executed by ${currentMember.name}.`, formattedDate));
     });
     setSelectedOrderIds([]);
   };
@@ -4297,7 +4362,7 @@ function AdminPortal({
                   type="button"
                   onClick={() => {
                     const selectedOrdersList = orders.filter(o => selectedOrderIds.includes(o.id));
-                    const unapproved = selectedOrdersList.filter(o => o.status !== 'approved');
+                    const unapproved = selectedOrdersList.filter(o => !['approved', 'confirmed', 'in_production'].includes(o.status));
                     if (unapproved.length > 0) {
                       alert(`Cannot start production: ${unapproved.length} selected order(s) must be approved first. Please approve them before starting production.`);
                       return;
@@ -4326,7 +4391,7 @@ function AdminPortal({
                     onChange={(e) => setBulkTargetStatus(e.target.value)}
                     className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-slate-500"
                   >
-                    {STAGES.map(s => (
+                    {BULK_STATUS_TARGETS.map(s => (
                       <option key={s.key} value={s.key}>{s.label}</option>
                     ))}
                   </select>
@@ -4833,28 +4898,10 @@ function AdminPortal({
                                   </button>
                                   <select
                                     value={o.status}
-                                    onChange={(e) => {
-                                      const newStg = e.target.value;
-                                      const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-                                      const updated = { 
-                                        ...o, 
-                                        status: newStg,
-                                        timeline: [
-                                          ...(o.timeline || []),
-                                          {
-                                            stage: newStg,
-                                            title: `Status Changed to ${newStg.replace(/_/g, ' ')}`,
-                                            description: `Updated by ${currentMember.name}.`,
-                                            timestamp: formattedDate,
-                                            author: currentMember.name
-                                          }
-                                        ]
-                                      };
-                                      onUpdateOrder(updated);
-                                    }}
+                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
                                     className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
-                                    {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
                                 </div>
                               ) : o.status === 'in_production' ? (
@@ -4869,28 +4916,10 @@ function AdminPortal({
                                   </button>
                                   <select
                                     value={o.status}
-                                    onChange={(e) => {
-                                      const newStg = e.target.value;
-                                      const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-                                      const updated = { 
-                                        ...o, 
-                                        status: newStg,
-                                        timeline: [
-                                          ...(o.timeline || []),
-                                          {
-                                            stage: newStg,
-                                            title: `Status Changed to ${newStg.replace(/_/g, ' ')}`,
-                                            description: `Updated by ${currentMember.name}.`,
-                                            timestamp: formattedDate,
-                                            author: currentMember.name
-                                          }
-                                        ]
-                                      };
-                                      onUpdateOrder(updated);
-                                    }}
+                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
                                     className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
-                                    {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
                                 </div>
                               ) : (
@@ -4902,28 +4931,10 @@ function AdminPortal({
                                   )}
                                   <select
                                     value={o.status}
-                                    onChange={(e) => {
-                                      const newStg = e.target.value;
-                                      const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-                                      const updated = { 
-                                        ...o, 
-                                        status: newStg,
-                                        timeline: [
-                                          ...(o.timeline || []),
-                                          {
-                                            stage: newStg,
-                                            title: `Status Changed to ${newStg.replace(/_/g, ' ')}`,
-                                            description: `Updated by ${currentMember.name}.`,
-                                            timestamp: formattedDate,
-                                            author: currentMember.name
-                                          }
-                                        ]
-                                      };
-                                      onUpdateOrder(updated);
-                                    }}
+                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
                                     className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
-                                    {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
                                 </div>
                               )}
@@ -5304,9 +5315,14 @@ function AdminPortal({
                   </div>
 
                   {/* Items List Table */}
+                  {invAlreadyBilledCount > 0 && (
+                    <div className="mb-2 text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                      {invAlreadyBilledCount} item(s) of this customer are already on an invoice (or an auto bill waiting for review) and are not shown, so they cannot be billed twice.
+                    </div>
+                  )}
                   {candidateItems.length === 0 ? (
                     <div className="py-10 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-500 text-xs space-y-2">
-                      <div>No manufacturing orders found for <strong>{invSelectedCust?.company}</strong>.</div>
+                      <div>No unbilled items found for <strong>{invSelectedCust?.company}</strong>.</div>
                       <p className="text-slate-400">You can add custom line items below or select another customer party.</p>
                     </div>
                   ) : displayedItems.length === 0 ? (
@@ -8396,6 +8412,11 @@ function AdminPortal({
 
               return (
                 <div className="space-y-4">
+                  {(reviewModalOrder.items || []).length > 1 && (
+                    <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
+                      This order has {reviewModalOrder.items.length} items. Rates below apply to item 1 ({item.name || item.itemCode}) only; the other items keep their own rates.
+                    </div>
+                  )}
                   {/* Specs Summary */}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div className="flex items-start justify-between gap-4">

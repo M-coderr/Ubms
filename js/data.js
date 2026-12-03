@@ -297,9 +297,53 @@ const DataService = {
 };
 
 // Financial Calculations & Ledger Engine
+// Bills that count as money owed: finalized ones only. Draft (auto bills
+// still to review) and cancelled invoices are left out of ledgers and dues.
+function isPostedInvoice(inv) {
+  return !!inv && inv.status !== 'draft' && inv.status !== 'cancelled';
+}
+
+// Next number in a yearly series such as INV-2026-007 or PAY-2026-0042.
+function nextSeriesId(prefix, records, width) {
+  const year = new Date().getFullYear();
+  const re = new RegExp(`^${prefix}-${year}-(\\d+)$`);
+  let max = 0;
+  (records || []).forEach(r => {
+    const m = String((r && r.id) || '').match(re);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return `${prefix}-${year}-${String(max + 1).padStart(width, '0')}`;
+}
+function nextInvoiceId(invoices) { return nextSeriesId('INV', invoices, 3); }
+function nextPaymentId(payments) { return nextSeriesId('PAY', payments, 4); }
+
+// Which (non-cancelled) invoice already bills an order item, or null.
+// Newer invoices carry sourceOrderId on each line; older ones only name the
+// order, so for those the item is matched by its id or name.
+function findInvoiceForItem(invoices, order, item, idx) {
+  if (!order) return null;
+  const ids = [order.id, order.customerOrderId].filter(Boolean);
+  for (const inv of invoices || []) {
+    if (!inv || inv.status === 'cancelled') continue;
+    const lines = inv.items || [];
+    const hit = lines.some(l => {
+      if (l.sourceOrderId) {
+        if (l.sourceOrderId !== order.id) return false;
+        if (l.sourceItemIndex !== undefined && l.sourceItemIndex !== null) return Number(l.sourceItemIndex) === idx;
+        return (item.id && l.id === item.id) || (!item.id && l.name === item.name) || (order.items || []).length === 1;
+      }
+      const invOrders = [inv.orderId, ...(inv.orderIds || []), ...(inv.adminOrderIds || [])].filter(Boolean);
+      if (!invOrders.some(x => ids.includes(x))) return false;
+      return (item.id && l.id === item.id) || l.name === item.name || (order.items || []).length === 1;
+    });
+    if (hit) return inv;
+  }
+  return null;
+}
+
 function computeCustomerGeneralLedger(customerId, invoices = [], payments = []) {
   // Filter for this customer
-  const custInvoices = invoices.filter(i => i.customerId === customerId);
+  const custInvoices = invoices.filter(i => i.customerId === customerId && isPostedInvoice(i));
   const custPayments = payments.filter(p => p.customerId === customerId);
 
   // Combine into single ledger journal
@@ -355,7 +399,7 @@ function computeCustomerGeneralLedger(customerId, invoices = [], payments = []) 
 }
 
 function computeOutstandingLedger(customerId, invoices = [], payments = []) {
-  const custInvoices = invoices.filter(i => i.customerId === customerId && Number(i.balanceDue) > 0);
+  const custInvoices = invoices.filter(i => i.customerId === customerId && isPostedInvoice(i) && Number(i.balanceDue) > 0);
   const now = new Date();
 
   let totalBillsDue = 0;
@@ -601,6 +645,10 @@ window.uBMS.ROLES = ROLES;
 window.uBMS.HANDWORK_DEFAULTS = HANDWORK_DEFAULTS;
 window.uBMS.DataService = DataService;
 window.uBMS.computeCustomerGeneralLedger = computeCustomerGeneralLedger;
+window.uBMS.isPostedInvoice = isPostedInvoice;
+window.uBMS.nextInvoiceId = nextInvoiceId;
+window.uBMS.nextPaymentId = nextPaymentId;
+window.uBMS.findInvoiceForItem = findInvoiceForItem;
 window.uBMS.computeOutstandingLedger = computeOutstandingLedger;
 window.uBMS.formatCurrency = formatCurrency;
 window.uBMS.formatDate = formatDate;

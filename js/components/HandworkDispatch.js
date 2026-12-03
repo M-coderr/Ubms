@@ -321,9 +321,11 @@ window.uBMS = window.uBMS || {};
     const [items, setItems] = React.useState(inv.items.map(i => ({ ...i })));
     const [taxRate, setTaxRate] = React.useState(inv.taxRate || 0);
     const [shipping, setShipping] = React.useState(inv.shipping || 0);
+    const [discount, setDiscount] = React.useState(inv.discount || 0);
     const [notes, setNotes] = React.useState(inv.notes || '');
     const sub = items.reduce((a, i) => a + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0);
-    const tax = sub * (Number(taxRate) || 0) / 100;
+    const disc = Math.min(sub, Math.max(0, Number(discount) || 0));
+    const tax = (sub - disc) * (Number(taxRate) || 0) / 100;
     const set = (idx, k, v) => setItems(list => list.map((x, j) => (j === idx ? { ...x, [k]: v } : x)));
     return (
       <Modal title={`Review bill ${inv.id}`} onClose={() => onClose(false)} wide>
@@ -344,18 +346,19 @@ window.uBMS = window.uBMS || {};
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4">
+          <Input label="Discount ₹" type="number" step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} />
           <Input label="GST %" type="number" value={taxRate} onChange={e => setTaxRate(e.target.value)} />
           <Input label="Freight / other ₹" type="number" value={shipping} onChange={e => setShipping(e.target.value)} />
           <Input label="Notes on bill" value={notes} onChange={e => setNotes(e.target.value)} />
         </div>
         <div className="text-right text-sm mt-3 space-y-0.5 tabular-nums">
-          <div>Subtotal {inr(sub)}</div><div>GST {inr(tax)}</div><div className="font-bold text-base">Total {inr(sub + tax + (Number(shipping) || 0))}</div>
+          <div>Subtotal {inr(sub)}</div>{disc > 0 && <div>Discount −{inr(disc)}</div>}<div>GST {inr(tax)}</div><div className="font-bold text-base">Total {inr(sub - disc + tax + (Number(shipping) || 0))}</div>
         </div>
         <div className="flex justify-end gap-2 mt-4">
           <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
           <Btn kind="good" onClick={async () => {
-            const res = await post(`/api/invoices/${encodeURIComponent(inv.id)}/finalize`, { items, taxRate, shipping, notes }, showToast, `Bill ${inv.id} finalized`);
+            const res = await post(`/api/invoices/${encodeURIComponent(inv.id)}/finalize`, { items, taxRate, shipping, discount, notes }, showToast, `Bill ${inv.id} finalized`);
             onClose(true);
             if (res && res.invoice && onOpenInvoice) onOpenInvoice(res.invoice);
           }}>Finalize &amp; print</Btn>

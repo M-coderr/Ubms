@@ -171,9 +171,15 @@ function InvoiceModal({ order, onClose }) {
                 <span>Subtotal</span>
                 <span className="font-mono">{formatCurrency(order.subtotal || order.total)}</span>
               </div>
+              {Number(order.discount) > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Discount</span>
+                  <span className="font-mono">&minus;{formatCurrency(order.discount)}</span>
+                </div>
+              )}
               {order.tax > 0 && (
                 <div className="flex justify-between text-slate-600">
-                  <span>GST / Tax</span>
+                  <span>GST{Number(order.taxRate) > 0 ? ` @ ${Number(order.taxRate)}%` : ' / Tax'}</span>
                   <span className="font-mono">{formatCurrency(order.tax)}</span>
                 </div>
               )}
@@ -189,6 +195,18 @@ function InvoiceModal({ order, onClose }) {
                 <span>Total Amount</span>
                 <span className="font-mono text-slate-900">{formatCurrency(order.total)}</span>
               </div>
+              {String(order.id || '').startsWith('INV-') && Number(order.paidAmount) > 0 && (
+                <>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Amount Received</span>
+                    <span className="font-mono">{formatCurrency(order.paidAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs font-bold text-slate-900">
+                    <span>Balance Due</span>
+                    <span className="font-mono">{formatCurrency(order.balanceDue)}</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 

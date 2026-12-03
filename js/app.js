@@ -24,6 +24,15 @@ function App() {
   const [invoiceOrder, setInvoiceOrder] = React.useState(null);
   const [toasts, setToasts] = React.useState([]);
   const lastRev = React.useRef(null);
+  // Latest lists, so several saves in a row (bulk approve, bulk job cards, a
+  // payment plus its invoice) each build on the previous one instead of on the
+  // list as it was when the screen last rendered.
+  const ordersRef = React.useRef(orders);
+  const invoicesRef = React.useRef(invoices);
+  const paymentsRef = React.useRef(payments);
+  ordersRef.current = orders;
+  invoicesRef.current = invoices;
+  paymentsRef.current = payments;
 
   const isCustomer = !!(me && me.kind === 'customer');
   const currentPortal = isCustomer ? 'customer' : 'admin';
@@ -164,21 +173,19 @@ function App() {
 
   // Save new order
   const handleSaveOrder = (newOrder) => {
-    const updated = [newOrder, ...orders];
+    const updated = [newOrder, ...ordersRef.current.filter(o => o.id !== newOrder.id)];
+    ordersRef.current = updated;
     setOrders(updated);
     window.uBMS.DataService.saveOrders(updated);
     showToast(`Order ${newOrder.id} confirmed!`, 'success');
   };
-
-  // Update existing order
   const handleUpdateOrder = (updatedOrder) => {
-    const updated = orders.map(o => o.id === updatedOrder.id ? updatedOrder : o);
+    const updated = ordersRef.current.map(o => o.id === updatedOrder.id ? updatedOrder : o);
+    ordersRef.current = updated;
     setOrders(updated);
     window.uBMS.DataService.saveOrders(updated);
-    showToast(`Order ${updatedOrder.id} status updated (${updatedOrder.status})`, 'success');
+    showToast(`Order ${updatedOrder.customerOrderId || updatedOrder.id} updated (${String(updatedOrder.status || '').replace(/_/g, ' ')})`, 'success');
   };
-
-  // Save estimate
   const handleSaveEstimate = (newOrUpdatedEst) => {
     const exists = estimates.find(e => e.id === newOrUpdatedEst.id);
     const updated = exists 
@@ -191,39 +198,59 @@ function App() {
 
   // Save invoice
   const handleSaveInvoice = (newInvoice) => {
-    const updated = [newInvoice, ...invoices];
+    const updated = [newInvoice, ...invoicesRef.current.filter(i => i.id !== newInvoice.id)];
+    invoicesRef.current = updated;
     setInvoices(updated);
     window.uBMS.DataService.saveInvoices(updated);
     showToast(`Invoice ${newInvoice.id} generated!`, 'success');
   };
-
-  // Save payment & update invoice balance if applicable
+  // Record a receipt. With knockInvoiceId the amount is set off against that
+  // bill; anything above its balance stays with the customer as payment on
+  // account (a separate receipt), so no money is lost.
   const handleSavePayment = (newPayment, knockInvoiceId, amount) => {
-    const updatedPayments = [newPayment, ...payments];
+    const amt = Math.round((Number(amount) || 0) * 100) / 100;
+    const receipts = [];
+    let updatedInvoices = null;
+    const target = knockInvoiceId ? invoicesRef.current.find(inv => inv.id === knockInvoiceId) : null;
+    if (target) {
+      const due = Math.max(0, Number(target.balanceDue) || 0);
+      const applied = Math.min(amt, due);
+      const excess = Math.round((amt - applied) * 100) / 100;
+      const newBal = Math.round((due - applied) * 100) / 100;
+      const newPaid = Math.round(((Number(target.paidAmount) || 0) + applied) * 100) / 100;
+      updatedInvoices = invoicesRef.current.map(inv => inv.id === knockInvoiceId ? {
+        ...inv,
+        paidAmount: newPaid,
+        balanceDue: newBal,
+        status: newBal <= 0 ? 'paid' : 'partial'
+      } : inv);
+      receipts.push({ ...newPayment, invoiceId: knockInvoiceId, amount: applied });
+      if (excess > 0) {
+        receipts.push({
+          ...newPayment,
+          id: window.uBMS.nextPaymentId([...receipts, ...paymentsRef.current]),
+          invoiceId: 'General Account',
+          amount: excess,
+          notes: `Excess over ${knockInvoiceId} kept on account${newPayment.notes ? ` - ${newPayment.notes}` : ''}`
+        });
+      }
+    } else {
+      receipts.push({ ...newPayment, invoiceId: newPayment.invoiceId || 'General Account', amount: amt });
+    }
+    const updatedPayments = [...receipts.slice().reverse(), ...paymentsRef.current];
+    paymentsRef.current = updatedPayments;
     setPayments(updatedPayments);
     window.uBMS.DataService.savePayments(updatedPayments);
-
-    if (knockInvoiceId) {
-      const updatedInvoices = invoices.map(inv => {
-        if (inv.id === knockInvoiceId) {
-          const newBal = Math.max(0, inv.balanceDue - amount);
-          const newPaid = inv.paidAmount + amount;
-          return {
-            ...inv,
-            paidAmount: newPaid,
-            balanceDue: newBal,
-            status: newBal <= 0 ? 'paid' : 'partial'
-          };
-        }
-        return inv;
-      });
+    if (updatedInvoices) {
+      invoicesRef.current = updatedInvoices;
       setInvoices(updatedInvoices);
       window.uBMS.DataService.saveInvoices(updatedInvoices);
     }
-    showToast(`Payment receipt ${newPayment.id} recorded!`, 'success');
+    showToast(receipts.length > 1
+      ? `Receipt ${receipts[0].id} recorded; ${window.uBMS.formatCurrency(receipts[1].amount)} extra kept on account (${receipts[1].id})`
+      : `Payment receipt ${receipts[0].id} recorded!`, 'success');
+    return receipts;
   };
-
-  // Update Production Jobs
   const handleUpdateProduction = (updatedProd) => {
     setProduction(updatedProd);
     window.uBMS.DataService.saveProduction(updatedProd);
@@ -442,7 +469,7 @@ function App() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono font-bold text-[11px]">
-              v4.3
+              v4.5
             </span>
             <span className="text-stone-500 text-[11px]">
               &bull; Signed in as {me.name} ({me.roleLabel})

@@ -4,6 +4,28 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.5
+
+### 📦 Orders
+- **Bulk actions update every order**: saves in a row (bulk approve / reject / move, receipt + invoice) now build on the latest list (`js/app.js` refs). Before, each save started from the list as last rendered, so the sync diff reverted the earlier orders and only the last one kept its change.
+- **Review modal**: the Dori rate is loaded from the item (it kept the previous order's value); saving keeps the order's discount, GST and shipping (it set total = subtotal, dropping GST); multi-item orders show that only item 1 is reviewed.
+- **Status shortcuts**: row and bulk dropdowns offer only pending / approved / rejected / cancelled moves; production, ready-to-dispatch, dispatched and delivered come from the workflow. `server/access.js` refuses `shipped` / `delivered` through `/api/sync`, so every dispatch has its dispatch record and auto bill.
+- **Customer order edit** keeps items 2+ of the order, its GST/discount, and fastener rates the factory set (unless the fastener itself is changed).
+
+### 💳 Billing
+- **Create Invoice** bills the customer chosen on that screen (it used the Place Order screen's customer) and hides items already on an invoice or an auto bill (`findInvoiceForItem`); lines carry `sourceItemIndex`. Form clears after saving; no fake phone/email on bills.
+- **Numbering**: `INV-YYYY-NNN` and `PAY-YYYY-NNNN` follow the current year and continue the series (receipt numbers were random and could repeat).
+- **Payment In**: checks the bill belongs to the customer and is final; an amount above the balance is saved as a second receipt on account (the excess was lost before).
+- **Draft bills** (`status: draft`) are left out of the general ledger, outstanding ledger, dashboard invoiced/outstanding, invoice list/register and Payment In until finalized.
+- **Auto bill on dispatch** carries the order's share of its discount and the GST rate the order was booked with; **finalize** keeps any amount already received and accepts a discount (editable in Auto Bills to Review).
+- **Invoice Register** links lines to their order through `adminOrderIds` / `sourceOrderId` (customer order IDs never matched before).
+- **Printed bill** shows discount, GST rate, amount received and balance due.
+
+### 🧪 Testing
+- `server/tests/billing.test.js` (3 tests): discount/GST on auto bills, finalize keeps receipts, dispatched/delivered only through Dispatch; 50 tests in total.
+
+---
+
 ## [2026-12-03] — Version 4.4
 
 ### 🏭 Job cards and shop floor

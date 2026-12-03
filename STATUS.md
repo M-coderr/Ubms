@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `claude/zen-hamilton-rd6vof` (v4.3 + job-card rework; to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.4  
+**Version**: 4.5  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,11 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.5 — December 3, 2026
+- Orders & billing fixes: bulk approve/reject/move updates every selected order (previously only the last one stuck); review modal loads the item's Dori rate and keeps the order's GST/discount; status dropdowns offer only hand-set moves (dispatched/delivered refused by the server unless done through Dispatch); customer order edit keeps the order's other items, GST and the factory's fastener rates.
+- Billing: Create Invoice bills the party chosen on that screen and hides items already billed (incl. auto bills); invoice/receipt numbers follow the current year; overpayment kept on account instead of lost; draft bills left out of ledgers, outstanding, dashboard totals and Payment In; auto bills carry the order discount and GST rate; finalizing keeps money already received; printed bill shows discount, GST rate, amount received and balance due.
+- `server/tests/billing.test.js` (3 tests); 50 tests in total.
 
 ### Version 4.4 — December 3, 2026
 - Job cards rebuilt on v4.3: one per item, pcs run separately, phone Start/End with helpers, one-tap cutting, karigar assignment and tags made, per-item dispatch, bill alert above order + wastage.

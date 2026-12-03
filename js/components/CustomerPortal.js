@@ -1441,23 +1441,39 @@ function CustomerPortal({
       dimension: editIsMultiCard ? (chosenCards[0]?.dimension || '') : (editSingleCardDimension || ''),
       material: finalMaterial,
       dori: doriValue,
-      doriRate: doriRate,
+      // keep a rate the factory already set unless the fastener was changed
+      doriRate: (prevItem.dori === doriValue && typeof prevItem.doriRate === 'number') ? prevItem.doriRate : doriRate,
       plastic: plasticValue,
-      plasticRate: plasticRate,
+      plasticRate: (prevItem.plastic === plasticValue && typeof prevItem.plasticRate === 'number') ? prevItem.plasticRate : plasticRate,
       image: editOrderImage || prevItem.image || '',
       quantity: Number(editQty),
       unitPrice: Number(editRate),
       total: itemTotal
     };
 
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const newItems = [updatedItem, ...(editingOrder.items || []).slice(1)];
+    const oldSubtotal = Number(editingOrder.subtotal) || (editingOrder.items || []).reduce((a, it) => a + (Number(it.total) || 0), 0);
+    const orderDiscount = Number(editingOrder.discount) || 0;
+    const orderShipping = Number(editingOrder.shipping) || 0;
+    const orderTaxRate = editingOrder.taxRate !== undefined && editingOrder.taxRate !== null
+      ? Number(editingOrder.taxRate) || 0
+      : (Number(editingOrder.tax) > 0 && oldSubtotal - orderDiscount > 0 ? Number(editingOrder.tax) / (oldSubtotal - orderDiscount) * 100 : 0);
+    const newSubtotal = r2(newItems.reduce((a, it) => a + (Number(it.total) || 0), 0));
+    const taxable = Math.max(0, newSubtotal - orderDiscount);
+    const newTax = r2(taxable * orderTaxRate / 100);
+    const newTotal = r2(taxable + newTax + orderShipping);
+
     const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
     const updatedOrder = {
       ...editingOrder,
       customerCompany: editingOrder.customerCompany || customer.company || editBrandName.trim(),
       customerNotes: editNotes,
-      items: [updatedItem],
-      subtotal: itemTotal,
-      total: itemTotal,
+      // only item 1 is edited here; the order's other items stay as they are
+      items: newItems,
+      subtotal: newSubtotal,
+      tax: newTax,
+      total: newTotal,
       timeline: [
         ...(editingOrder.timeline || []),
         {

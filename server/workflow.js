@@ -427,6 +427,15 @@ function nextInvoiceNumber() {
   return `INV-${year}-${String(n).padStart(3, '0')}`;
 }
 
+// GST rate of an order: its own taxRate, else worked out from the tax it was
+// booked with, else the company default.
+function orderTaxRate(order, company) {
+  if (order.taxRate !== undefined && order.taxRate !== null && order.taxRate !== '') return Number(order.taxRate) || 0;
+  const taxable = (Number(order.subtotal) || 0) - (Number(order.discount) || 0);
+  if (Number(order.tax) > 0 && taxable > 0) return round2(Number(order.tax) / taxable * 100);
+  return Number(company.defaultTaxRate) || 0;
+}
+
 function createDraftInvoice(order, dsp, ctx) {
   const company = getSetting('company');
   const items = dsp.items.filter(l => l.qty > 0).map(l => {
@@ -440,13 +449,18 @@ function createDraftInvoice(order, dsp, ctx) {
       madeQty: l.madeQty ?? null, limitQty: l.limitQty ?? tagLimitFor(it), overLimit: !!l.overLimit,
       unitPrice, total: round2(l.qty * unitPrice),
       hsn: it.hsn || '4821',
-      sourceOrderId: order.id, sourceCustomerOrderId: order.customerOrderId,
+      sourceOrderId: order.id, sourceItemIndex: l.itemIndex, sourceCustomerOrderId: order.customerOrderId,
     };
   });
   const subtotal = round2(items.reduce((a, i) => a + i.total, 0));
-  const taxRate = Number(order.taxRate ?? company.defaultTaxRate) || 0;
-  const tax = round2(subtotal * taxRate / 100);
-  const total = round2(subtotal + tax);
+  // The order's discount is shared over the bills in proportion to the goods
+  // value each one carries (a part dispatch gets its part of the discount).
+  const orderGoods = (order.items || []).reduce((a, it) => a + (Number(it.total) || (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)), 0);
+  const orderDiscount = Number(order.discount) || 0;
+  const discount = orderDiscount > 0 && orderGoods > 0 ? round2(Math.min(subtotal, orderDiscount * subtotal / orderGoods)) : 0;
+  const taxRate = orderTaxRate(order, company);
+  const tax = round2((subtotal - discount) * taxRate / 100);
+  const total = round2(subtotal - discount + tax);
   const inv = {
     id: nextInvoiceNumber(),
     status: 'draft',
@@ -459,7 +473,7 @@ function createDraftInvoice(order, dsp, ctx) {
     customerPhone: order.customerPhone, customerEmail: order.customerEmail,
     issueDate: new Date().toISOString(),
     dueDate: new Date(Date.now() + (Number(company.paymentTermsDays) || 10) * 86400000).toISOString(),
-    items, subtotal, taxRate, tax, shipping: 0, total, paidAmount: 0, balanceDue: total,
+    items, subtotal, discount, taxRate, tax, shipping: 0, total, paidAmount: 0, balanceDue: total,
     qtyAlert: items.some(i => i.overLimit),
     notes: `Auto-generated on dispatch ${dsp.id}. Review and finalize.`,
   };
@@ -478,13 +492,16 @@ function finalizeInvoice(ctx, id, changes = {}) {
     }
     if (changes.taxRate !== undefined) next.taxRate = Number(changes.taxRate) || 0;
     if (changes.shipping !== undefined) next.shipping = Number(changes.shipping) || 0;
+    if (changes.discount !== undefined) next.discount = Math.max(0, Number(changes.discount) || 0);
     if (changes.notes !== undefined) next.notes = changes.notes;
     next.subtotal = round2(next.items.reduce((a, i) => a + (Number(i.total) || 0), 0));
-    next.tax = round2(next.subtotal * next.taxRate / 100);
-    next.total = round2(next.subtotal + next.tax + (Number(next.shipping) || 0));
-    next.paidAmount = 0;
-    next.balanceDue = next.total;
-    next.status = 'unpaid';
+    next.discount = round2(Math.min(next.subtotal, Number(next.discount) || 0));
+    next.tax = round2((next.subtotal - next.discount) * (Number(next.taxRate) || 0) / 100);
+    next.total = round2(next.subtotal - next.discount + next.tax + (Number(next.shipping) || 0));
+    // keep anything already received against this bill
+    next.paidAmount = round2(Math.min(Number(inv.paidAmount) || 0, next.total));
+    next.balanceDue = round2(next.total - next.paidAmount);
+    next.status = next.balanceDue <= 0 ? 'paid' : next.paidAmount > 0 ? 'partial' : 'unpaid';
     next.issueDate = new Date().toISOString();
     next.finalizedBy = ctx.name;
     db.put('invoices', next, ctx.username);

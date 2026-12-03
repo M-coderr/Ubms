@@ -1,12 +1,12 @@
 {
   "name": "ubms",
-  "version": "4.3.0",
+  "version": "4.5.0",
   "private": true,
   "description": "uBMS - orders, production, handwork, billing, accounting and payroll for tags & labels manufacturing",
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test server/tests/flow.test.js server/tests/payroll.test.js server/tests/hr.test.js server/tests/jobs.test.js",
+    "test": "node --disable-warning=ExperimentalWarning --test server/tests/flow.test.js server/tests/payroll.test.js server/tests/hr.test.js server/tests/jobs.test.js server/tests/billing.test.js",
     "build:css": "npx tailwindcss@3.4.17 -c tailwind.config.js -o css/tailwind.css --minify"
   }
 }
