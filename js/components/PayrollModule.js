@@ -508,7 +508,7 @@ window.uBMS = window.uBMS || {};
     const done = data.staff.filter(s => s.enrolled).length;
     return (
       <div>
-        <PageHeader title="Face Punch — Registration" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. People who are not registered are marked by HR in the punch register."
+        <PageHeader title="Face Punch" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. People who are not registered are marked by HR in the punch register."
           actions={can(me, 'users.manage') && <Btn kind="secondary" onClick={async () => {
             const username = prompt('Username for the gate tablet login:', 'gate');
             if (!username) return;
@@ -563,6 +563,7 @@ window.uBMS = window.uBMS || {};
             <div className="flex justify-end mt-4"><Btn onClick={() => setKiosk(null)}>Done</Btn></div>
           </Modal>
         )}
+        <FaceReport />
       </div>
     );
   }
@@ -570,13 +571,20 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // Face punch report (accuracy during the trial)
   // -------------------------------------------------------------------------
+  // Shown at the bottom of the Face Punch page (it used to be its own tab).
   function FaceReport() {
     const [month, setMonth] = React.useState(thisMonth());
     const { data, error, loading } = useApi(`/api/face/report?month=${month}`);
     const [photo, setPhoto] = React.useState(null);
     return (
-      <div>
-        <PageHeader title="Face Punch Report" subtitle="How well the gate tablet is recognising people. Confidence is how far each match was inside the strictness limit (higher is better)." actions={<MonthPicker month={month} setMonth={setMonth} />} />
+      <div className="mt-8 pt-6 border-t border-slate-200">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">How well it is working</h2>
+            <p className="text-xs text-slate-500 max-w-2xl">How well the gate tablet is recognising people. Confidence is how far each match was inside the strictness limit (higher is better).</p>
+          </div>
+          <MonthPicker month={month} setMonth={setMonth} />
+        </div>
         {loading || error ? <Loading error={error} /> : (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -624,5 +632,5 @@ window.uBMS = window.uBMS || {};
   window.uBMS.MODULES.advances = (p) => <Advances {...p} />;
   window.uBMS.MODULES.payroll_rules = (p) => <PayrollRules {...p} />;
   window.uBMS.MODULES.face_enroll = (p) => <FaceRegistration {...p} />;
-  window.uBMS.MODULES.face_report = (p) => <FaceReport {...p} />;
+  window.uBMS.MODULES.face_report = (p) => <FaceRegistration {...p} />; // old tab, now part of Face Punch
 })();

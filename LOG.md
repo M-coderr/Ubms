@@ -13,7 +13,9 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 - Test: the QR punch test is replaced by one that checks the QR endpoints are gone and covers in/out toggling and the payslip through `recordPunch`.
 
 ### 🧭 Grouped tabs, duplicates removed
-- Top tab bar shows section headings; a section never splits across lines. Attendance & Payroll: **Attendance** (Daily Attendance, Leave & Requests, Overtime Approvals, Face Punch Report) · **Payroll** (Monthly Payroll, Payroll Reports, Loans & Advances) · **Staff** (Employees, Change History) · **Setup** (Shifts, Payroll Rules & Holidays, Face Registration). Billing: **Bills** · **Payments**.
+- Top tab bar shows section headings; a section never splits across lines. Attendance & Payroll: **Attendance** (Daily Attendance, Leave & Requests, Overtime Approvals) · **Payroll** (Monthly Payroll, Payroll Reports, Loans & Advances) · **Staff** (Employees, Change History) · **Setup ▾** (Shifts, Payroll Rules & Holidays, Face Punch). Billing: **Bills** · **Payments**.
+- **Setup** section (Shifts, Payroll Rules & Holidays, Face Punch) is one **Setup ▾** dropdown button (`menuSections` on a nav group, `TabMenu` in `AdminPortal.js`); the Attendance & Payroll bar now fits on one line.
+- **Face Punch Report** tab merged into **Face Registration**, renamed **Face Punch**: registration and recognition settings on top, "How well it is working" report below. The old `face_report` key opens the same page.
 - **Attendance Dashboard** merged into **Daily Attendance** (summary cards on top of the punch register); its shift-coverage block and live feed (both repeated elsewhere) removed.
 - **Salary Advances** and **Staff Loans & EMI** merged into one **Loans & Advances** page.
 - **Shifts** page: removed the Employee Shift Assignment Matrix (shift is set in Employees → Details) and the Add Employee buttons.

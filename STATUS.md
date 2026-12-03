@@ -56,7 +56,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Profit per Order, GST Summary | ✅ Complete | Billed value − production − handwork cost; output vs input GST |
 | **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), dedicated kiosk login |
 | | Face Registration | ✅ Complete | Consent, 5 guided samples, same-face and look-alike checks, delete face data |
-| | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
+| | Face Punch report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots — bottom of the Face Punch page (v4.6) |
 | **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
 | | Month close | ✅ Complete | Missed-punch fixes required, approve & lock, mark paid, advances + loan EMIs (max 50%) recovered, cash book posting, payslips |
 | | Employees & salary history (v4.3) | ✅ Complete | Joining date, bank/UPI, effective-dated salary changes paid day by day |
@@ -117,7 +117,8 @@ Orders move between stages automatically; customers see only the current stage; 
 
 ### Version 4.6 — December 3, 2026
 - QR punch removed completely: QR Punch Setup page, gate QR screen (`/gate`), printed QR, phone QR scan, the QR fallback on the face kiosk, `/api/punch*` routes and the saved QR sites/secrets. Punching is by face kiosk; HR adds missing times.
-- Attendance & Payroll tabs grouped under **Attendance · Payroll · Staff · Setup**; Billing under **Bills · Payments**.
+- Attendance & Payroll tabs grouped under **Attendance · Payroll · Staff**, with the rarely used **Setup ▾** pages (Shifts, Payroll Rules & Holidays, Face Punch) in one dropdown, so the bar fits on one line; Billing under **Bills · Payments**.
+- Face Punch Report merged into the Face Registration page, now called **Face Punch**.
 - Duplicates removed: Attendance Dashboard merged into **Daily Attendance**; Salary Advances + Staff Loans & EMI merged into **Loans & Advances**; shift coverage (dashboard) and shift assignment matrix (Shifts) removed, shifts are assigned in Employees; repeated "Attendance" banner and extra Add Employee buttons removed.
 
 ### Version 4.5 — December 3, 2026
@@ -442,7 +443,7 @@ Orders move between stages automatically; customers see only the current stage; 
 - [ ] **Barcode / QR on job cards** to open the right job on the operator's phone.
 - [ ] **GSTR-1 export** and HSN-wise summary.
 - [ ] **Move to a cloud server** with a fixed domain once the office trial is done.
-- [ ] **Face kiosk trial week**: register staff, compare Face Punch Report numbers, tune strictness.
+- [ ] **Face kiosk trial week**: register staff, compare the Face Punch report numbers, tune strictness.
 - [ ] **Old fingerprint machine**: identify model; connect if it is a ZKTeco-type device.
 - [x] **Legacy disbursal buttons** removed (v4.3), along with the old payroll register, monthly reports, Android simulator and duplicate tab bar.
 - [ ] **Parallel run**: calculate one month in uBMS next to the current method and compare person by person.

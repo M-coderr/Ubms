@@ -28,7 +28,7 @@
     const form = document.createElement('form');
     const h = document.createElement('h2'); h.textContent = 'Gate tablet sign-in';
     const p = document.createElement('p'); p.className = 'hint';
-    p.textContent = 'Use the gate tablet login created in uBMS → Attendance & Payroll → Face Registration. This tablet stays signed in.';
+    p.textContent = 'Use the gate tablet login created in uBMS → Attendance & Payroll → Setup → Face Punch. This tablet stays signed in.';
     form.append(h, p);
     if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
     const u = document.createElement('input'); u.autocomplete = 'username'; u.placeholder = 'Username'; u.setAttribute('aria-label', 'Username');
@@ -39,7 +39,7 @@
       e.preventDefault();
       try {
         const r = await api('POST', '/api/auth/login', { username: u.value.trim(), password: pw.value });
-        if (!r.me.permissions.includes('kiosk.use')) { await api('POST', '/api/auth/logout', {}); return showLogin('This login is not a gate tablet login. Create one in Face Registration.'); }
+        if (!r.me.permissions.includes('kiosk.use')) { await api('POST', '/api/auth/logout', {}); return showLogin('This login is not a gate tablet login. Create one in Attendance & Payroll → Setup → Face Punch.'); }
         start();
       } catch (err) { showLogin(err.message); }
     });

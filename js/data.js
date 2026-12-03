@@ -882,12 +882,12 @@ const ALL_ADMIN_NAV_GROUPS = [
     id: 'attendance_payroll',
     label: 'Attendance & Payroll',
     defaultTab: 'payroll_month',
+    menuSections: ['Setup'], // rarely used: shown as one dropdown button
     tabs: [
       // `section` groups the tabs under small headings in the top bar
       { key: 'daily_attendance', label: 'Daily Attendance', section: 'Attendance', perm: ['payroll.view'] },
       { key: 'leave_requests', label: 'Leave & Requests', section: 'Attendance', perm: ['payroll.view'] },
       { key: 'ot_approvals', label: 'Overtime Approvals', section: 'Attendance', perm: ['ot.approve'] },
-      { key: 'face_report', label: 'Face Punch Report', section: 'Attendance', perm: ['payroll.view', 'face.enroll'] },
       { key: 'payroll_month', label: 'Monthly Payroll', section: 'Payroll', perm: ['payroll.view'] },
       { key: 'payroll_reports', label: 'Payroll Reports', section: 'Payroll', perm: ['payroll.view'] },
       { key: 'advances', label: 'Loans & Advances', section: 'Payroll', perm: ['payroll.view'] },
@@ -895,7 +895,7 @@ const ALL_ADMIN_NAV_GROUPS = [
       { key: 'change_history', label: 'Change History', section: 'Staff', perm: ['payroll.view'] },
       { key: 'shift_management', label: 'Shifts', section: 'Setup', perm: ['payroll.view'] },
       { key: 'payroll_rules', label: 'Payroll Rules & Holidays', section: 'Setup', perm: ['payroll.view', 'settings.manage'] },
-      { key: 'face_enroll', label: 'Face Registration', section: 'Setup', perm: ['face.enroll', 'users.manage'] }
+      { key: 'face_enroll', label: 'Face Punch', section: 'Setup', perm: ['face.enroll', 'users.manage'] }
     ]
   },
   {
@@ -941,7 +941,7 @@ function getCustomerGroupForTab(tab) {
 function getAdminGroupForTab(tab) {
   if (tab === 'profile') return 'dashboard';
   if (['all_invoices', 'payments', 'ledgers'].includes(tab)) return 'billing';
-  if (['payroll', 'payroll_register', 'attendance_reports', 'attendance_dashboard', 'staff_loans'].includes(tab)) return 'attendance_payroll';
+  if (['payroll', 'payroll_register', 'attendance_reports', 'attendance_dashboard', 'staff_loans', 'face_report'].includes(tab)) return 'attendance_payroll';
   if (tab === 'production') return 'operations';
   const grp = ALL_ADMIN_NAV_GROUPS.find(g => g.tabs.some(t => t.key === tab));
   return grp ? grp.id : 'orders';

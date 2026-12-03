@@ -130,6 +130,53 @@ function PaperCatalogCombobox({
   );
 }
 window.uBMS.PaperCatalogCombobox = PaperCatalogCombobox;
+
+// A tab-bar section shown as one dropdown button ("Setup ▾") for pages that are rarely used.
+function TabMenu({ label, tabs, activeTab, onPick }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const current = tabs.find(t => t.key === activeTab);
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+        className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all flex items-center gap-1 ${
+          current ? 'bg-slate-900 text-white font-medium shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+        }`}
+      >
+        <span>{current ? `${label}: ${current.label}` : label}</span>
+        <span aria-hidden="true" className="text-[10px]">▾</span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full mt-1 z-50 min-w-[200px] bg-white border border-slate-200 rounded-xl shadow-lg p-1">
+          {tabs.map(t => (
+            <button
+              key={t.key}
+              type="button"
+              role="menuitem"
+              onClick={() => { setOpen(false); onPick(t.key); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs ${t.key === activeTab ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-700 hover:bg-slate-50'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdminPortal({ 
   currentMember, 
   orders, 
@@ -2859,7 +2906,12 @@ function AdminPortal({
       if (tab.section && last && last.section === tab.section) last.tabs.push(tab);
       else blocks.push({ section: tab.section, tabs: [tab] });
     });
-    return blocks.map((b, i) => b.section ? (
+    const menus = activeGroup?.menuSections || [];
+    return blocks.map((b, i) => b.section && menus.includes(b.section) ? (
+      <div key={b.section} className={`shrink-0 ${i ? 'pl-2 border-l border-slate-200' : ''}`}>
+        <TabMenu label={b.section} tabs={b.tabs} activeTab={activeTab} onPick={setActiveTab} />
+      </div>
+    ) : b.section ? (
       <div key={b.section} className={`flex items-center gap-1 shrink-0 ${i ? 'pl-2 border-l border-slate-200' : ''}`}>
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">{b.section}</span>
         {b.tabs.map(renderTabButton)}
