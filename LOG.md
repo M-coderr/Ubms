@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03]
+
+### 🗑️ Removed QR / Mobile Punch Terminal
+- Removed the **Android App & Terminal** tab (`mobile_punch_terminal`) from the Attendance & Payroll module, including the Face Scan punch, Geofence punch, and Karigar QR Job-Moving scanner simulators and the Face Scan vs Location analysis panel.
+- Removed the `handleSimulateMobilePunch` handler and terminal simulator state from `AttendancePayrollSection.js`, and the tab entry/routing from `js/data.js` and `AdminPortal.js`.
+- Existing attendance records and the Daily Punch Register (manual / click-to-edit punches) are unchanged.
+
+---
+
 ## [2026-11-21] — Version 3.11
 
 ### 💰 Unified Outstanding Ledger: Unpaid & Partial Bills, Payments on Account & Net Settlement
