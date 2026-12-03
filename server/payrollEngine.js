@@ -468,6 +468,11 @@ function payMonth(ctx, month, { staffIds, mode, date, ref }) {
     const run = getRun(month);
     if (!run || run.status === 'draft') throw httpError(409, 'Approve the month before paying');
     const payDate = date || localDate();
+    if (staffIds !== undefined && (!Array.isArray(staffIds) || !staffIds.length)) throw httpError(400, 'Choose who to pay');
+    if (staffIds) {
+      const unpaid = staffIds.filter(id => { const l = run.lines.find(x => x.staffId === id); return l && !l.payment; });
+      if (!unpaid.length) throw httpError(409, 'Already paid for this month');
+    }
     const lines = run.lines.map(l => {
       if (l.payment || (staffIds && !staffIds.includes(l.staffId))) return l;
       // advances: oldest first

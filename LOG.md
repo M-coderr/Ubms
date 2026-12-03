@@ -4,6 +4,14 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Pay salary per person
+
+- Monthly Payroll: after *Approve & lock month*, every unpaid row with a net salary has a **Pay** button. It opens the payment form for that person only (mode, date, reference) and pays their net salary; advances and EMIs for that person are recovered and the entry goes into the cash or bank book on that date. The bulk button is renamed **Pay all unpaid**. The month shows *paid* once everyone is paid.
+- `POST /api/payroll/pay` with `staffIds`: an empty list is refused (400), and paying someone already paid is refused (409).
+- Test: pay one person in cash, refuse a second payment, then pay the rest by bank.
+
+---
+
 ## [2026-12-03] — Restart replaces the old server
 
 - `start-ubms.bat` stops a uBMS server that is still running on the same port (a node `server\index.js` or PowerShell `server.ps1` process only) before starting the new one, so updating by double-click no longer fails with `EADDRINUSE`.

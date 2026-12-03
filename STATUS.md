@@ -118,6 +118,7 @@ Orders move between stages automatically; customers see only the current stage; 
 ### Version 4.7 — December 3, 2026
 - "+ Place Order" / "+ Order" / "+ Book Order" buttons removed from the top header and the tab bars (staff and customer). Orders → Place Order (and the dashboard's New Order) remain.
 - Header and footer restyled to match the rest of the UI: they sit on the page background, with the same rounded tile, white pill and stone colours as the dashboard.
+- Monthly Payroll: **Pay** button on each person's row once the month is approved, so salaries can be paid one by one (own mode, date, reference); the bulk button is now **Pay all unpaid**. Paying someone twice is refused.
 
 ### Version 4.6 — December 3, 2026
 - QR punch removed completely: QR Punch Setup page, gate QR screen (`/gate`), printed QR, phone QR scan, the QR fallback on the face kiosk, `/api/punch*` routes and the saved QR sites/secrets. Punching is by face kiosk; HR adds missing times.

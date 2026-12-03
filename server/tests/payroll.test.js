@@ -162,15 +162,25 @@ test('approve locks the month; pay recovers advance and loan; accounts updated',
   assert.equal((await owner.post('/api/payroll/day', { staffId: monthly, date: day(12), status: 'absent' })).status, 409);
   const sync = await owner.post('/api/sync', { changes: [{ coll: 'payroll.dailyAttendance', upserts: [{ id: `${day(12)}|${monthly}`, set: { checkIn: '11:00 AM' } }] }] });
   assert.equal(sync.data.rejected.length, 1, 'attendance locked after approval');
+  // pay one person first (cash, own date), then everyone else
+  const one = await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash', date: '2026-12-01' });
+  assert.equal(one.status, 200, JSON.stringify(one.data));
+  assert.equal(one.data.status, 'approved', 'others still unpaid');
+  assert.equal(line(one.data, monthly).payment.mode, 'Cash');
+  assert.ok(one.data.lines.some(x => !x.payment && x.net > 0));
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash' })).status, 409, 'cannot pay twice');
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [] })).status, 400);
   const paid = await owner.post('/api/payroll/pay', { month: MONTH, mode: 'Bank Transfer', date: '2026-12-02' });
   assert.equal(paid.data.status, 'paid');
   const l = line(paid.data, monthly);
   assert.equal(l.net, before.net);
+  assert.equal(l.payment.date, '2026-12-01', 'first payment kept');
   assert.equal(db.get('payroll.loans', 'L-T').remainingBalance, 47000);
   assert.equal(db.list('advances').find(a => a.staffId === monthly).status, 'recovered');
   assert.equal(db.get('payroll.loans', 'L-D').remainingBalance, 50000, 'EMI skipped for the daily worker');
   const book = (await owner.get('/api/accounting/cashbook?from=2026-11-01&to=2026-12-31')).data;
-  assert.ok(book.bank.entries.some(e => e.source === 'Salary' && e.amount === l.net));
+  assert.ok(book.cash.entries.some(e => e.source === 'Salary' && e.amount === l.net && e.date === '2026-12-01'), 'paid in cash on its own date');
+  assert.ok(book.bank.entries.some(e => e.source === 'Salary'), 'the rest by bank');
   assert.ok(book.cash.entries.some(e => e.source === 'Advance' && e.amount === 2000));
   const slip = await (await signIn('kanu', 'kanu-new-1')).get(`/api/me/payslip?month=${MONTH}`);
   assert.equal(slip.status, 200);

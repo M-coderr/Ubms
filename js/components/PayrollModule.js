@@ -211,12 +211,12 @@ window.uBMS = window.uBMS || {};
               if (!confirm(`Approve and lock payroll for ${monthName(month)}? Attendance for this month can no longer be changed.`)) return;
               await post('/api/payroll/approve', { month }, showToast, 'Payroll approved'); reload(true);
             }}>Approve &amp; lock month</Btn>}
-            {canEdit && v.status === 'approved' && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Mark salaries paid</Btn>}
+            {canEdit && v.status === 'approved' && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Pay all unpaid</Btn>}
             {me.role === 'owner' && v.status === 'approved' && v.totals.paid === 0 && <Btn kind="danger" onClick={async () => { if (!confirm('Reopen this month for changes?')) return; await post('/api/payroll/reopen', { month }, showToast, 'Month reopened'); reload(true); }}>Reopen</Btn>}
           </div>
         </div>
         <Card>
-          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Status']}
+          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Status', '']}
             empty={!lines.length && <Empty>No staff.</Empty>}>
             {lines.map(l => (
               <tr key={l.staffId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(l.staffId)}>
@@ -230,19 +230,24 @@ window.uBMS = window.uBMS || {};
                 <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.emi ? inr(l.deductions.emi) : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums font-bold">{inr(l.net)}</td>
                 <td className="py-2 pr-3">{l.payment ? <Badge tone="green">paid {l.payment.date.slice(5)}</Badge> : locked ? <Badge tone="amber">to pay</Badge> : <Badge>open</Badge>}</td>
+                <td className="py-2 pr-3 text-right">{canEdit && locked && !l.payment && l.net > 0 && (
+                  <Btn kind="good" onClick={e => { e.stopPropagation(); setPayForm({ mode: 'Bank Transfer', date: today(), ref: '', staffId: l.staffId, name: l.name, net: l.net }); }}>Pay</Btn>
+                )}</td>
               </tr>
             ))}
           </Table>
         </Card>
         {openLine && <StaffMonthModal line={openLine} month={month} locked={locked} canEdit={canEdit} showToast={showToast} onChanged={() => reload(true)} onClose={() => setOpen(null)} />}
         {payForm && (
-          <Modal title={`Pay salaries — ${monthName(month)}`} onClose={() => setPayForm(null)}>
-            <p className="text-xs text-slate-600 mb-3">Marks every unpaid person as paid ({inr(v.totals.net - v.totals.paid)}). Advances and loan EMIs are recovered and the payment goes into the cash / bank book.</p>
+          <Modal title={payForm.staffId ? `Pay ${payForm.name} — ${monthName(month)}` : `Pay salaries — ${monthName(month)}`} onClose={() => setPayForm(null)}>
+            <p className="text-xs text-slate-600 mb-3">{payForm.staffId
+              ? <>Pays <b>{payForm.name}</b> their net salary of <b>{inr(payForm.net)}</b>.</>
+              : <>Marks every unpaid person as paid ({inr(v.totals.net - v.totals.paid)}).</>} Advances and loan EMIs are recovered and the payment goes into the cash / bank book.</p>
             <div className="space-y-3">
               <Select label="Paid by" value={payForm.mode} onChange={e => setPayForm(f => ({ ...f, mode: e.target.value }))}><option>Bank Transfer</option><option>Cash</option><option>UPI</option><option>Cheque</option></Select>
               <Input label="Date" type="date" value={payForm.date} onChange={e => setPayForm(f => ({ ...f, date: e.target.value }))} />
               <Input label="Reference" value={payForm.ref} onChange={e => setPayForm(f => ({ ...f, ref: e.target.value }))} />
-              <Btn kind="good" onClick={async () => { await post('/api/payroll/pay', { month, ...payForm }, showToast, 'Salaries marked paid'); setPayForm(null); reload(true); }}>Confirm payment</Btn>
+              <Btn kind="good" onClick={async () => { const { staffId, name, net, ...form } = payForm; await post('/api/payroll/pay', { month, ...form, staffIds: staffId ? [staffId] : undefined }, showToast, staffId ? `${name} paid` : 'Salaries marked paid'); setPayForm(null); reload(true); }}>Confirm payment</Btn>
             </div>
           </Modal>
         )}
