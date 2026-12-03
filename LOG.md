@@ -4,6 +4,14 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — One-click update
+
+### 🔄 start-ubms.bat updates itself
+- New `update-ubms.bat`: if this folder is a git copy on `beta` or `main` with no locally changed tracked files, runs `git pull --ff-only origin <branch>` and prints the new version; otherwise explains why it skipped. Never stops the server from starting.
+- `start-ubms.bat` calls it before starting the server. To update, close the server window and double-click `start-ubms.bat` again. Both files run inside one `( )` block so a pull that replaces them mid-run is safe.
+
+---
+
 ## [2026-12-03] — Version 4.6
 
 ### 🗑️ QR punch removed completely

@@ -21,5 +21,5 @@ Never leave finished work only on a `claude/...` branch, and do not create other
 ## Project
 
 - Version, feature list and architecture: `STATUS.md`, `README.md`; change history: `LOG.md` (newest first). Update all three when shipping a version.
-- Server: Node.js 22.13+ with built-in SQLite (`server/`), started by `start-ubms.bat`; front end is React + Babel in the browser (`js/`).
+- Server: Node.js 22.13+ with built-in SQLite (`server/`), started by `start-ubms.bat` (which runs `update-ubms.bat` = `git pull --ff-only` of the current branch first, so the owner updates by restarting it); front end is React + Babel in the browser (`js/`).
 - Tests: `npm test` (runs `server/tests/*.test.js`).

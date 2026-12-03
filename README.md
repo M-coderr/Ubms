@@ -83,7 +83,7 @@ The owner assigns roles in **Settings → Users & Access**. The full list of per
 
 **Needs:** Windows 10/11 and **Node.js 22.13 or newer** ([nodejs.org](https://nodejs.org), LTS). No `npm install` is needed; SQLite is built into Node.
 
-1. Double-click **`start-ubms.bat`**. The old command `powershell -ExecutionPolicy Bypass -File server.ps1` still works too.
+1. Double-click **`start-ubms.bat`**. It first gets the latest uBMS from GitHub (`update-ubms.bat`: `git pull` of the branch the folder is on, `beta` or `main`), then starts the server. **To update: close the server window and double-click `start-ubms.bat` again.** The update is skipped, with a message, when there is no internet or when a uBMS file was changed on this PC (so local edits are never overwritten). The old command `powershell -ExecutionPolicy Bypass -File server.ps1` still works but does not update.
 2. On the first run the existing `data/*.json` files are imported into the database `server-data/ubms.db`, and a login is created for every staff member and customer. The temporary passwords are shown in the window and saved in `server-data/FIRST_LOGIN_PASSWORDS.txt`. **Hand them out, then delete that file.** Everyone must choose their own password at first sign-in.
 3. Open `http://localhost:8080/` on the PC, or the "Office Wi-Fi" address shown in the window from other devices on the same Wi-Fi.
 
@@ -189,7 +189,8 @@ SQLite database (server-data/ubms.db) — one row per record, writes in transact
 
 ```
 Ubms/
-├── start-ubms.bat / server.ps1     Start the server (Windows)
+├── start-ubms.bat / server.ps1     Start the server (Windows); start-ubms.bat updates first
+├── update-ubms.bat                 Get the latest uBMS (git pull, skipped if local edits)
 ├── start-tunnel.bat                https address for phones and customers
 ├── server/                         Node.js server (see Architecture)
 │   └── tests/flow.test.js          End-to-end test of the whole flow
