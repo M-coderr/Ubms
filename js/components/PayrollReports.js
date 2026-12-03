@@ -257,13 +257,13 @@ window.uBMS = window.uBMS || {};
     if (loading || error) return <Loading error={error} />;
     const dayNums = Array.from({ length: data.daysInMonth }, (_, i) => i + 1);
     const head = ['Employee', ...dayNums.map(d => ({ label: String(d), center: true })), { label: 'P', right: true }, { label: '½', right: true }, { label: 'A', right: true }, { label: 'L', right: true }, { label: 'Paid days', right: true }];
-    const rows = data.lines.map(l => [l.name, ...l.days.map(d => MUSTER[d.kind]), l.attendance.present, l.attendance.half, l.attendance.absent, l.attendance.paidLeave + l.attendance.unpaidLeave, num(l.attendance.paidDays, 1)]);
+    const rows = data.lines.map(l => [l.name, ...l.days.map(d => (d.sandwich ? 'SW' : MUSTER[d.kind])), l.attendance.present, l.attendance.half, l.attendance.absent, l.attendance.paidLeave + l.attendance.unpaidLeave, num(l.attendance.paidDays, 1)]);
     const color = { P: 'text-emerald-700', A: 'text-rose-700 font-bold', '½': 'text-amber-700', WO: 'text-slate-400', H: 'text-violet-700', L: 'text-sky-700', LWP: 'text-rose-600', M: 'text-rose-700 font-bold' };
     return (
       <div>
         <MonthBar month={month} setMonth={setMonth}
           onCsv={() => window.uBMS.downloadCsv(`muster-roll-${month}.csv`, csvOf(head, rows))}
-          onPrint={() => printReport({ title: `Muster Roll — ${monthName(month)}`, subtitle: 'P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch', landscape: true, sections: [{ head, rows }], signatures: ['Prepared by', 'Checked by', 'Authorised signatory'] })}
+          onPrint={() => printReport({ title: `Muster Roll — ${monthName(month)}`, subtitle: 'P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch • SW weekly off not paid (sandwich rule)', landscape: true, sections: [{ head, rows }], signatures: ['Prepared by', 'Checked by', 'Authorised signatory'] })}
         />
         <Card>
           <div className="overflow-x-auto">
@@ -277,7 +277,7 @@ window.uBMS = window.uBMS || {};
                 {data.lines.map(l => (
                   <tr key={l.staffId} className="border-t border-slate-100">
                     <td className="sticky left-0 bg-white pr-3 py-1 font-semibold whitespace-nowrap">{l.name}</td>
-                    {l.days.map(d => <td key={d.date} className={`px-1 text-center ${color[MUSTER[d.kind]] || ''}`} title={`${fmtDate(d.date)}: ${DAY[d.kind]}${d.checkIn ? ` ${d.checkIn}–${d.checkOut || ''}` : ''}`}>{MUSTER[d.kind]}</td>)}
+                    {l.days.map(d => <td key={d.date} className={`px-1 text-center ${d.sandwich ? 'text-rose-700 font-bold' : color[MUSTER[d.kind]] || ''}`} title={`${fmtDate(d.date)}: ${d.sandwich ? 'Weekly off not paid (sandwich rule)' : DAY[d.kind]}${d.checkIn ? ` ${d.checkIn}–${d.checkOut || ''}` : ''}`}>{d.sandwich ? 'SW' : MUSTER[d.kind]}</td>)}
                     <td className="px-2 text-right">{l.attendance.present}</td><td className="px-2 text-right">{l.attendance.half}</td><td className="px-2 text-right">{l.attendance.absent}</td>
                     <td className="px-2 text-right">{l.attendance.paidLeave + l.attendance.unpaidLeave}</td><td className="px-2 text-right font-bold">{num(l.attendance.paidDays, 1)}</td>
                   </tr>
@@ -285,7 +285,7 @@ window.uBMS = window.uBMS || {};
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch (fix in Monthly Payroll)</p>
+          <p className="text-[11px] text-slate-500 mt-2">P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch (fix in Monthly Payroll) • SW weekly off not paid (sandwich rule)</p>
         </Card>
       </div>
     );

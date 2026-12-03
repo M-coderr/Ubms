@@ -138,6 +138,11 @@ function salaryPayments() {
         earnedExPiece: r2(earned - (l.earnings.pieceRate || 0)) });
     }
   }
+  for (const st of db.list('settlements')) {
+    const earned = r2(st.wages + st.encash + st.additions.reduce((a, x) => a + x.amount, 0) - st.deductions.reduce((a, x) => a + x.amount, 0));
+    const piece = r2(st.monthRows.reduce((a, m) => a + (m.pieceRate || 0), 0));
+    out.push({ date: st.paidOn, amount: Math.max(0, st.net), mode: st.mode, name: `${st.name} (full & final)`, staffId: st.staffId, month: 'F&F', earnedExPiece: r2(earned - piece) });
+  }
   return out;
 }
 

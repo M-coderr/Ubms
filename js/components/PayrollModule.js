@@ -110,7 +110,7 @@ window.uBMS = window.uBMS || {};
               {line.days.map(d => (
                 <tr key={d.date} className={d.kind === 'missed_out' ? 'bg-rose-50' : d.weeklyOff || d.holiday ? 'bg-slate-50/60' : ''}>
                   <td className="p-2 whitespace-nowrap">{d.date.slice(8)} {WEEKDAY[d.weekday]}</td>
-                  <td className="p-2"><Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-400" title={d.note || 'Changed by HR'}> ✎</span> : null}</td>
+                  <td className="p-2">{d.sandwich ? <Badge tone="red">Weekly off, unpaid (sandwich)</Badge> : <Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>}{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-400" title={d.note || 'Changed by HR'}> ✎</span> : null}</td>
                   <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}</td>
                   <td className="p-2 text-right tabular-nums">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.lateMinutes || ''}</td>
@@ -372,6 +372,8 @@ window.uBMS = window.uBMS || {};
               </div>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={r.otNeedsApproval !== false} onChange={e => set('otNeedsApproval', e.target.checked)} /> Overtime must be approved before it is paid</label>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={!!r.dailyPaidHolidays} onChange={e => set('dailyPaidHolidays', e.target.checked)} /> Pay daily-wage staff for holidays</label>
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday (or holiday) is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
+              {r.sandwichRule && <label className="flex items-center gap-2 text-xs ml-5"><input type="checkbox" disabled={!isOwner} checked={r.sandwichHolidays !== false} onChange={e => set('sandwichHolidays', e.target.checked)} /> Also for holidays</label>}
               <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift start/end times, break and grace are set per shift in Shift Roster &amp; Rules.</p>
               {isOwner && <Btn onClick={async () => { await post('/api/settings/payroll_rules', r, showToast, 'Rules saved'); reload(true); }}>Save rules</Btn>}
             </div>

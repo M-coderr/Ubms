@@ -53,6 +53,9 @@ const COLLECTIONS = {
   advances:          { key: 'id', newestFirst: true },  // salary advances, recovered from pay
   faces:             { key: 'id' },                     // face descriptors (id = staffId), never sent to browsers except the kiosk
   punch_photos:      { key: 'id', newestFirst: true },  // small snapshot per face punch (id = punch id)
+  leave_requests:    { key: 'id', newestFirst: true },
+  attendance_requests: { key: 'id', newestFirst: true },  // staff asking to correct a punch
+  settlements:       { key: 'id', newestFirst: true },  // full & final settlements
 };
 
 const OBJECT_COLLECTIONS = {

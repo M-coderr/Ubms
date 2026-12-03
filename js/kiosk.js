@@ -172,7 +172,11 @@
       });
       state.cooldown.set(id, Date.now() + 90 * 1000);
       state.failedEpisodes = [];
-      await showResult(r.type, r.name, `${r.type === 'in' ? 'Welcome' : 'Goodbye'} • ${new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
+      const when = `${r.type === 'in' ? 'Welcome' : 'Goodbye'} • ${new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+      const missed = (r.missedOut || []).length
+        ? ` — You forgot to punch OUT on ${r.missedOut.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })).join(', ')}. Ask HR or use the staff app.`
+        : '';
+      await showResult(r.type, r.name, when + missed, missed ? 7000 : 3500);
     } catch (e) {
       if (e.status === 401) { state.busy = false; return showLogin(); }
       state.cooldown.set(id, Date.now() + 20 * 1000);

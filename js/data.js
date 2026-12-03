@@ -761,7 +761,8 @@ const ALL_ADMIN_NAV_GROUPS = [
     defaultTab: 'my_punch',
     tabs: [
       { key: 'my_punch', label: 'Punch In / Out', perm: ['self.punch'] },
-      { key: 'my_payslip', label: 'My Attendance & Pay', perm: ['self.payroll'] }
+      { key: 'my_payslip', label: 'My Attendance & Pay', perm: ['self.payroll'] },
+      { key: 'my_leave', label: 'My Leave & Requests', perm: ['self.payroll'] }
     ]
   },
   {
@@ -836,6 +837,8 @@ const ALL_ADMIN_NAV_GROUPS = [
     tabs: [
       { key: 'payroll_month', label: 'Monthly Payroll', perm: ['payroll.view'] },
       { key: 'payroll_reports', label: 'Payroll Reports', perm: ['payroll.view'] },
+      { key: 'employees', label: 'Employees', perm: ['payroll.view'] },
+      { key: 'leave_requests', label: 'Leave & Requests', perm: ['payroll.view'] },
       { key: 'ot_approvals', label: 'Overtime Approvals', perm: ['ot.approve'] },
       { key: 'attendance_dashboard', label: 'Attendance Dashboard', perm: ['payroll.view'] },
       { key: 'daily_attendance', label: 'Daily Punch Register', perm: ['payroll.view'] },
@@ -845,7 +848,8 @@ const ALL_ADMIN_NAV_GROUPS = [
       { key: 'payroll_rules', label: 'Payroll Rules & Holidays', perm: ['payroll.view', 'settings.manage'] },
       { key: 'face_enroll', label: 'Face Registration', perm: ['face.enroll', 'users.manage'] },
       { key: 'face_report', label: 'Face Punch Report', perm: ['payroll.view', 'face.enroll'] },
-      { key: 'punch_qr', label: 'QR Punch Setup', perm: ['settings.manage', 'payroll.manage'] }
+      { key: 'punch_qr', label: 'QR Punch Setup', perm: ['settings.manage', 'payroll.manage'] },
+      { key: 'change_history', label: 'Change History', perm: ['payroll.view'] }
     ]
   },
   {

@@ -14,6 +14,9 @@ function AttendancePayrollSection({
 }) {
   const staffSummary = payroll?.staffSummary || [];
   const dailyAttendance = payroll?.dailyAttendance || [];
+  // the dashboard shows today only (the register keeps every day)
+  const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const todaysAttendance = dailyAttendance.filter(a => a.date === todayStr);
   const pieceRateLedger = payroll?.pieceRateLedger || [];
   
   // Default Factory Shifts with PagarBook Shift Types (Monthly Basis vs Daily Basis)
@@ -123,7 +126,7 @@ function AttendancePayrollSection({
   ];
 
   // Local state for filters and controls
-  const [selectedDate, setSelectedDate] = React.useState('2026-11-03');
+  const [selectedDate, setSelectedDate] = React.useState(todayStr);
   const [typeFilter, setTypeFilter] = React.useState('all'); // 'all', 'office', 'operator', 'karigar'
   const [statusFilter, setStatusFilter] = React.useState('all'); // 'all', 'Present', 'Late', 'Leave'
   const [shiftFilter, setShiftFilter] = React.useState('all');
@@ -184,10 +187,11 @@ function AttendancePayrollSection({
   };
 
   // --- STATS COMPUTATION ---
-  const totalStaffCount = staffSummary.length;
-  const presentCount = dailyAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length;
-  const lateCount = dailyAttendance.filter(a => a.status === 'Late').length;
-  const absentOrLeaveCount = dailyAttendance.filter(a => a.status === 'Leave' || a.status === 'Absent').length;
+  const totalStaffCount = staffSummary.filter(s => !s.leaveDate).length;
+  function totalStaffCountActive() { return totalStaffCount; }
+  const presentCount = todaysAttendance.filter(a => a.checkIn && !['Absent', 'Paid Leave', 'Unpaid Leave'].includes(a.status)).length;
+  const lateCount = todaysAttendance.filter(a => a.status === 'Late').length;
+  const absentOrLeaveCount = Math.max(0, totalStaffCountActive() - presentCount);
   const attendanceRate = totalStaffCount > 0 ? Math.round((presentCount / totalStaffCount) * 100) : 0;
 
   // Loan Metrics
@@ -340,115 +344,6 @@ function AttendancePayrollSection({
     showLocalToast(`Attendance status updated to "${newStatus}"`);
   };
 
-  // 3. Disburse Salary (Auto-deducts loan EMI if active loan exists)
-  const handleDisburseStaffSalary = (staffId) => {
-    const staff = calculatedStaffList.find(s => s.staffId === staffId);
-    if (!staff) return;
-
-    const now = new Date();
-    const timestamp = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    // Deduct EMI if staff has an active loan
-    let updatedLoans = [...loans];
-    if (staff.loanEmi > 0 && staff.activeLoanId) {
-      updatedLoans = updatedLoans.map(l => {
-        if (l.loanId === staff.activeLoanId) {
-          const emiPaid = staff.loanEmi;
-          const newRepaid = (Number(l.totalRepaid) || 0) + emiPaid;
-          const newBal = Math.max(0, (Number(l.remainingBalance) || 0) - emiPaid);
-          const historyEntry = {
-            emiNo: (l.repaymentHistory || []).length + 1,
-            date: now.toISOString().split('T')[0],
-            amount: emiPaid,
-            method: 'Salary Auto-Deduction',
-            note: `${now.toLocaleString('default', { month: 'long' })} Salary Disbursement Recovery`
-          };
-          return {
-            ...l,
-            totalRepaid: newRepaid,
-            remainingBalance: newBal,
-            status: newBal <= 0 ? 'Closed' : 'Active',
-            repaymentHistory: [...(l.repaymentHistory || []), historyEntry]
-          };
-        }
-        return l;
-      });
-    }
-
-    const updatedSummary = calculatedStaffList.map(s => {
-      if (s.staffId === staffId) {
-        return {
-          ...s,
-          status: 'Paid',
-          netPayable: staff.netPayable,
-          disbursedAt: timestamp
-        };
-      }
-      return s;
-    });
-
-    onUpdatePayroll({
-      ...payroll,
-      staffSummary: updatedSummary,
-      loans: updatedLoans
-    });
-
-    showLocalToast(`Disbursed ${formatCurrency(staff.netPayable)} to ${staff.name} ${staff.loanEmi > 0 ? `(Recovered ${formatCurrency(staff.loanEmi)} EMI)` : ''}`);
-  };
-
-  // 4. Bulk Disburse All
-  const handleBulkDisburseAll = () => {
-    if (pendingStaffList.length === 0) {
-      showLocalToast('No pending salaries to disburse.');
-      return;
-    }
-
-    const now = new Date();
-    const timestamp = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    // Deduct active loan EMIs
-    let updatedLoans = [...loans];
-    pendingStaffList.forEach(pStaff => {
-      if (pStaff.loanEmi > 0 && pStaff.activeLoanId) {
-        updatedLoans = updatedLoans.map(l => {
-          if (l.loanId === pStaff.activeLoanId) {
-            const emiPaid = pStaff.loanEmi;
-            const newRepaid = (Number(l.totalRepaid) || 0) + emiPaid;
-            const newBal = Math.max(0, (Number(l.remainingBalance) || 0) - emiPaid);
-            const historyEntry = {
-              emiNo: (l.repaymentHistory || []).length + 1,
-              date: now.toISOString().split('T')[0],
-              amount: emiPaid,
-              method: 'Salary Auto-Deduction',
-              note: `${now.toLocaleString('default', { month: 'long' })} Salary Recovery`
-            };
-            return {
-              ...l,
-              totalRepaid: newRepaid,
-              remainingBalance: newBal,
-              status: newBal <= 0 ? 'Closed' : 'Active',
-              repaymentHistory: [...(l.repaymentHistory || []), historyEntry]
-            };
-          }
-          return l;
-        });
-      }
-    });
-
-    const updatedSummary = calculatedStaffList.map(s => ({
-      ...s,
-      status: 'Paid',
-      netPayable: s.netPayable,
-      disbursedAt: s.disbursedAt || timestamp
-    }));
-
-    onUpdatePayroll({
-      ...payroll,
-      staffSummary: updatedSummary,
-      loans: updatedLoans
-    });
-    showLocalToast(`Bulk disbursed ${formatCurrency(pendingPayrollAmount)} across ${pendingStaffList.length} staff members!`);
-  };
 
   // 5. Add / Enroll New Staff Member
   const handleAddEmployeeSubmit = (employeeData) => {
@@ -772,12 +667,9 @@ function AttendancePayrollSection({
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-base font-bold text-slate-900">Workforce Attendance &amp; Payroll Suite</h2>
-              <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
-                PagarBook Engine
-              </span>
+              <h2 className="text-base font-bold text-slate-900">Attendance</h2>
             </div>
-            <p className="text-[11px] text-slate-500">Shifts (Daily &amp; Monthly basis), staff advances / loans with EMI auto-deductions &amp; punch time editor.</p>
+            <p className="text-[11px] text-slate-500">Today's attendance, punch register, shifts and staff loans. Salaries are worked out and paid in Monthly Payroll.</p>
           </div>
         </div>
 
@@ -785,11 +677,10 @@ function AttendancePayrollSection({
         <div className="flex items-center space-x-2">
           <button
             type="button"
-            onClick={() => setShowAddEmployeeModal(true)}
+            onClick={() => setActiveTab('employees')}
             className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
           >
-            <span>+</span>
-            <span>Add New Employee</span>
+            <span>Employees</span>
           </button>
           <button
             type="button"
@@ -802,79 +693,6 @@ function AttendancePayrollSection({
         </div>
       </div>
 
-      {/* LEVEL-2 SUB-TAB BAR */}
-      <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <button
-          onClick={() => setActiveTab('attendance_dashboard')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'attendance_dashboard' || activeTab === 'payroll'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          ◈ Attendance Dashboard
-        </button>
-        <button
-          onClick={() => setActiveTab('daily_attendance')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'daily_attendance'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          ◈ Daily Punch Register <span className="text-[10px] bg-slate-100 text-slate-700 px-1 rounded ml-1">Editable</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('shift_management')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'shift_management'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          ◈ Shift Roster (Daily &amp; Monthly)
-        </button>
-        <button
-          onClick={() => setActiveTab('payroll_register')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'payroll_register'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          ◈ Payroll &amp; Compensation
-        </button>
-        <button
-          onClick={() => setActiveTab('staff_loans')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'staff_loans'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          💸 Staff Loans &amp; EMI {activeLoans.length > 0 && <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full ml-1 font-mono">{activeLoans.length}</span>}
-        </button>
-        <button
-          onClick={() => setActiveTab('attendance_reports')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'attendance_reports'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          📊 Monthly Reports (Late &amp; OT)
-        </button>
-        <button
-          onClick={() => setActiveTab('punch_qr')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'mobile_punch_terminal'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          📱 QR Punch Setup
-        </button>
-      </div>
 
       {/* ========================================================================= */}
       {/* 1. ATTENDANCE & PAYROLL DASHBOARD TAB */}
@@ -883,7 +701,7 @@ function AttendancePayrollSection({
         <div className="space-y-6 animate-fade-in">
           
           {/* TOP 6 METRICS STRIP */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             
             {/* 1. Total Workforce */}
             <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -933,43 +751,6 @@ function AttendancePayrollSection({
               <p className="text-[10px] text-slate-400 mt-1">EMI Due: {formatCurrency(monthlyEmiDue)}/mo</p>
             </div>
 
-            {/* 5. PAYROLL PENDING TO GIVE */}
-            <div className="bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-4 shadow-xs relative overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider">Pending Payroll</span>
-                <span className="text-[9px] bg-amber-500 text-white font-bold px-1.5 py-0.5 rounded">Action Req</span>
-              </div>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-xl font-bold text-amber-950 font-mono">
-                  {formatCurrency(pendingPayrollAmount)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between mt-1">
-                <span className="text-[10px] font-semibold text-amber-800">{pendingStaffList.length} staff pending</span>
-                <button
-                  type="button"
-                  onClick={handleBulkDisburseAll}
-                  className="text-[10px] font-bold bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 rounded shadow-2xs transition-colors cursor-pointer"
-                  title="Disburse all pending staff payouts"
-                >
-                  Disburse All &rarr;
-                </button>
-              </div>
-            </div>
-
-            {/* 6. Disbursed Payroll (Paid) */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Paid / Disbursed</span>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-xl font-bold text-emerald-700 font-mono">
-                  {formatCurrency(disbursedPayrollAmount)}
-                </span>
-                <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-medium">
-                  Settled
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">Total {formatCurrency(totalCalculatedPayroll)}</p>
-            </div>
 
           </div>
 
@@ -994,7 +775,7 @@ function AttendancePayrollSection({
               {shifts.map(shift => {
                 const assigned = calculatedStaffList.filter(s => s.shiftId === shift.shiftId);
                 const assignedIds = assigned.map(s => s.staffId);
-                const presentInShift = dailyAttendance.filter(a => assignedIds.includes(a.staffId) && (a.status === 'Present' || a.status === 'Late')).length;
+                const presentInShift = todaysAttendance.filter(a => assignedIds.includes(a.staffId) && a.checkIn).length;
                 const coveragePercent = assigned.length > 0 ? Math.round((presentInShift / assigned.length) * 100) : 100;
 
                 return (
@@ -1031,7 +812,7 @@ function AttendancePayrollSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
             {/* LEFT (7 cols): Today's Live Attendance Feed */}
-            <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+            <div className="lg:col-span-12 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -1061,7 +842,10 @@ function AttendancePayrollSection({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {dailyAttendance.map(att => (
+                    {todaysAttendance.length === 0 && (
+                      <tr><td colSpan="8" className="py-8 text-center text-slate-400 text-xs">Nobody has punched in yet today.</td></tr>
+                    )}
+                    {todaysAttendance.map(att => (
                       <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-3">
                           <div className="font-semibold text-slate-900">{att.name}</div>
@@ -1121,77 +905,6 @@ function AttendancePayrollSection({
               </div>
             </div>
 
-            {/* RIGHT (5 cols): PAYROLL PENDING TO DISBURSE ACTION QUEUE */}
-            <div className="lg:col-span-5 bg-white border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between pb-3 border-b border-amber-100">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Payroll Pending to Give (Disburse)</h3>
-                    <p className="text-[11px] text-amber-800 mt-0.5">Shift salaries &amp; daily wages ready for payment (Loan EMIs auto-deducted)</p>
-                  </div>
-                  <span className="text-xs bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full">
-                    {pendingStaffList.length} Pending
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100 mt-2 max-h-[380px] overflow-y-auto">
-                  {pendingStaffList.length === 0 ? (
-                    <div className="py-8 text-center text-slate-400 text-xs">
-                      ✓ All salaries for this cycle have been disbursed!
-                    </div>
-                  ) : (
-                    pendingStaffList.map(staff => (
-                      <div key={staff.staffId} className="py-3 flex items-center justify-between gap-2 hover:bg-amber-50/30 rounded-xl px-2 transition-colors">
-                        <div>
-                          <div className="flex items-center space-x-2">
-                            <span className="font-bold text-slate-900 text-xs">{staff.name}</span>
-                            <span className="text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-medium">{staff.wageType}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {staff.role} &bull; <span className="font-mono">{staff.presentDays}/{staff.workingDays} days</span>
-                            {staff.loanEmi > 0 && <span className="text-amber-800 font-semibold ml-1.5 font-mono">(-{formatCurrency(staff.loanEmi)} EMI)</span>}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center space-x-2.5">
-                          <div className="text-right">
-                            <div className="font-bold text-slate-900 font-mono text-xs">
-                              {formatCurrency(staff.netPayable)}
-                            </div>
-                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold uppercase">
-                              Pending
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDisburseStaffSalary(staff.staffId)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-                          >
-                            ₹ Disburse
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {pendingStaffList.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 mt-3 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-slate-500">Total Pending:</span>
-                    <span className="font-bold text-slate-900 font-mono ml-1.5 text-sm">{formatCurrency(pendingPayrollAmount)}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleBulkDisburseAll}
-                    className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs px-3.5 py-1.5 rounded-xl transition-all shadow-xs cursor-pointer"
-                  >
-                    ⚡ Disburse All Pending
-                  </button>
-                </div>
-              )}
-            </div>
 
           </div>
 
@@ -1845,203 +1558,6 @@ function AttendancePayrollSection({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 4. PAYROLL & COMPENSATION REGISTER (WITH LOAN EMI DEDUCTION) */}
-      {/* ========================================================================= */}
-      {activeTab === 'payroll_register' && (
-        <div className="space-y-6 animate-fade-in">
-          
-          {/* HEADER SUMMARY CARD */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Monthly Staff &amp; Karigar Payroll Computation</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Calculated based on Daily Wage / Monthly Salary basis + Overtime Pay - Active Loan EMIs</p>
-              </div>
-              <div className="flex items-center space-x-3">
-                <div className="text-right">
-                  <span className="text-[11px] text-slate-400 block uppercase font-medium">Pending To Give:</span>
-                  <span className="font-bold text-amber-700 font-mono text-base">{formatCurrency(pendingPayrollAmount)}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleBulkDisburseAll}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl shadow-xs transition-colors cursor-pointer"
-                >
-                  ⚡ Disburse All Pending
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto mt-4">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Staff Member</th>
-                    <th className="py-3 px-4 font-semibold">Calculation Basis</th>
-                    <th className="py-3 px-4 font-semibold">Days (Present/Work)</th>
-                    <th className="py-3 px-4 font-semibold">Base Earnings</th>
-                    <th className="py-3 px-4 font-semibold">Overtime Pay</th>
-                    <th className="py-3 px-4 font-semibold">Piece-Rate Bonus</th>
-                    <th className="py-3 px-4 font-semibold text-rose-700">Loan EMI Deduction</th>
-                    <th className="py-3 px-4 font-semibold">Net Payable</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 text-right font-semibold">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {calculatedStaffList.map(staff => (
-                    <tr key={staff.staffId} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{staff.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{staff.role} &bull; {staff.shiftName}</div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          staff.wageType === 'Daily Basis' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                        }`}>
-                          {staff.wageType}
-                        </span>
-                        <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                          {staff.wageType === 'Daily Basis' ? `₹${staff.dailyWage}/day` : formatCurrency(staff.monthlySalary)}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700 font-mono font-medium">
-                        {staff.presentDays} / {staff.workingDays}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                        {formatCurrency(staff.baseEarnings)}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">
-                        {staff.overtimePay > 0 ? `+${formatCurrency(staff.overtimePay)}` : '₹0'}
-                        {staff.overtimeHours > 0 && <span className="block text-[9px] text-slate-400 font-mono">({staff.overtimeHours}h OT)</span>}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-indigo-700">
-                        {staff.bonus > 0 ? `+${formatCurrency(staff.bonus)}` : '₹0'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-rose-700 font-bold">
-                        {staff.loanEmi > 0 ? (
-                          <div>
-                            <span>-{formatCurrency(staff.loanEmi)}</span>
-                            <span className="block text-[9px] text-slate-400 font-mono">Bal: {formatCurrency(staff.loanBalance)}</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-300">&mdash;</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 font-bold text-slate-900 font-mono text-sm">
-                        {formatCurrency(staff.netPayable)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase ${
-                          staff.status === 'Paid'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-100 text-amber-900 border border-amber-300'
-                        }`}>
-                          {staff.status || 'Pending'}
-                        </span>
-                        {staff.disbursedAt && (
-                          <span className="block text-[9px] text-slate-400 font-mono mt-0.5">{staff.disbursedAt}</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        {staff.status === 'Paid' ? (
-                          <span className="text-[10px] font-bold text-emerald-600">✓ Settled</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleDisburseStaffSalary(staff.staffId)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-3 py-1 rounded-lg shadow-2xs transition-all cursor-pointer"
-                          >
-                            ₹ Disburse
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* PIECE-RATE HANDWORK PRODUCTION LEDGER */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs text-slate-800">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">
-                  Piece-Rate Handwork (Dori &amp; Plastic) Production Ledger
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Daily earnings accrued per completed tag batch by artisans (Standard: ₹0.20 Dori + ₹0.10 Plastic = ₹0.30/tag)
-                </p>
-              </div>
-              <div className="flex items-center space-x-3 text-xs bg-slate-50 px-3.5 py-1.5 rounded-xl border border-slate-200">
-                <span className="text-slate-500">Total Piece Payouts:</span>
-                <span className="font-bold text-slate-900 font-mono">
-                  {formatCurrency((pieceRateLedger || []).reduce((s, it) => s + (Number(it.earnedAmount) || 0), 0))}
-                </span>
-                <span className="text-slate-300">|</span>
-                <span className="text-slate-500">Tags Finished:</span>
-                <span className="font-bold text-slate-900 font-mono">
-                  {(pieceRateLedger || []).reduce((s, it) => s + (Number(it.piecesCompleted) || 0), 0).toLocaleString()}
-                </span>
-              </div>
-            </div>
-
-            {(pieceRateLedger && pieceRateLedger.length > 0) ? (
-              <div className="overflow-x-auto mt-3">
-                <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Date</th>
-                      <th className="py-3 px-4 font-semibold">Artisan</th>
-                      <th className="py-3 px-4 font-semibold">Job / Order Ref</th>
-                      <th className="py-3 px-4 font-semibold">Pieces Assembled</th>
-                      <th className="py-3 px-4 font-semibold">Rate / Tag</th>
-                      <th className="py-3 px-4 font-mono font-semibold">Total Earned</th>
-                      <th className="py-3 px-4 text-right font-semibold">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pieceRateLedger.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="py-3.5 px-4 font-mono text-slate-500">{item.date}</td>
-                        <td className="py-3.5 px-4">
-                          <span className="font-semibold text-slate-900">{item.name}</span>
-                          <span className="block text-[10px] text-slate-400 font-mono">{item.staffId}</span>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span className="font-semibold text-slate-900">{item.jobId}</span>
-                          <span className="text-slate-500 text-[10px] ml-1.5 font-mono">({item.orderId})</span>
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-slate-900 font-mono">
-                          {Number(item.piecesCompleted || 0).toLocaleString()} tags
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-600 font-mono">
-                          ₹{Number(item.ratePerTag || 0.30).toFixed(2)}
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-slate-900 font-mono text-sm">
-                          {formatCurrency(item.earnedAmount)}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {item.status || 'Earned'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-8 text-slate-500 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200 mt-3">
-                No handwork batches completed yet. As soon as a handwork batch is finished in the production flow, piece-rate earnings will automatically post here.
-              </div>
-            )}
-          </div>
-
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* 5. STAFF LOANS & ADVANCES EMI LEDGER (PAGARBOOK MODEL) */}
@@ -2342,561 +1858,7 @@ function AttendancePayrollSection({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 6. MONTH-WISE ATTENDANCE, LATE & OVERTIME REPORTS */}
-      {/* ========================================================================= */}
-      {activeTab === 'attendance_reports' && (
-        <div className="space-y-6 animate-fade-in">
-          
-          {/* FILTER CONTROLS */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center space-x-2">
-                <label className="text-xs font-semibold text-slate-500">Report Month:</label>
-                <select
-                  value={reportMonth}
-                  onChange={(e) => setReportMonth(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 text-xs font-bold rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none"
-                >
-                  <option value="2026-11">November 2026 (Active Cycle)</option>
-                  <option value="2026-10">October 2026 (Completed)</option>
-                  <option value="2026-09">September 2026 (Completed)</option>
-                </select>
-              </div>
 
-              <div className="flex items-center space-x-2">
-                <label className="text-xs font-semibold text-slate-500">Employee:</label>
-                <select
-                  value={reportEmployeeId}
-                  onChange={(e) => setReportEmployeeId(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none"
-                >
-                  <option value="all">All Employees &amp; Karigars</option>
-                  {staffSummary.map(s => (
-                    <option key={s.staffId} value={s.staffId}>{s.name} ({s.role})</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-              >
-                🖨️ Print Monthly Report
-              </button>
-            </div>
-          </div>
-
-          {/* MONTHLY SUMMARY METRICS */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Working Days</span>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">26 Days</span>
-              <span className="text-[10px] text-slate-400 mt-1 block">{reportMonth}</span>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-xs bg-emerald-50/20">
-              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">On-Time Days</span>
-              <span className="text-2xl font-black text-emerald-700 font-mono mt-1 block">
-                {monthlyReportData.reduce((s, r) => s + r.onTimeDays, 0)} Days
-              </span>
-              <span className="text-[10px] text-emerald-600 mt-1 block">Punctual arrival</span>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-xs bg-amber-50/20">
-              <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider block">Late Arrival Marks</span>
-              <span className="text-2xl font-black text-amber-800 font-mono mt-1 block">
-                {monthlyReportData.reduce((s, r) => s + r.lateDays, 0)} Marks
-              </span>
-              <span className="text-[10px] text-amber-700 mt-1 block">&gt; 15m grace</span>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-indigo-200 shadow-xs bg-indigo-50/20">
-              <span className="text-[10px] font-bold text-indigo-900 uppercase tracking-wider block">Total Overtime Hours</span>
-              <span className="text-2xl font-black text-indigo-700 font-mono mt-1 block">
-                {monthlyReportData.reduce((s, r) => s + r.overtimeHours, 0)} hrs
-              </span>
-              <span className="text-[10px] text-indigo-600 mt-1 block">Across machines</span>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total OT Pay Earned</span>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-1 block">
-                {formatCurrency(monthlyReportData.reduce((s, r) => s + r.otEarnings, 0))}
-              </span>
-              <span className="text-[10px] text-slate-400 mt-1 block">Machine rate basis</span>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-xs bg-rose-50/20">
-              <span className="text-[10px] font-bold text-rose-800 uppercase tracking-wider block">Leaves Taken</span>
-              <span className="text-2xl font-black text-rose-700 font-mono mt-1 block">
-                {monthlyReportData.reduce((s, r) => s + r.leavesTaken, 0)} Days
-              </span>
-              <span className="text-[10px] text-rose-600 mt-1 block">Approved leaves</span>
-            </div>
-          </div>
-
-          {/* MONTHLY BREAKDOWN TABLE */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Employee-Wise Monthly Attendance &amp; Overtime Log</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Summary of attendance punctuality, shift hours worked, late marks and overtime earnings.</p>
-              </div>
-              <span className="text-xs text-slate-500 font-mono">{monthlyReportData.length} Staff members</span>
-            </div>
-
-            <div className="overflow-x-auto mt-4">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Staff Member</th>
-                    <th className="py-3 px-4 font-semibold">Shift Name</th>
-                    <th className="py-3 px-4 font-semibold">Working Days</th>
-                    <th className="py-3 px-4 font-semibold text-emerald-800">Present</th>
-                    <th className="py-3 px-4 font-semibold text-emerald-700">On-Time</th>
-                    <th className="py-3 px-4 font-semibold text-amber-800">Late Marks</th>
-                    <th className="py-3 px-4 font-semibold text-rose-700">Leaves</th>
-                    <th className="py-3 px-4 font-semibold text-indigo-700">OT Hours</th>
-                    <th className="py-3 px-4 font-semibold">Total OT Pay</th>
-                    <th className="py-3 px-4 font-semibold">Punctuality</th>
-                    <th className="py-3 px-4 text-right font-semibold">Calendar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {monthlyReportData.map(rep => (
-                    <tr key={rep.staffId} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{rep.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{rep.role} &bull; {rep.staffId}</div>
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-800">
-                        {rep.shiftName}
-                        <span className="block text-[9px] text-slate-400 font-mono">{rep.shift?.shiftType || 'Shift'}</span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono">{rep.workingDays}</td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-700">{rep.presentDays}</td>
-                      <td className="py-3.5 px-4 font-mono text-emerald-800 font-semibold">{rep.onTimeDays}</td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-amber-700">
-                        {rep.lateDays > 0 ? (
-                          <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">{rep.lateDays} Late</span>
-                        ) : (
-                          <span className="text-slate-300">0</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-rose-700">
-                        {rep.leavesTaken > 0 ? `${rep.leavesTaken} day` : '0'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-700">
-                        {rep.overtimeHours > 0 ? `${rep.overtimeHours} hrs` : '--'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                        {rep.otEarnings > 0 ? formatCurrency(rep.otEarnings) : '₹0'}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          rep.punctualityScore >= 95 ? 'bg-emerald-100 text-emerald-800' : rep.punctualityScore >= 85 ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {rep.punctualityScore}% On-Time
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setViewingStaffCalendar(rep)}
-                          className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
-                        >
-                          📅 View 31-Day Sheet
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* PAGARBOOK-STYLE 31-DAY ROSTER SHEET MODAL */}
-          {viewingStaffCalendar && (
-            <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-              <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-base">{viewingStaffCalendar.name} &mdash; 31-Day Attendance Sheet</h3>
-                    <p className="text-xs text-slate-500 font-mono">{reportMonth} &bull; {viewingStaffCalendar.role} &bull; {viewingStaffCalendar.shiftName}</p>
-                  </div>
-                  <button onClick={() => setViewingStaffCalendar(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
-                </div>
-
-                <div className="mt-4 space-y-4">
-                  {/* Legend */}
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
-                    <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">P: Present &amp; On-Time</span>
-                    <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded">L: Late Arrival</span>
-                    <span className="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">OT: Overtime Day</span>
-                    <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded">A: Leave / Absent</span>
-                    <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded">WO: Weekly Off (Sun)</span>
-                  </div>
-
-                  {/* 31-Day Grid */}
-                  <div className="grid grid-cols-7 gap-2">
-                    {Array.from({ length: 30 }, (_, i) => {
-                      const dayNum = i + 1;
-                      const isSunday = dayNum % 7 === 1; // Simulated Sunday
-                      const isLate = (dayNum === 3 && viewingStaffCalendar.lateDays > 0) || (dayNum === 14 && viewingStaffCalendar.lateDays > 1);
-                      const isOT = (dayNum === 5 || dayNum === 12 || dayNum === 19) && viewingStaffCalendar.overtimeHours > 0;
-                      const isAbsent = dayNum === 24 && viewingStaffCalendar.leavesTaken > 0;
-
-                      return (
-                        <div
-                          key={dayNum}
-                          className={`p-2 rounded-xl border text-center text-xs ${
-                            isSunday ? 'bg-slate-50 border-slate-200/60 text-slate-400' :
-                            isAbsent ? 'bg-rose-50 border-rose-200 text-rose-800' :
-                            isLate ? 'bg-amber-50 border-amber-300 text-amber-900 font-bold' :
-                            isOT ? 'bg-indigo-50 border-indigo-200 text-indigo-900 font-bold' :
-                            'bg-emerald-50/70 border-emerald-200 text-emerald-900 font-semibold'
-                          }`}
-                        >
-                          <span className="text-[10px] block opacity-60">Nov {dayNum}</span>
-                          <span className="text-sm font-bold block mt-0.5">
-                            {isSunday ? 'WO' : isAbsent ? 'A' : isLate ? 'L' : isOT ? 'OT' : 'P'}
-                          </span>
-                          <span className="text-[9px] block font-mono opacity-80">
-                            {isSunday ? 'Off' : isAbsent ? 'Leave' : isLate ? '09:25' : isOT ? '+1.5h' : '08:45'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="font-mono text-slate-600">Total Hours: {viewingStaffCalendar.totalHoursWorked} hrs | OT Pay: {formatCurrency(viewingStaffCalendar.otEarnings)}</span>
-                    <button onClick={() => setViewingStaffCalendar(null)} className="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold cursor-pointer">Close</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* 7. ANDROID APP & TERMINAL SIMULATOR */}
-      {/* ========================================================================= */}
-      {activeTab === 'mobile_punch_terminal' && (
-        <div className="space-y-6 animate-fade-in">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* LEFT (7 cols): INTERACTIVE ANDROID APP DEVICE VIEWFINDER */}
-            <div className="lg:col-span-7 flex flex-col items-center">
-              
-              {/* Smartphone Bezel Container */}
-              <div className="w-full max-w-[400px] bg-slate-900 rounded-[44px] p-4 shadow-2xl border-4 border-slate-800 text-slate-100 relative">
-                
-                {/* Speaker Grill & Selfie Cam */}
-                <div className="w-24 h-4 bg-slate-800 rounded-full mx-auto mb-3 flex items-center justify-center">
-                  <div className="w-2.5 h-2.5 rounded-full bg-slate-700"></div>
-                </div>
-
-                {/* In-App Status Bar */}
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 px-3 pb-2 border-b border-slate-800">
-                  <span>09:41 AM</span>
-                  <div className="flex items-center space-x-1.5">
-                    <span>📶 5G</span>
-                    <span>📍 GPS OK</span>
-                    <span>🔋 94%</span>
-                  </div>
-                </div>
-
-                {/* App Screen Content */}
-                <div className="bg-slate-950 rounded-[32px] p-4 min-h-[580px] flex flex-col justify-between mt-2 border border-slate-800/80">
-                  
-                  {/* App Header */}
-                  <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                      <div>
-                        <span className="text-[9px] uppercase tracking-wider text-emerald-400 font-bold">uBMS Mobile &bull; Floor Terminal</span>
-                        <h4 className="text-sm font-bold text-white">Karigar &amp; Staff Suite</h4>
-                      </div>
-                      <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
-                        v1.3 Live
-                      </span>
-                    </div>
-
-                    {/* Mode Switcher Tabs Inside Android App */}
-                    <div className="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl mt-3 text-[11px] font-medium text-center">
-                      <button
-                        onClick={() => { setTerminalTab('facescan'); setScanState('idle'); }}
-                        className={`py-1.5 rounded-lg transition-all cursor-pointer ${terminalTab === 'facescan' ? 'bg-slate-800 text-emerald-400 font-bold shadow-xs' : 'text-slate-400'}`}
-                      >
-                        📷 Face Scan
-                      </button>
-                      <button
-                        onClick={() => { setTerminalTab('geofence'); setScanState('idle'); }}
-                        className={`py-1.5 rounded-lg transition-all cursor-pointer ${terminalTab === 'geofence' ? 'bg-slate-800 text-emerald-400 font-bold shadow-xs' : 'text-slate-400'}`}
-                      >
-                        📍 Geofence
-                      </button>
-                      <button
-                        onClick={() => { setTerminalTab('jobmove'); setScanState('idle'); }}
-                        className={`py-1.5 rounded-lg transition-all cursor-pointer ${terminalTab === 'jobmove' ? 'bg-slate-800 text-emerald-400 font-bold shadow-xs' : 'text-slate-400'}`}
-                      >
-                        📦 Move Job
-                      </button>
-                    </div>
-
-                    {/* Select Active Testing Staff Member */}
-                    <div className="mt-3">
-                      <label className="text-[10px] text-slate-400 block mb-1">Simulated User Profile:</label>
-                      <select
-                        value={selectedMobileStaffId}
-                        onChange={(e) => { setSelectedMobileStaffId(e.target.value); setScanState('idle'); }}
-                        className="w-full bg-slate-900 border border-slate-800 text-xs text-white rounded-xl px-2.5 py-1.5 focus:outline-none"
-                      >
-                        {staffSummary.map(s => (
-                          <option key={s.staffId} value={s.staffId}>
-                            {s.name} ({s.role} &bull; {s.employeeType || 'Staff'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* ACTIVE TAB 1: FACE SCAN TERMINAL */}
-                  {terminalTab === 'facescan' && (
-                    <div className="my-auto py-2 flex flex-col items-center">
-                      <div className="w-52 h-52 rounded-3xl border-2 border-dashed border-emerald-500/80 bg-slate-900/60 relative flex flex-col items-center justify-center overflow-hidden shadow-inner">
-                        <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse top-1/2 -translate-y-1/2"></div>
-                        <svg className="w-24 h-24 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-                          <path d="M12 2a5 5 0 0 0-5 5v3a5 5 0 0 0 10 0V7a5 5 0 0 0-5-5z" />
-                          <path d="M19 14v1a7 7 0 0 1-14 0v-1" />
-                          <line x1="12" y1="19" x2="12" y2="22" />
-                        </svg>
-                        <div className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-emerald-400"></div>
-                        <div className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-emerald-400"></div>
-                        <div className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-emerald-400"></div>
-                        <div className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-emerald-400"></div>
-                        <div className="absolute bottom-2 bg-emerald-950/90 border border-emerald-500 text-emerald-300 text-[10px] font-mono px-2 py-0.5 rounded-full">
-                          99.4% Match Verified
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const activeUser = staffSummary.find(s => s.staffId === selectedMobileStaffId) || staffSummary[0];
-                        return (
-                          <div className="w-full mt-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-center">
-                            <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Identified Employee</span>
-                            <div className="text-sm font-bold text-white mt-0.5">{activeUser?.name}</div>
-                            <div className="text-[11px] text-slate-400 font-mono">{activeUser?.role} &bull; {activeUser?.shiftName}</div>
-                            <div className="text-[10px] text-slate-500 mt-1">Liveness: Passive Blink Verified &bull; Latency 240ms</div>
-                          </div>
-                        );
-                      })()}
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleSimulateMobilePunch(selectedMobileStaffId, 'Face Scan (Android App)');
-                          setScanState('punched');
-                        }}
-                        className="w-full mt-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-3 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
-                      >
-                        <span>📷</span>
-                        <span>{scanState === 'punched' ? '✓ Punch Recorded Live!' : 'Confirm & Auto-Punch In/Out'}</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* ACTIVE TAB 2: GEOFENCE / LOCATION TERMINAL */}
-                  {terminalTab === 'geofence' && (
-                    <div className="my-auto py-2 flex flex-col items-center text-center">
-                      <div className="w-48 h-48 rounded-full border border-blue-500/40 bg-slate-900/40 relative flex items-center justify-center">
-                        <div className="w-36 h-36 rounded-full border border-blue-500/30"></div>
-                        <div className="w-24 h-24 rounded-full border border-blue-500/20"></div>
-                        <div className="w-4 h-4 rounded-full bg-blue-500 animate-ping"></div>
-                        <div className="w-3 h-3 rounded-full bg-blue-400 absolute"></div>
-                        <div className="absolute top-3 text-[9px] font-mono text-blue-400">FACTORY GEOFENCE (50m)</div>
-                      </div>
-
-                      <div className="w-full mt-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-left">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-400">Current Position:</span>
-                          <span className="font-bold text-emerald-400 font-mono">18m from Unit 1 Gate</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs mt-1">
-                          <span className="text-slate-400">Factory Wi-Fi BSSID:</span>
-                          <span className="font-mono text-white text-[11px]">UBMS_FACTORY_5G (Matched)</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs mt-1">
-                          <span className="text-slate-400">Mock Location Check:</span>
-                          <span className="text-emerald-400 text-[11px] font-bold">Passed (Zero Spoofing)</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleSimulateMobilePunch(selectedMobileStaffId, 'Location / Geofence');
-                          setScanState('punched');
-                        }}
-                        className="w-full mt-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
-                      >
-                        <span>📍</span>
-                        <span>{scanState === 'punched' ? '✓ Punch Recorded Live!' : 'Mark Attendance (Within Geofence)'}</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* ACTIVE TAB 3: KARIGAR JOB MOVING SCANNER */}
-                  {terminalTab === 'jobmove' && (
-                    <div className="my-auto py-2 flex flex-col justify-between">
-                      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-left">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] bg-amber-500 text-slate-950 font-bold px-2 py-0.5 rounded">Karigar Studio</span>
-                          <span className="text-[11px] font-mono text-slate-300">Job: JO_01_P1</span>
-                        </div>
-
-                        <div className="mt-2.5 space-y-1">
-                          <div className="text-xs font-bold text-white">Order: MGC01 &bull; MG Creation</div>
-                          <div className="text-[11px] text-slate-400">Item: 350 GSM Art Card Luxury Hangtag</div>
-                          <div className="text-[11px] text-emerald-400">Current Stage: 4. Handwork &amp; Assembly</div>
-                        </div>
-
-                        <div className="mt-3 pt-3 border-t border-slate-800">
-                          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                            Enter Completed Tags (Pieces):
-                          </label>
-                          <div className="flex items-center space-x-2">
-                            <input
-                              type="number"
-                              value={jobMovePieces}
-                              onChange={(e) => setJobMovePieces(e.target.value)}
-                              className="bg-slate-950 border border-slate-700 text-white font-mono text-sm rounded-xl px-3 py-2 w-full focus:outline-none"
-                            />
-                            <span className="text-xs text-slate-400">pcs</span>
-                          </div>
-                          <div className="flex items-center justify-between mt-2 text-xs">
-                            <span className="text-slate-400">Piece Rate (@ ₹0.30/tag):</span>
-                            <span className="font-bold text-emerald-400 font-mono text-sm">
-                              {formatCurrency((Number(jobMovePieces) || 0) * 0.30)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const pieces = Number(jobMovePieces) || 0;
-                          const earned = pieces * 0.30;
-                          const activeUser = staffSummary.find(s => s.staffId === selectedMobileStaffId) || staffSummary[0];
-
-                          const newLedgerItem = {
-                            date: selectedDate,
-                            jobId: 'JO_01_P1',
-                            orderId: 'MGC01',
-                            staffId: activeUser.staffId,
-                            name: activeUser.name,
-                            piecesCompleted: pieces,
-                            ratePerTag: 0.30,
-                            earnedAmount: earned,
-                            status: 'Earned'
-                          };
-
-                          const updatedSummary = staffSummary.map(s => s.staffId === activeUser.staffId ? {
-                            ...s,
-                            netPayable: (s.netPayable || 0) + earned,
-                            bonus: (s.bonus || 0) + earned
-                          } : s);
-
-                          onUpdatePayroll({
-                            ...payroll,
-                            staffSummary: updatedSummary,
-                            pieceRateLedger: [newLedgerItem, ...pieceRateLedger],
-                            loans
-                          });
-
-                          showLocalToast(`Job JO_01_P1 moved! Credited ${formatCurrency(earned)} to ${activeUser.name}'s payroll!`);
-                        }}
-                        className="w-full mt-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-3 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center space-x-2 cursor-pointer"
-                      >
-                        <span>✓</span>
-                        <span>Complete Batch &amp; Credit My Payroll</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Bottom Home Indicator */}
-                  <div className="w-28 h-1 bg-slate-700 rounded-full mx-auto mt-3"></div>
-
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT (5 cols): EXPERT ARCHITECTURAL RECOMMENDATION & ANALYSIS */}
-            <div className="lg:col-span-5 space-y-4">
-              
-              <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-                <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
-                  Technical Architecture
-                </span>
-                <h3 className="text-base font-bold text-slate-900 mt-2">
-                  Face Scan vs. Location-Based Punch: The Best Approach
-                </h3>
-                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                  Here is an honest, production-tested engineering evaluation of biometric face recognition vs. location geofencing for manufacturing units and karigars:
-                </p>
-
-                <div className="space-y-3 mt-4 text-xs">
-                  
-                  {/* Face Scan Analysis */}
-                  <div className="border border-emerald-200/90 bg-emerald-50/30 p-3.5 rounded-xl">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-emerald-900">★ 1. Face Scan (Your Favorite &amp; Recommended)</span>
-                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Best Choice</span>
-                    </div>
-                    <ul className="list-disc pl-4 mt-2 space-y-1 text-slate-700">
-                      <li><strong>Hands-Free &amp; Karigar Friendly</strong>: Karigars handling glue, ink, and dori cords have soiled fingertips where fingerprint scanners fail. Face scan is 100% contactless.</li>
-                      <li><strong>Zero Buddy-Punching</strong>: Impossible for one worker to punch in for another.</li>
-                      <li><strong>On-Device Machine Learning</strong>: Uses Google ML Kit Face Detection + TensorFlow Lite MobileFaceNet running fully offline on the Android device in under 300ms without internet delays.</li>
-                    </ul>
-                  </div>
-
-                  {/* Location Analysis */}
-                  <div className="border border-slate-200 bg-slate-50/50 p-3.5 rounded-xl">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900">2. Location / Geofence Only</span>
-                      <span className="text-[10px] bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded">Fallback</span>
-                    </div>
-                    <ul className="list-disc pl-4 mt-2 space-y-1 text-slate-600">
-                      <li><strong>Weakness in Industrial Sheds</strong>: Metal roofs and RCC factory structures cause severe GPS signal attenuation and drift (accuracy drops from 5m to 80m).</li>
-                      <li><strong>Vulnerable to Spoofing</strong>: Android mock-location apps can spoof coordinates unless developer mode checks are strictly enforced.</li>
-                      <li><strong>Solution if used</strong>: Pair GPS with <em>Factory Wi-Fi BSSID (Router MAC)</em> verification as demonstrated in the simulator.</li>
-                    </ul>
-                  </div>
-
-                  {/* Unified Karigar App Recommendation */}
-                  <div className="border border-indigo-200 bg-indigo-50/30 p-3.5 rounded-xl">
-                    <span className="font-bold text-indigo-950">★ The Unified App Strategy:</span>
-                    <p className="mt-1 text-slate-700 leading-relaxed">
-                      Deploy <strong>One Single Android App</strong> with role-adaptive permissions:
-                    </p>
-                    <ol className="list-decimal pl-4 mt-1.5 space-y-1 text-slate-700">
-                      <li><strong>Factory Gate / Shop Floor Terminal</strong>: A single mounted Android tablet (e.g. ₹10,000 Samsung Tab A8) at the entrance handles fast kiosk face scans for all employees as they enter.</li>
-                      <li><strong>Karigar Floor Mode</strong>: Sumit and artisans open the app on floor phones to scan Job QR codes (`JO_01_P1`), move work across stations, and track live piece-rate earnings.</li>
-                    </ol>
-                  </div>
-
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* 8. GLOBAL 'ENROLL NEW STAFF MEMBER' MODAL */}

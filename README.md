@@ -41,10 +41,10 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Dispatch** | Queue of ready orders; carrier, LR no., packages, quantity sent; mark delivered |
 | **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
-| **Attendance & Payroll** | **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
+| **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
 | **My Work** | Every staff member: own punches, attendance and pay |
 | **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, backup |
-| **Staff app** (`/staff`) | Phone app: scan QR to punch, my pay (this and last month), production and handwork entries |
+| **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, production and handwork entries |
 | **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
 | **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
 
@@ -121,6 +121,18 @@ Set in **Attendance & Payroll → Payroll Rules & Holidays** (owner only):
 
 Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a 30-day month with an 8-hour shift = ₹125/hour). The same rate is used for labour in the production costing register.
 
+| Sandwich rule | **off** by default; when switched on, a Sunday/holiday is not paid if the person is absent on the working day before and after it |
+
+**Salary changes** are entered in Employees → Salary history with the date they start. Days before that date keep the old salary, so a raise from the 16th is paid half-and-half that month. Approved months are never changed.
+
+**Leave:** leave types and yearly quotas (default Paid leave 12, Sick leave 6, Leave without pay unlimited; year April–March) are set in Leave & Requests. Someone who joins during the year gets the quota for the remaining months. Staff ask for leave from their phone and HR approves it; approved leave is marked on attendance automatically.
+
+**Forgotten OUT punch:** staff see a reminder in the phone app (and on the gate kiosk the next morning) and can send the time to HR; HR approves it with one tap.
+
+**Full & final settlement** (Employees → person → Full & final): wages from the last paid month up to the last working day, optional pay for unused paid leave, other additions or deductions, minus the whole loan balance and open advances. Confirming disables the login, deletes face data, closes loans, leaves the person out of later payroll, posts the payment to the accounts, and prints a settlement letter.
+
+**Change History** shows every change to attendance, salaries, leave, overtime, advances and payroll months, with who made it and when (including changes made on the older attendance screens).
+
 **Closing a month:** Monthly Payroll → fix missed punches → approve overtime → *Approve & lock month* (attendance for that month is then locked) → *Mark salaries paid*. Advances and EMIs are recovered, the payment goes into the cash/bank book, and payslips show as paid on staff phones. Only the owner can reopen an approved month, and only before anything is paid.
 
 ### Payroll reports
@@ -157,6 +169,8 @@ Node.js server (server/)  ── auth.js      logins, sessions, password hashing
                           ── payroll.js   QR punch, attendance register
                           ── payrollEngine.js day-by-day attendance, pay rules, month approve/pay
                           ── face.js      face registration, kiosk punch, snapshots, report
+                          ── hr.js        employee profiles, salary history, leave, corrections, change history
+                          ── settlement.js full & final settlement
    │
    ▼
 SQLite database (server-data/ubms.db) — one row per record, writes in transactions
@@ -188,6 +202,8 @@ Ubms/
 │       ├── AccountingModule.js     Accounting screens
 │       ├── AdminSettings.js        Users & access, company & rates, QR setup, My Work
 │       ├── PayrollModule.js        Monthly payroll, overtime, advances, rules, face registration & report
+│       ├── PayrollReports.js       Payroll reports
+│       ├── HrModule.js             Employees, leave & requests, change history, my leave
 │       ├── AdminPortal.js          Orders, billing, stock, payroll screens
 │       ├── CustomerPortal.js       Customer portal
 │       └── …                       Header, sidebar, dashboard, cropper, invoice print

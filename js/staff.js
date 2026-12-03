@@ -190,6 +190,12 @@
     const next = s.nextPunch;
     const nodes = [];
     if (state.flash) { nodes.push(state.flash); state.flash = null; }
+    if (s.missedPunches && s.missedPunches.length) {
+      nodes.push(h('div', { class: 'msg warn' },
+        `You forgot to punch OUT on ${s.missedPunches.map(m => dateStr(m.date)).join(', ')}.`,
+        h('div', { style: 'height:8px' }),
+        h('button', { class: 'btn', onclick: () => correctionView(s.missedPunches[0]) }, 'Tell HR the time')));
+    }
     nodes.push(h('div', { class: 'card' },
       h('div', { class: 'row between' }, h('h1', {}, 'Today'), h('span', { class: 'muted' }, new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }))),
       s.punches.length
@@ -249,7 +255,7 @@
         ))),
       h('div', { class: 'card' }, h('h2', {}, 'Days'),
         days.length ? h('table', {}, h('tbody', {}, days.map(d => h('tr', {},
-          h('td', {}, dateStr(d.date)), h('td', {}, DAY_LABEL[d.kind] + (d.lateMinutes ? ` • ${d.lateMinutes}m late` : '')),
+          h('td', {}, dateStr(d.date)), h('td', {}, (d.sandwich ? 'Weekly off (unpaid)' : DAY_LABEL[d.kind]) + (d.lateMinutes ? ` • ${d.lateMinutes}m late` : '')),
           h('td', {}, d.checkIn ? `${d.checkIn} → ${d.checkOut || '—'}` : ''), h('td', { class: 'r' }, d.workedMinutes ? hm(d.workedMinutes) : '')))))
           : h('p', { class: 'muted' }, 'No attendance yet.'))
     );
@@ -352,6 +358,68 @@
     ));
   }
 
+  // ---------------------------------------------------------------- leave
+  async function leaveTab() {
+    const d = await api('GET', '/api/me/leave');
+    const nodes = [];
+    if (state.flash) { nodes.push(state.flash); state.flash = null; }
+    nodes.push(h('div', { class: 'card' }, h('h1', {}, 'My leave'), h('p', { class: 'muted' }, `Leave year ${d.balances.year.label}`),
+      h('div', { class: 'grid2', style: 'margin-top:10px' }, d.balances.types.map(t =>
+        h('div', { class: 'stat' }, h('span', { class: 'muted' }, t.name), h('b', {}, t.left === null ? `${t.used} used` : `${t.left} left`),
+          t.pending ? h('span', { class: 'muted' }, ` ${t.pending} asked`) : null)))));
+    const type = h('select', { id: 'lt' }, d.types.map(t => h('option', { value: t.key }, t.name)));
+    const today = localInput().slice(0, 10);
+    const from = h('input', { type: 'date', id: 'lf', value: today });
+    const to = h('input', { type: 'date', id: 'lto', value: today });
+    const reason = h('input', { id: 'lr', placeholder: 'Reason' });
+    const err = h('div');
+    nodes.push(h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('POST', '/api/me/leave', { type: type.value, from: from.value, to: to.value || from.value, reason: reason.value });
+        state.flash = message('ok', `Request sent for ${r.days} day(s). HR will approve it.`);
+        leaveTab();
+      } catch (ex) { err.replaceChildren(message('err', ex.message)); }
+    } },
+      h('h2', {}, 'Ask for leave'), err,
+      h('label', { for: 'lt' }, 'Type'), type,
+      h('div', { class: 'grid2' }, h('div', {}, h('label', { for: 'lf' }, 'From'), from), h('div', {}, h('label', { for: 'lto' }, 'To'), to)),
+      h('label', { for: 'lr' }, 'Reason'), reason,
+      h('div', { style: 'height:12px' }), h('button', { class: 'big-btn', type: 'submit' }, 'Send request')));
+    const all = [...d.requests.leave.map(r => ({ ...r, kind: 'leave' })), ...d.requests.corrections.map(r => ({ ...r, kind: 'corr' }))]
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, 15);
+    nodes.push(h('div', { class: 'card' }, h('h2', {}, 'My requests'),
+      all.length ? h('div', { class: 'list' }, all.map(r => h('div', {},
+        h('div', { class: 'row between' },
+          h('b', {}, r.kind === 'leave' ? `${r.typeName} • ${r.days} day(s)` : `Punch fix • ${dateStr(r.date)}`),
+          h('span', { class: `pill ${r.status === 'approved' ? 'in' : 'out'}` }, r.status)),
+        h('div', { class: 'muted' }, r.kind === 'leave' ? `${dateStr(r.from)}${r.to !== r.from ? ` – ${dateStr(r.to)}` : ''}` : `${r.checkIn ? `IN ${r.checkIn} ` : ''}${r.checkOut ? `OUT ${r.checkOut}` : ''}`),
+        r.decisionNote ? h('div', { class: 'muted' }, r.decisionNote) : null,
+        r.kind === 'leave' && r.status === 'pending' ? h('button', { class: 'btn', style: 'margin-top:6px', onclick: async () => { await api('POST', `/api/me/leave/${r.id}/cancel`, {}); leaveTab(); } }, 'Cancel') : null
+      ))) : h('p', { class: 'muted' }, 'No requests yet.')));
+    render(...nodes);
+  }
+
+  function correctionView(missed) {
+    const out = h('input', { type: 'time', id: 'co' });
+    const reason = h('input', { id: 'cr', placeholder: 'e.g. Phone battery was dead' });
+    const err = h('div');
+    render(h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        await api('POST', '/api/me/correction', { date: missed.date, checkOut: out.value, reason: reason.value });
+        state.flash = message('ok', 'Sent to HR. Your attendance will be corrected once approved.');
+        state.tab = 'punch'; show();
+      } catch (ex) { err.replaceChildren(message('err', ex.message)); }
+    } },
+      h('h1', {}, `Forgot to punch OUT`), h('p', { class: 'muted' }, `${dateStr(missed.date)} • you punched IN at ${missed.checkIn}`), err,
+      h('label', { for: 'co' }, 'What time did you leave?'), out,
+      h('label', { for: 'cr' }, 'Reason'), reason,
+      h('div', { style: 'height:12px' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: show }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'Send to HR'))));
+    out.focus();
+  }
+
   // ------------------------------------------------------------- account
   function accountTab() {
     render(h('div', { class: 'card' },
@@ -368,6 +436,7 @@
   const TABS = [
     { key: 'punch', label: 'Punch', show: () => can('self.punch'), view: punchTab },
     { key: 'pay', label: 'My pay', show: () => can('self.payroll'), view: () => payTab() },
+    { key: 'leave', label: 'Leave', show: () => can('self.payroll'), view: leaveTab },
     { key: 'work', label: 'Work', show: () => can('production.update') || can('handwork.update') || can('self.payroll'), view: workTab },
     { key: 'me', label: 'Account', show: () => true, view: accountTab }
   ];

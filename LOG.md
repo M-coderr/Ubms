@@ -4,6 +4,23 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.3
+
+### 👥 Employees, leave and settlement
+- **Employees** screen: joining date, phone, department, shift, bank account (IFSC checked) and UPI; **salary history** with effective dates — the payroll engine now pays every day at the salary in force that day (a raise from the 16th is paid half-and-half; switching daily ↔ monthly works mid-month). Production costing uses the same dated hourly rate.
+- **Leave management**: leave types and yearly quotas (Paid 12, Sick 6, LWP unlimited by default; April–March year), pro-rated for people who join during the year; staff request leave from their phone; HR approves/rejects (with reason) or enters leave directly; approved leave is written to attendance; balances per person.
+- **Punch corrections**: staff who forgot to punch OUT see a reminder in the phone app and on the kiosk the next morning, send the time to HR, and HR approves with one tap.
+- **Full & final settlement**: wages from the last paid month to the last working day, optional leave encashment, additions/deductions, whole loan balance and advances recovered; confirming disables the login, deletes face data, closes loans, excludes the person from later payroll, posts to the cash/bank book and P&L; printable settlement letter.
+- **Change History**: every change to attendance, salaries, leave, OT, advances, payroll months and settlements, including edits made on the older attendance screens.
+- **Sandwich rule** setting (off by default).
+
+### 🧹 Clean-up
+- Removed from the old attendance screens: salary "Disburse" buttons and pending-payroll queue (they bypassed Monthly Payroll and the accounts), Payroll & Compensation register, old Monthly Reports, Android app simulator, duplicate tab bar and the "Add New Employee" form (now in Users & Access with login). The attendance dashboard now counts **today only** (it counted every day ever recorded).
+- Offline stylesheet rebuilt for the new screens.
+- `server/tests/hr.test.js` (7 tests); 36 tests in total.
+
+---
+
 ## [2026-12-03] — Version 4.2
 
 ### 📊 Payroll reports

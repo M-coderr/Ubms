@@ -14,6 +14,8 @@ const acct = require('./accounting');
 const pay = require('./payroll');
 const engine = require('./payrollEngine');
 const face = require('./face');
+const hr = require('./hr');
+const settlement = require('./settlement');
 const { ROLES, PERMISSIONS, can, permissionsFor } = require('./roles');
 
 const { httpError } = auth;
@@ -264,6 +266,15 @@ function saveSettings(ctx, id, body) {
       next.list = (body.list || []).filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h.date)).map(h => ({ date: h.date, name: String(h.name || 'Holiday').slice(0, 60) }))
         .sort((a, b) => a.date.localeCompare(b.date));
     }
+    if (id === 'leave_policy') {
+      next.yearStartMonth = [1, 4].includes(Number(body.yearStartMonth)) ? Number(body.yearStartMonth) : (current.yearStartMonth || 4);
+      next.types = (body.types || current.types || []).filter(t => t && t.key && t.name).map(t => ({
+        key: String(t.key).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), name: String(t.name).slice(0, 40), paid: !!t.paid,
+        perYear: t.perYear === null || t.perYear === '' || t.perYear === undefined ? null : Math.max(0, Number(t.perYear) || 0), encash: !!t.encash,
+      }));
+      if (!next.types.length) throw httpError(400, 'Keep at least one leave type');
+      if (new Set(next.types.map(t => t.key)).size !== next.types.length) throw httpError(400, 'Leave type codes must be different');
+    }
     if (id === 'face') {
       next.matchThreshold = Math.min(0.6, Math.max(0.3, Number(next.matchThreshold) || 0.45));
       next.minMargin = Math.min(0.3, Math.max(0, Number(next.minMargin) || 0));
@@ -393,6 +404,8 @@ route('GET', '/api/me/summary', async (req, res, { ctx }) => {
     attendance: db.get('payroll.dailyAttendance', `${today}|${ctx.profileId}`),
     months: [month, pay.prevMonth(month)],
     handwork: db.find('handwork_logs', l => l.karigarId === ctx.profileId && l.date.startsWith(month)),
+    missedPunches: hr.missedPunches(ctx.profileId),
+    pendingRequests: db.find('leave_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length + db.find('attendance_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length,
     sites: (wf.getSetting('punch').sites || []).map(s => ({ id: s.id, name: s.name })),
   });
 });
@@ -441,6 +454,36 @@ route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
 route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
 route('POST', '/api/payroll/advances', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.giveAdvance(ctx, body)); });
 
+// --- employees, leave, staff requests, settlement, history ------------------------
+route('GET', '/api/hr/employees', async (req, res, { ctx }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, { employees: hr.employees(), policy: hr.policy() }); });
+route('POST', '/api/hr/profile', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.updateProfile(ctx, body)); });
+route('POST', '/api/hr/salary', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, { history: hr.changeSalary(ctx, body) }); });
+route('POST', '/api/hr/salary/remove', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, { history: hr.removeSalaryChange(ctx, body.staffId, body.from) }); });
+route('GET', '/api/hr/requests', async (req, res, { ctx }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, hr.requestsView()); });
+route('GET', '/api/hr/leave-balances', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  const date = url.searchParams.get('date') || pay.localDate();
+  send(res, 200, { year: hr.leaveYear(date), people: hr.employees().filter(e => e.active).map(e => ({ staffId: e.staffId, name: e.name, ...hr.leaveBalances(e.staffId, date) })) });
+});
+route('POST', '/api/hr/leave', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.requestLeave(ctx, body, { forStaff: true })); });
+route('POST', '/api/hr/leave/:id/decide', async (req, res, { ctx, body, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.decideLeave(ctx, params.id, body)); });
+route('POST', '/api/hr/leave/:id/cancel', async (req, res, { ctx, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.cancelLeave(ctx, params.id, { asHr: true })); });
+route('POST', '/api/hr/correction/:id/decide', async (req, res, { ctx, body, params }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, hr.decideCorrection(ctx, params.id, body)); });
+route('POST', '/api/hr/settlement/preview', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, settlement.compute(body.staffId, body.lastDay, body)); });
+route('POST', '/api/hr/settlement', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, settlement.confirm(ctx, body)); });
+route('GET', '/api/hr/history', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'payroll.view');
+  send(res, 200, { entries: hr.history({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), staffId: url.searchParams.get('staffId') || null }) });
+});
+// staff themselves
+route('GET', '/api/me/leave', async (req, res, { ctx }) => {
+  requireStaff(ctx, 'self.payroll');
+  send(res, 200, { balances: hr.leaveBalances(ctx.profileId), types: hr.policy().types, requests: hr.requestsView(ctx.profileId), missedPunches: hr.missedPunches(ctx.profileId) });
+});
+route('POST', '/api/me/leave', async (req, res, { ctx, body }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.requestLeave(ctx, body)); });
+route('POST', '/api/me/leave/:id/cancel', async (req, res, { ctx, params }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.cancelLeave(ctx, params.id, { asHr: false })); });
+route('POST', '/api/me/correction', async (req, res, { ctx, body }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.requestCorrection(ctx, body)); });
+
 // --- face punch ---------------------------------------------------------------
 route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face') }); });
 route('POST', '/api/face/enroll', async (req, res, { ctx, body }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, face.enroll(ctx, body)); });
@@ -473,7 +516,7 @@ route('GET', '/api/settings', async (req, res, { ctx }) => {
 route('POST', '/api/settings/:id', async (req, res, { ctx, body, params }) => {
   const id = params.id;
   if (id === 'accounts_opening') requireStaff(ctx, 'accounting.manage');
-  else if (id === 'holidays') requireStaff(ctx, 'payroll.manage', 'settings.manage');
+  else if (id === 'holidays' || id === 'leave_policy') requireStaff(ctx, 'payroll.manage', 'settings.manage');
   else requireStaff(ctx, 'settings.manage');
   const saved = saveSettings(ctx, id, body);
   send(res, 200, id === 'punch' ? { ...saved, sites: saved.sites.map(({ secret, ...x }) => x) } : saved);

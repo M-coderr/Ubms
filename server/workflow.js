@@ -49,9 +49,20 @@ const DEFAULT_SETTINGS = {
     missedPunch: 'hr_fix',       // month cannot be approved until fixed
     emiMaxPercent: 50,           // loan EMI never more than this share of pay
     dailyPaidHolidays: false,    // daily-wage staff paid for holidays?
+    sandwichRule: false,         // weekly off unpaid when absent on the working days both sides
+    sandwichHolidays: true,      // apply the sandwich rule to holidays too
   },
   holidays: {
     id: 'holidays', list: [],    // [{ date: 'YYYY-MM-DD', name: 'Diwali' }]
+  },
+  leave_policy: {
+    id: 'leave_policy',
+    yearStartMonth: 4,           // leave year: 4 = April–March, 1 = January–December
+    types: [
+      { key: 'PL', name: 'Paid leave', paid: true, perYear: 12, encash: true },
+      { key: 'SL', name: 'Sick leave', paid: true, perYear: 6, encash: false },
+      { key: 'LWP', name: 'Leave without pay', paid: false, perYear: null, encash: false },
+    ],
   },
   face: {
     id: 'face', enabled: true,

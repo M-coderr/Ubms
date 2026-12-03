@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `claude/sharp-maxwell-5t0ixr` (to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.2  
+**Version**: 4.3  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -54,6 +54,11 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
 | **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
 | | Month close | ✅ Complete | Missed-punch fixes required, approve & lock, mark paid, advances + loan EMIs (max 50%) recovered, cash book posting, payslips |
+| | Employees & salary history (v4.3) | ✅ Complete | Joining date, bank/UPI, effective-dated salary changes paid day by day |
+| | Leave & staff requests (v4.3) | ✅ Complete | Quotas pro-rated for joiners, phone requests, HR approval, punch corrections, missed-punch reminders |
+| | Full & final settlement (v4.3) | ✅ Complete | Wages to last day, leave encashment, loan/advance recovery, login and face closed, letter |
+| | Change history (v4.3) | ✅ Complete | All payroll-related changes with who/when |
+| | Sandwich rule (v4.3) | ✅ Complete | Setting, off by default |
 | | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
 | | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
 | **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; QR scan punch; my pay (this & last month); production and handwork entries |
@@ -104,6 +109,11 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.3 — December 3, 2026
+- Employees screen (profile, bank/UPI, salary history), leave management, punch corrections and reminders, full & final settlement, change history, sandwich-rule setting.
+- Old payroll UI removed; attendance dashboard now shows today only.
+- 36 automated tests.
 
 ### Version 4.2 — December 3, 2026
 - Payroll Reports: employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary (CSV and print/PDF). Replaces the old Monthly Reports tab.
@@ -412,4 +422,5 @@ Orders move between stages automatically; customers see only the current stage; 
 - [ ] **Move to a cloud server** with a fixed domain once the office trial is done.
 - [ ] **Face kiosk trial week**: register staff, compare Face Punch Report numbers, tune strictness.
 - [ ] **Old fingerprint machine**: identify model; connect if it is a ZKTeco-type device.
-- [ ] **Legacy disbursal buttons** on the old attendance dashboard still mark salary "Paid" without going through Monthly Payroll; remove once the new flow is in use.
+- [x] **Legacy disbursal buttons** removed (v4.3), along with the old payroll register, monthly reports, Android simulator and duplicate tab bar.
+- [ ] **Parallel run**: calculate one month in uBMS next to the current method and compare person by person.

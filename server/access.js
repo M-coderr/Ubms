@@ -50,6 +50,9 @@ const POLICY = {
   advances:          { read: ['payroll.view'], write: [] },
   faces:             { read: [], write: [] },        // only through /api/face/*
   punch_photos:      { read: [], write: [] },
+  leave_requests:    { read: ['payroll.view'], write: [] },
+  attendance_requests: { read: ['payroll.view'], write: [] },
+  settlements:       { read: ['payroll.view'], write: [] },
 };
 
 function staffCan(ctx, list) {
@@ -229,6 +232,10 @@ function applySync(ctx, changes, afterWrite) {
           if (before && JSON.stringify(before) === JSON.stringify(after)) continue;
           guard(ctx, coll, before, after);
           db.put(coll, after, ctx.username);
+          if (coll.startsWith('payroll.')) {
+            const sid = after.staffId || (String(id).includes('|') ? String(id).split('|')[1] : null);
+            db.audit(ctx.username, 'sync', coll, id, { staffId: sid, by: ctx.name, changed: changedKeys(before, after).slice(0, 12) });
+          }
           touched.push({ coll, id, before, after });
         } catch (e) {
           rejected.push({ coll, id: up.id, status: e.status || 500, reason: e.message });

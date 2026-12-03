@@ -116,7 +116,8 @@ function kioskPunch(ctx, body) {
   if (snapshot && s.saveSnapshot !== false) {
     db.tx(() => db.put('punch_photos', { id: res.punch.id, staffId: member.id, at: res.punch.at, image: snapshot }, ctx.username));
   }
-  return { type: res.punch.type, at: res.punch.at, name: member.name, staffId: member.id, punchId: res.punch.id };
+  const missed = res.punch.type === 'in' ? require('./hr').missedPunches(member.id) : [];
+  return { type: res.punch.type, at: res.punch.at, name: member.name, staffId: member.id, punchId: res.punch.id, missedOut: missed.map(m => m.date) };
 }
 
 // Count recognition failures per day for the report (no photos kept).
