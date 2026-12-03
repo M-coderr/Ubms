@@ -1,0 +1,218 @@
+// Gate face-punch kiosk. Look at the tablet → recognised → blink or turn the
+// head → punched IN/OUT. Recognition runs on the tablet (js/faceEngine.js).
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const F = window.uBMSFace;
+  const state = {
+    people: [], settings: null, stream: null, busy: false,
+    candidate: null,      // { staffId, frames, firstSeen, liveness }
+    faceSince: null, unrecognisedSent: false, failedEpisodes: [],
+    cooldown: new Map(),  // staffId → time until which the person is ignored
+    lastFrameMs: 0,
+  };
+
+  async function api(method, url, body) {
+    const res = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Ubms': '1' }, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) { const e = new Error((data && data.error) || `Error ${res.status}`); e.status = res.status; throw e; }
+    return data;
+  }
+
+  // ------------------------------------------------------------------ login
+  function showLogin(msg) {
+    $('stage').classList.add('hidden');
+    const box = $('login');
+    box.classList.remove('hidden');
+    box.replaceChildren();
+    const form = document.createElement('form');
+    const h = document.createElement('h2'); h.textContent = 'Gate tablet sign-in';
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = 'Use the gate tablet login created in uBMS → Attendance & Payroll → Face Registration. This tablet stays signed in.';
+    form.append(h, p);
+    if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
+    const u = document.createElement('input'); u.autocomplete = 'username'; u.placeholder = 'Username'; u.setAttribute('aria-label', 'Username');
+    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = 'Password'; pw.setAttribute('aria-label', 'Password');
+    const b = document.createElement('button'); b.type = 'submit'; b.textContent = 'Sign in';
+    form.append(u, pw, b);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('POST', '/api/auth/login', { username: u.value.trim(), password: pw.value });
+        if (!r.me.permissions.includes('kiosk.use')) { await api('POST', '/api/auth/logout', {}); return showLogin('This login is not a gate tablet login. Create one in Face Registration.'); }
+        start();
+      } catch (err) { showLogin(err.message); }
+    });
+    box.append(form);
+    u.focus();
+  }
+
+  // ------------------------------------------------------------------ screen
+  function say(big, small = '') { $('pBig').textContent = big; $('pSmall').textContent = small; }
+  function frame(cls) { $('frame').className = cls || ''; }
+  function tickClock() {
+    const d = new Date();
+    $('clock').textContent = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    $('date').textContent = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  function showResult(kind, who, when, ms = 3500) {
+    const r = $('result');
+    r.className = kind;
+    $('rKind').textContent = kind === 'in' ? 'IN ✓' : kind === 'out' ? 'OUT ✓' : 'Not punched';
+    $('rWho').textContent = who;
+    $('rWhen').textContent = when;
+    if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [80, 60, 80] : 150);
+    beep(kind === 'err' ? 220 : kind === 'in' ? 880 : 660);
+    return new Promise(res => setTimeout(() => { r.className = ''; res(); }, ms));
+  }
+  let audio;
+  function beep(freq) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(); const g = audio.createGain();
+      o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
+      o.start(); o.stop(audio.currentTime + 0.25);
+    } catch (e) {}
+  }
+
+  async function refreshQr() {
+    try {
+      const q = await api('GET', '/api/punch/qr?site=FACTORY1');
+      const qr = window.qrcode(0, 'M'); qr.addData(q.url); qr.make();
+      $('qr').innerHTML = qr.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
+    } catch (e) { if (e.status === 401) showLogin(); }
+  }
+  async function refreshPeople() {
+    try {
+      const d = await api('GET', '/api/face/kiosk');
+      state.people = d.people; state.settings = d.settings;
+      $('status').textContent = `${d.people.length} people registered • strictness ${d.settings.matchThreshold}`;
+    } catch (e) {
+      if (e.status === 401) return showLogin();
+      $('status').textContent = `Connection problem: ${e.message}`;
+    }
+  }
+
+  // ------------------------------------------------------------------ loop
+  async function loop() {
+    if (!state.stream) return;
+    const t0 = performance.now();
+    try { if (!state.busy && $('result').className === '') await step(); } catch (e) { $('status').textContent = `Error: ${e.message}`; }
+    state.lastFrameMs = performance.now() - t0;
+    setTimeout(loop, Math.max(30, 150 - state.lastFrameMs));
+  }
+
+  function resetCandidate() { state.candidate = null; frame(''); }
+
+  async function step() {
+    const video = $('video');
+    if (!state.settings || !state.settings.enabled) { say('Face punch is switched off', 'Use the QR code'); return; }
+    const faces = await F.detectAll(video);
+    const now = Date.now();
+    if (!faces.length) {
+      if (state.faceSince && !state.candidate) state.failedEpisodes = state.failedEpisodes.filter(t => now - t < 60000);
+      state.faceSince = null; state.unrecognisedSent = false;
+      resetCandidate();
+      say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
+      return;
+    }
+    if (faces.length > 1) { resetCandidate(); say('One person at a time', 'Please step forward alone'); return; }
+    const f = faces[0];
+    if (!state.faceSince) state.faceSince = now;
+    const box = f.detection.box;
+    if (box.width < video.videoWidth * 0.18) { resetCandidate(); say('Come closer', ''); frame('found'); return; }
+
+    const { best, margin } = F.match(f.descriptor, state.people);
+    const s = state.settings;
+    const good = best && best.distance <= s.matchThreshold && margin >= s.minMargin;
+    if (!good) {
+      state.candidate = null;
+      frame('found');
+      if (now - state.faceSince > 4000) {
+        say('Not recognised', 'Move into better light, or use the QR code');
+        if (!state.unrecognisedSent) {
+          state.unrecognisedSent = true;
+          state.failedEpisodes.push(now);
+          api('POST', '/api/face/event', { type: 'unrecognised' }).catch(() => {});
+        }
+      } else say('Checking…', 'Hold still');
+      return;
+    }
+    const id = best.person.staffId;
+    if ((state.cooldown.get(id) || 0) > now) { say(`${best.person.name}, already punched`, 'Please wait a minute before punching again'); frame('ok'); return; }
+
+    if (!state.candidate || state.candidate.staffId !== id) {
+      state.candidate = { staffId: id, name: best.person.name, frames: 0, firstSeen: state.faceSince, liveness: F.livenessTracker(), best: best.distance, margin, sinceLive: now };
+    }
+    const c = state.candidate;
+    c.frames++;
+    c.best = Math.min(c.best, best.distance);
+    c.margin = Math.min(c.margin, margin);
+    const live = c.liveness.update(f.landmarks);
+    if (c.frames < s.framesNeeded) { say(`Hello ${c.name}`, 'Hold still…'); frame('found'); return; }
+    if (s.requireBlink && !live.passed) {
+      frame('found');
+      say(`Hello ${c.name}`, 'Please blink, or turn your head a little');
+      if (now - c.sinceLive > 8000) {
+        api('POST', '/api/face/event', { type: 'no_blink' }).catch(() => {});
+        c.sinceLive = now; c.liveness = F.livenessTracker();
+      }
+      return;
+    }
+    // recognised and live → punch
+    frame('ok');
+    state.busy = true;
+    try {
+      const snap = s.saveSnapshot ? F.snapshot($('video')) : null;
+      const attempts = 1 + state.failedEpisodes.filter(t => now - t < 60000).length;
+      const r = await api('POST', '/api/face/punch', {
+        staffId: id, distance: c.best, margin: c.margin, frames: c.frames, blink: true,
+        attempts, durationMs: now - c.firstSeen, snapshot: snap,
+      });
+      state.cooldown.set(id, Date.now() + 90 * 1000);
+      state.failedEpisodes = [];
+      await showResult(r.type, r.name, `${r.type === 'in' ? 'Welcome' : 'Goodbye'} • ${new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
+    } catch (e) {
+      if (e.status === 401) { state.busy = false; return showLogin(); }
+      state.cooldown.set(id, Date.now() + 20 * 1000);
+      await showResult('err', c.name, e.message, 4500);
+    } finally {
+      state.busy = false;
+      resetCandidate();
+      state.faceSince = null;
+    }
+  }
+
+  // ------------------------------------------------------------------ start
+  async function start() {
+    $('login').classList.add('hidden');
+    $('stage').classList.remove('hidden');
+    tickClock(); setInterval(tickClock, 1000);
+    say('Starting camera…', 'Loading face recognition (first time can take a minute)');
+    try {
+      state.stream = await F.startCamera($('video'), 'user');
+    } catch (e) {
+      say('Camera not available', F.cameraHelp(e));
+      return;
+    }
+    try { await F.load(); } catch (e) { say('Could not load face recognition', e.message); return; }
+    await refreshPeople();
+    await refreshQr();
+    setInterval(refreshPeople, 5 * 60 * 1000);
+    setInterval(refreshQr, 10 * 1000);
+    if (navigator.wakeLock) {
+      const lock = () => navigator.wakeLock.request('screen').catch(() => {});
+      lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
+    }
+    loop();
+  }
+
+  $('fs').addEventListener('click', () => { (document.documentElement.requestFullscreen || function () {}).call(document.documentElement); });
+
+  api('GET', '/api/auth/me').then(r => {
+    if (!r.me) return showLogin();
+    if (!r.me.permissions.includes('kiosk.use')) return showLogin(`Signed in as ${r.me.name}, which is not a gate tablet login. Sign in with the gate tablet login.`);
+    start();
+  }).catch(() => showLogin());
+})();

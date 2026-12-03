@@ -46,6 +46,10 @@ const POLICY = {
   purchases:         { read: ['accounting.view'], write: [] },
   cash_book:         { read: ['accounting.view'], write: [] },
   settings:          { read: ANY_STAFF, write: [] },
+  payroll_runs:      { read: ['payroll.view'], write: [] },
+  advances:          { read: ['payroll.view'], write: [] },
+  faces:             { read: [], write: [] },        // only through /api/face/*
+  punch_photos:      { read: [], write: [] },
 };
 
 function staffCan(ctx, list) {
@@ -148,6 +152,10 @@ function guard(ctx, coll, before, after, isDelete = false) {
   if (ctx.isCustomer) return guardCustomer(ctx, coll, before, after, isDelete);
   const pol = POLICY[coll];
   if (!pol || !staffCan(ctx, pol.write)) throw httpError(403, `Your role cannot change ${coll}`);
+  if (coll === 'payroll.dailyAttendance') {
+    const date = String((after || before || {}).date || '');
+    if (date && require('./payrollEngine').isLocked(date.slice(0, 7))) throw httpError(409, `Payroll for ${date.slice(0, 7)} is approved; attendance is locked`);
+  }
   if (coll === 'orders' && !isDelete) {
     const from = before ? before.status : null;
     const to = after.status;

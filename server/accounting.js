@@ -125,11 +125,20 @@ function deleteRecord(ctx, coll, id) {
 // ---------------------------------------------------------------------------
 // Cash & bank book: every money movement in one place, with running balance.
 // ---------------------------------------------------------------------------
+// Salaries paid from the Monthly Payroll screen (approved months).
+// net = money paid out; earnedExPiece = wage cost excluding piece work
+// (piece work is counted from handwork entries).
 function salaryPayments() {
-  // salary disbursals recorded on the payroll screens
-  return db.list('payroll.staffSummary').filter(s => s.status === 'Paid' && s.disbursedAt).map(s => ({
-    date: String(s.disbursedAt).slice(0, 10), amount: Number(s.netPayable) || 0, name: s.name, staffId: s.staffId,
-  }));
+  const out = [];
+  for (const run of db.list('payroll_runs')) {
+    for (const l of run.lines || []) {
+      if (!l.payment) continue;
+      const earned = r2(l.net + (l.deductions.advance || 0) + (l.deductions.emi || 0));
+      out.push({ date: l.payment.date, amount: l.net, mode: l.payment.mode, name: l.name, staffId: l.staffId, month: run.month,
+        earnedExPiece: r2(earned - (l.earnings.pieceRate || 0)) });
+    }
+  }
+  return out;
 }
 
 function cashBook({ from, to, account } = {}) {
@@ -148,7 +157,15 @@ function cashBook({ from, to, account } = {}) {
     }
   }
   for (const s of salaryPayments()) {
-    rows.push({ date: s.date, account: 'bank', type: 'out', amount: s.amount, narration: `Salary - ${s.name}`, source: 'Salary', ref: s.staffId });
+    if (s.amount > 0) rows.push({ date: s.date, account: accountOf(s.mode), type: 'out', amount: s.amount, narration: `Salary ${s.month} - ${s.name}`, source: 'Salary', ref: s.staffId });
+  }
+  for (const a of db.list('advances')) {
+    rows.push({ date: a.date, account: accountOf(a.mode), type: 'out', amount: a.amount, narration: `Salary advance - ${a.name}`, source: 'Advance', ref: a.id });
+  }
+  for (const l of db.list('payroll.loans')) {
+    if (Number(l.principalAmount) > 0 && l.disbursedDate) {
+      rows.push({ date: String(l.disbursedDate).slice(0, 10), account: accountOf(l.mode || 'Bank Transfer'), type: 'out', amount: Number(l.principalAmount), narration: `Staff loan - ${l.staffName || l.staffId}`, source: 'Staff loan', ref: l.loanId });
+    }
   }
   for (const c of db.list('cash_book')) {
     rows.push({ date: c.date, account: c.account, type: c.type, amount: c.amount, narration: c.narration, source: 'Manual entry', ref: c.id, manual: true });
@@ -190,7 +207,7 @@ function profitAndLoss({ from, to } = {}) {
   const expenses = db.list('expenses').filter(e => inRange(e.date, from, to));
   const byCat = {};
   for (const e of expenses) byCat[e.category] = r2((byCat[e.category] || 0) + e.amount);
-  const salaries = r2(salaryPayments().filter(s => inRange(s.date, from, to)).reduce((a, s) => a + s.amount, 0));
+  const salaries = r2(salaryPayments().filter(s => inRange(s.date, from, to)).reduce((a, s) => a + s.earnedExPiece, 0));
   const handwork = r2(db.list('handwork_logs').filter(l => inRange(l.date, from, to)).reduce((a, l) => a + l.amount, 0));
   const totalExpenses = r2(Object.values(byCat).reduce((a, v) => a + v, 0));
   const grossProfit = r2(sales - purchaseCost);
@@ -203,7 +220,7 @@ function profitAndLoss({ from, to } = {}) {
     expenses: { byCategory: byCat, total: totalExpenses, salaries },
     netProfit,
     margin: sales ? r2(netProfit / sales * 100) : 0,
-    note: 'Salaries are counted when disbursed from the payroll screen. Handwork labour is counted from handwork piece entries.',
+    note: 'Salaries are counted when paid from Monthly Payroll (wages earned, including amounts recovered for advances and loans). Handwork piece wages are counted from handwork entries.',
   };
 }
 

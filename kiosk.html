@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>uBMS Face Punch</title>
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root { --ink: #0f172a; --muted: #94a3b8; --good: #10b981; --out: #3b82f6; --bad: #f43f5e; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0b1120; color: #fff; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: brightness(.9); }
+    #frame { position: relative; width: min(62vw, 62vh); height: min(62vw, 62vh); border-radius: 50%; border: 6px solid rgba(255,255,255,.55); box-shadow: 0 0 0 100vmax rgba(11,17,32,.55); transition: border-color .2s; }
+    #frame.found { border-color: #fde047; }
+    #frame.ok { border-color: var(--good); }
+    #top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; }
+    .clock { font-size: clamp(28px, 5vw, 52px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+    .date { color: #cbd5e1; font-size: 15px; margin-top: 4px; }
+    #prompt { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; padding: 0 20px; }
+    #prompt .big { font-size: clamp(24px, 4.2vw, 44px); font-weight: 800; }
+    #prompt .small { color: #cbd5e1; font-size: clamp(14px, 2vw, 20px); margin-top: 6px; }
+    #result { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; }
+    #result.in { display: flex; background: rgba(4, 120, 87, .96); }
+    #result.out { display: flex; background: rgba(29, 78, 216, .96); }
+    #result.err { display: flex; background: rgba(159, 18, 57, .96); }
+    #result .kind { font-size: clamp(40px, 9vw, 110px); font-weight: 900; letter-spacing: .02em; }
+    #result .who { font-size: clamp(26px, 5vw, 56px); font-weight: 800; margin-top: 4px; }
+    #result .when { font-size: clamp(18px, 3vw, 30px); margin-top: 8px; opacity: .9; }
+    #qrbox { background: #fff; color: var(--ink); border-radius: 14px; padding: 8px; text-align: center; font-size: 11px; font-weight: 600; }
+    #qrbox svg { width: 110px; height: 110px; display: block; }
+    #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #f4f2ec; color: var(--ink); }
+    #login form { background: #fff; padding: 22px; border-radius: 18px; width: min(380px, 92vw); }
+    #login input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; margin: 6px 0 12px; }
+    #login button, .btn { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; }
+    .err { color: #b91c1c; font-weight: 600; }
+    .hint { color: #64748b; font-size: 13px; }
+    #status { position: fixed; bottom: 8px; left: 12px; font-size: 11px; color: var(--muted); }
+    #fs { position: fixed; bottom: 8px; right: 12px; background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="stage" class="hidden">
+    <video id="video" autoplay muted playsinline></video>
+    <div id="frame" aria-hidden="true"></div>
+    <div id="top">
+      <div><div class="clock" id="clock"></div><div class="date" id="date"></div></div>
+      <div id="qrbox" aria-label="Backup QR code for phone punch"><div id="qr"></div>No match? Scan with phone</div>
+    </div>
+    <div id="prompt" role="status" aria-live="polite"><div class="big" id="pBig">Loading…</div><div class="small" id="pSmall"></div></div>
+    <div id="result" role="alert"><div class="kind" id="rKind"></div><div class="who" id="rWho"></div><div class="when" id="rWhen"></div></div>
+    <div id="status"></div>
+    <button id="fs" type="button">Full screen</button>
+  </div>
+  <div id="login" class="hidden"></div>
+  <script src="/lib/qrcode.js"></script>
+  <script src="/js/faceEngine.js?v=1"></script>
+  <script src="/js/kiosk.js?v=1"></script>
+</body>
+</html>

@@ -4,6 +4,28 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.1
+
+### 🙂 Face punch kiosk
+- `/kiosk` for the gate tablet: on-device face recognition with face-api (MIT, `lib/face`, offline); needs one face in the circle, the same match over 3 frames, a clear lead over the next-closest person, and a blink or small head turn; then shows **IN ✓ / OUT ✓** with name and time; 90-second repeat lock; QR backup in the corner; wake lock and full screen.
+- Dedicated **gate tablet login** (role `gate_kiosk`, permission `kiosk.use`): can only fetch face data and punch; cannot see orders, payroll or accounts.
+- **Face Registration** screen: consent text and checkbox, 5 guided samples, checks that all samples are the same person and warns when a face is very close to someone already registered; delete face data. Only 128-number descriptors are stored.
+- Snapshot (240 px JPEG) saved with every face punch, deleted after 90 days; **Face Punch Report** with first-try %, confidence per person, unrecognised/blink failures per day and snapshot viewer.
+- Server checks the reported match against the strictness settings and requires the blink when it is switched on.
+- Detection tries several image scales (320/224/416) because a close face was missed at the single 416 scale during testing.
+
+### 💵 Payroll engine (`server/payrollEngine.js`)
+- Every day classified from punches and HR corrections: present, half day, absent, weekly off, holiday, paid/unpaid leave, missed OUT, at work.
+- Agreed rules: monthly salary ÷ days in month with Sundays & holidays paid; exact late minutes (after grace) and early-leaving minutes cut at the hourly rate; overtime after 30 min extra in 30-min steps at 1× hourly, paid only when approved (Sunday/holiday work all overtime); forgotten OUT punch must be fixed by HR before approval.
+- Salary advances recovered in full (remainder carried over); loan EMIs capped at 50% of pay with "skip this month"; bonus and other deductions per person.
+- Month close: approve & lock (attendance edits refused for that month) → mark paid (advances and loans updated, salary entries in cash/bank book) → payslips on staff phones; owner can reopen before payment.
+- Production costing now uses the same hourly rate (salary ÷ days in month ÷ shift hours).
+- Screens: Monthly Payroll, Overtime Approvals, Salary Advances, Payroll Rules & Holidays; "My pay" on desktop and phone shows the new payslip. The old Payroll & Compensation tab is replaced.
+- Accounting: salaries come from paid payroll months (piece wages not counted twice), advances and staff loans appear in the cash/bank book.
+- `server/tests/payroll.test.js`: 9 tests with exact rupee checks for the rules, month close and the kiosk.
+
+---
+
 ## [2026-12-01] — Version 4.0
 
 ### 🔐 Real backend, logins and role-based access

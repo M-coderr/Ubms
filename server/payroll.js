@@ -37,13 +37,9 @@ function staffProfile(staffId) {
   };
 }
 
-// Cost of one hour of this person's time, from their salary.
-function hourlyRate(staffId) {
-  const p = staffProfile(staffId);
-  let perDay = 0;
-  if (p.wageType === 'Monthly Basis') perDay = p.workingDays ? p.monthlySalary / p.workingDays : 0;
-  else if (p.wageType === 'Daily Basis') perDay = p.dailyWage;
-  return round2(p.standardHours ? perDay / p.standardHours : 0);
+// Cost of one hour of this person's time, from their salary (see payrollEngine).
+function hourlyRate(staffId, date) {
+  return require('./payrollEngine').hourlyRate(staffId, date);
 }
 
 // ---------------------------------------------------------------------------
@@ -125,10 +121,24 @@ function punch(ctx, { site: siteId, token, lat, lng, accuracy, userAgent }) {
   if (gpsNeeded && !hasFix) throw httpError(400, 'Location is needed to punch. Allow location access and try again.');
   if (gpsNeeded && !locationVerified) throw httpError(403, `You are ${distance} m from ${s.name}. Punch only works inside the factory.`);
 
+  return recordPunch(ctx, {
+    method: mode === 'rotating' ? 'QR (gate screen)' : 'QR (printed)',
+    siteId, siteName: s.name,
+    lat: hasFix ? Number(lat) : null, lng: hasFix ? Number(lng) : null,
+    accuracy: Number(accuracy) || null, distanceM: distance, locationVerified,
+    device: String(userAgent || '').slice(0, 120),
+  });
+}
+
+// Save one punch for ctx.profileId (QR, face kiosk…) and update attendance.
+// The first punch of the day is IN, the next OUT, and so on.
+function recordPunch(ctx, details, staff = { id: ctx.profileId, name: ctx.name }) {
+  const cfg = getSetting('punch');
   return db.tx(() => {
     const now = new Date();
     const date = localDate(now);
-    const today = db.find('punches', p => p.staffId === ctx.profileId && p.date === date)
+    if (require('./payrollEngine').isLocked(date.slice(0, 7))) throw httpError(409, 'Payroll for this month is closed');
+    const today = db.find('punches', p => p.staffId === staff.id && p.date === date)
       .sort((a, b) => a.at.localeCompare(b.at));
     const last = today[today.length - 1];
     const gapMin = Number(cfg.minMinutesBetweenPunches) || 2;
@@ -138,15 +148,11 @@ function punch(ctx, { site: siteId, token, lat, lng, accuracy, userAgent }) {
     const type = last && last.type === 'in' ? 'out' : 'in';
     const rec = {
       id: `PUN-${now.getTime()}-${crypto.randomBytes(3).toString('hex')}`,
-      staffId: ctx.profileId, name: ctx.name, type, at: now.toISOString(), date,
-      method: mode === 'rotating' ? 'QR (gate screen)' : 'QR (printed)',
-      siteId, siteName: s.name,
-      lat: hasFix ? Number(lat) : null, lng: hasFix ? Number(lng) : null,
-      accuracy: Number(accuracy) || null, distanceM: distance, locationVerified,
-      device: String(userAgent || '').slice(0, 120),
+      staffId: staff.id, name: staff.name, type, at: now.toISOString(), date,
+      ...details,
     };
     db.put('punches', rec, ctx.username);
-    const attendance = rebuildAttendance(ctx.profileId, date);
+    const attendance = rebuildAttendance(staff.id, date);
     return { punch: rec, attendance };
   });
 }
@@ -188,9 +194,9 @@ function rebuildAttendance(staffId, date) {
     checkOut: lastOut ? clock(new Date(lastOut.at)) : null,
     hoursWorked: hours,
     overtime: `${ot} hrs`,
-    punchMethod: `${last.method} (Mobile)`,
+    punchMethod: last.method,
     device: last.device,
-    location: `${last.siteName}${last.locationVerified ? ' (Verified GPS)' : last.lat !== null ? ` (${last.distanceM} m away)` : ''}`,
+    location: `${last.siteName || 'Gate'}${last.locationVerified ? ' (Verified GPS)' : last.lat !== null && last.lat !== undefined ? ` (${last.distanceM} m away)` : ''}`,
     locationVerified: punches.every(p => p.locationVerified),
     punches: punches.map(p => ({ type: p.type, at: p.at })),
   };
@@ -199,60 +205,10 @@ function rebuildAttendance(staffId, date) {
 }
 
 // ---------------------------------------------------------------------------
-// Monthly payslip for one person
+// Monthly payslip for one person: worked out by the payroll engine
 // ---------------------------------------------------------------------------
-function monthBounds(month) {
-  const [y, m] = month.split('-').map(Number);
-  const days = new Date(y, m, 0).getDate();
-  return { y, m, days, from: `${month}-01`, to: `${month}-${pad(days)}` };
-}
-
 function payslip(staffId, month) {
-  if (!/^\d{4}-\d{2}$/.test(month)) throw httpError(400, 'month must be YYYY-MM');
-  const prof = staffProfile(staffId);
-  const { from, to, days } = monthBounds(month);
-  const rows = db.find('payroll.dailyAttendance', r => r.staffId === staffId && r.date >= from && r.date <= to)
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  let present = 0, late = 0, halfDays = 0, hours = 0, otHours = 0, absent = 0, leave = 0;
-  for (const r of rows) {
-    const st = String(r.status || '').toLowerCase();
-    if (st.includes('half')) { present += 0.5; halfDays++; }
-    else if (st.includes('present') || st.includes('late') || st.includes('overtime')) present += 1;
-    else if (st.includes('leave')) leave++;
-    else if (st.includes('absent')) absent++;
-    if (st.includes('late')) late++;
-    hours += Number(r.hoursWorked) || 0;
-    otHours += parseFloat(String(r.overtime || '0')) || 0;
-  }
-
-  let base = 0;
-  if (prof.wageType === 'Monthly Basis') base = prof.workingDays ? prof.monthlySalary / prof.workingDays * present : 0;
-  else if (prof.wageType === 'Daily Basis') base = prof.dailyWage * present;
-
-  const pieces = db.find('payroll.pieceRateLedger', p => p.staffId === staffId && String(p.date || '') >= from && String(p.date || '') <= to);
-  const pieceCount = pieces.reduce((a, p) => a + (Number(p.piecesCompleted) || 0), 0);
-  const pieceEarnings = pieces.reduce((a, p) => a + (Number(p.earnedAmount) || 0), 0);
-  const otPay = otHours * prof.overtimeRatePerHour;
-
-  const loan = db.find('payroll.loans', l => l.staffId === staffId && l.status === 'Active')[0];
-  const emiPaid = loan ? (loan.repaymentHistory || []).filter(h => String(h.date || '').startsWith(month)).reduce((a, h) => a + (Number(h.amount) || 0), 0) : 0;
-  const emi = loan ? (emiPaid || Math.min(Number(loan.monthlyEmi) || 0, Number(loan.remainingBalance) || 0)) : 0;
-
-  const gross = base + otPay + pieceEarnings;
-  const summary = db.get('payroll.staffSummary', staffId) || {};
-  const isCurrent = month === localDate().slice(0, 7);
-  return {
-    staffId, name: prof.name, role: prof.role, department: prof.department, month,
-    wageType: prof.wageType, monthlySalary: prof.monthlySalary, dailyWage: prof.dailyWage,
-    workingDays: prof.workingDays, daysInMonth: days,
-    attendance: { present, late, halfDays, absent, leave, hours: round2(hours), overtimeHours: round2(otHours) },
-    earnings: { base: round2(base), overtime: round2(otPay), pieceRate: round2(pieceEarnings), pieces: pieceCount, gross: round2(gross) },
-    deductions: { loanEmi: round2(emi), loanBalance: loan ? Number(loan.remainingBalance) || 0 : 0 },
-    net: round2(Math.max(0, gross - emi)),
-    status: isCurrent ? 'Running (month not closed)' : (summary.status === 'Paid' ? 'Paid' : 'Calculated'),
-    days: rows.map(r => ({ date: r.date, status: r.status, checkIn: r.checkIn, checkOut: r.checkOut, hours: r.hoursWorked, overtime: r.overtime, location: r.location })),
-  };
+  return require('./payrollEngine').payslip(staffId, month);
 }
 
 function prevMonth(month) {
@@ -262,6 +218,6 @@ function prevMonth(month) {
 }
 
 module.exports = {
-  staffProfile, hourlyRate, punch, rebuildAttendance, payslip, prevMonth,
+  staffProfile, hourlyRate, punch, recordPunch, rebuildAttendance, payslip, prevMonth,
   rotatingToken, staticToken, verifyToken, distanceM, localDate, clock, WINDOW_SEC,
 };

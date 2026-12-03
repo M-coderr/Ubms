@@ -328,31 +328,41 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // My work: punch + own attendance & pay (desktop view; phones use /staff)
   // -------------------------------------------------------------------------
+  const DAY_LABEL = { present: 'Present', half: 'Half day', absent: 'Absent', off: 'Weekly off', holiday: 'Holiday', paid_leave: 'Paid leave', unpaid_leave: 'Unpaid leave', missed_out: 'Missed OUT punch', in_progress: 'At work', future: '', not_employed: '' };
+  const hm = (min) => (min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : '—');
+
   function Payslip({ month }) {
     const { data, error, loading } = useApi(`/api/me/payslip?month=${month}`);
     if (loading || error) return <Loading error={error} />;
     const p = data;
+    const a = p.attendance;
+    const days = p.days.filter(d => d.kind !== 'future' && d.kind !== 'not_employed');
     return (
-      <Card title={`${new Date(month + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} • ${p.status}`}>
+      <Card title={`${new Date(month + '-01T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })} • ${p.status}`}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-          <Stat label="Days present" value={num(p.attendance.present, 1)} sub={`${p.attendance.late} late • ${p.attendance.halfDays} half`} />
-          <Stat label="Hours worked" value={num(p.attendance.hours, 1)} sub={`${num(p.attendance.overtimeHours, 1)} h overtime`} />
-          <Stat label="Gross earned" value={inr(p.earnings.gross, 0)} />
+          <Stat label="Paid days" value={num(a.paidDays, 1)} sub={`${a.present} present • ${a.half} half • ${a.absent} absent`} />
+          <Stat label="Late / early" value={`${a.lateMinutes + a.earlyMinutes} min`} sub={`${a.lateDays} late day(s)`} tone={a.lateMinutes ? 'warn' : undefined} />
+          <Stat label="Overtime approved" value={hm(a.otApprovedMinutes)} sub={a.otPendingMinutes ? `${hm(a.otPendingMinutes)} waiting approval` : ''} />
           <Stat label="Net pay" value={inr(p.net, 0)} tone="good" />
         </div>
+        {p.issues && p.issues.length > 0 && <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-3">You forgot to punch OUT on {p.issues.map(i => fmtDate(i.date)).join(', ')}. Tell HR so it can be corrected.</p>}
         <table className="w-full text-xs max-w-md mb-3">
           <tbody className="divide-y divide-slate-100">
-            <tr><td className="py-1">Basis</td><td className="py-1 text-right">{p.wageType}{p.wageType === 'Monthly Basis' ? ` (${inr(p.monthlySalary, 0)} / ${p.workingDays} days)` : p.wageType === 'Daily Basis' ? ` (${inr(p.dailyWage, 0)} / day)` : ''}</td></tr>
-            <tr><td className="py-1">Base pay</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.base)}</td></tr>
+            <tr><td className="py-1">Basic ({inr(p.perDay)} / day × {num(a.paidDays, 1)})</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.base)}</td></tr>
             <tr><td className="py-1">Overtime</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.overtime)}</td></tr>
             <tr><td className="py-1">Piece work ({num(p.earnings.pieces)} pcs)</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.pieceRate)}</td></tr>
-            <tr><td className="py-1">Loan EMI</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.loanEmi)}</td></tr>
+            {p.earnings.bonus ? <tr><td className="py-1">Bonus</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.bonus)}</td></tr> : null}
+            <tr><td className="py-1">Late / early cut</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.lateCut + p.deductions.earlyCut)}</td></tr>
+            <tr><td className="py-1">Advance recovered</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.advance)}</td></tr>
+            <tr><td className="py-1">Loan EMI</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.emi)}</td></tr>
+            {p.deductions.other ? <tr><td className="py-1">Other ({p.deductions.otherNote})</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.other)}</td></tr> : null}
             <tr className="font-bold"><td className="py-1.5">Net</td><td className="py-1.5 text-right tabular-nums">{inr(p.net)}</td></tr>
           </tbody>
         </table>
-        <Table head={['Date', 'Status', 'In', 'Out', { label: 'Hours', right: true }, 'Where']} empty={!p.days.length && <Empty>No attendance this month.</Empty>}>
-          {p.days.map(d => (
-            <tr key={d.date}><td className="py-1.5 pr-3">{fmtDate(d.date)}</td><td className="py-1.5 pr-3">{d.status}</td><td className="py-1.5 pr-3">{d.checkIn || '—'}</td><td className="py-1.5 pr-3">{d.checkOut || '—'}</td><td className="py-1.5 pr-3 text-right">{d.hours}</td><td className="py-1.5 pr-3 text-slate-500">{d.location}</td></tr>
+        <Table head={['Date', 'Day', 'In', 'Out', { label: 'Worked', right: true }, { label: 'Late', right: true }, { label: 'OT', right: true }]} empty={!days.length && <Empty>No attendance this month.</Empty>}>
+          {days.map(d => (
+            <tr key={d.date}><td className="py-1.5 pr-3">{fmtDate(d.date)}</td><td className="py-1.5 pr-3">{DAY_LABEL[d.kind]}{d.holiday ? ` (${d.holiday})` : ''}</td><td className="py-1.5 pr-3">{d.checkIn || '—'}</td><td className="py-1.5 pr-3">{d.checkOut || '—'}</td>
+              <td className="py-1.5 pr-3 text-right">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td><td className="py-1.5 pr-3 text-right">{d.lateMinutes ? `${d.lateMinutes} min` : ''}</td><td className="py-1.5 pr-3 text-right">{d.otMinutes ? `${hm(d.otMinutes)} ${d.otStatus}` : ''}</td></tr>
           ))}
         </Table>
       </Card>

@@ -3,8 +3,8 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `claude/sharp-maxwell-5t0ixr` (to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.0  
-**Last Updated**: December 1, 2026  
+**Version**: 4.1  
+**Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
@@ -49,6 +49,12 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Expenses, Purchases & Vendors | ✅ Complete | Supplier bills with payments; paper lines add catalog stock |
 | | Cash & Bank Book | ✅ Complete | Receipts, expenses, supplier payments, salaries, manual entries with running balance |
 | | Profit per Order, GST Summary | ✅ Complete | Billed value − production − handwork cost; output vs input GST |
+| **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), QR backup, dedicated kiosk login |
+| | Face Registration | ✅ Complete | Consent, 5 guided samples, same-face and look-alike checks, delete face data |
+| | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
+| **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
+| | Month close | ✅ Complete | Missed-punch fixes required, approve & lock, mark paid, advances + loan EMIs (max 50%) recovered, cash book posting, payslips |
+| | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
 | **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; QR scan punch; my pay (this & last month); production and handwork entries |
 | | Gate QR screen `/gate` | ✅ Complete | QR changes every 30 s; GPS distance check; printable fixed QR as backup |
 | **Customer Portal** | Production Order Studio | ✅ Complete | Bespoke garment accessory order workshop: Specification Sheet + Visual Proof Canvas & Job Ticket |
@@ -97,6 +103,11 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.1 — December 3, 2026
+- Face punch kiosk for the gate tablet (`/kiosk`) with registration, consent, blink check, snapshots and accuracy report.
+- New payroll engine with the agreed rules, overtime approvals, salary advances, holidays, month approve/lock/pay and payslips; accounts get salaries, advances and staff loans.
+- 28 automated tests (`npm test`), plus a browser test of recognition with sample faces.
 
 ### Version 4.0 — December 1, 2026
 - New Node.js + SQLite server replaces the PowerShell/JSON server; existing data imported on first run.
@@ -395,3 +406,6 @@ Orders move between stages automatically; customers see only the current stage; 
 - [ ] **Barcode / QR on job cards** to open the right job on the operator's phone.
 - [ ] **GSTR-1 export** and HSN-wise summary.
 - [ ] **Move to a cloud server** with a fixed domain once the office trial is done.
+- [ ] **Face kiosk trial week**: register staff, compare Face Punch Report numbers, tune strictness.
+- [ ] **Old fingerprint machine**: identify model; connect if it is a ZKTeco-type device.
+- [ ] **Legacy disbursal buttons** on the old attendance dashboard still mark salary "Paid" without going through Monthly Payroll; remove once the new flow is in use.

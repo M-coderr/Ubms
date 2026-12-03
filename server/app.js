@@ -12,6 +12,8 @@ const wf = require('./workflow');
 const ops = require('./operations');
 const acct = require('./accounting');
 const pay = require('./payroll');
+const engine = require('./payrollEngine');
+const face = require('./face');
 const { ROLES, PERMISSIONS, can, permissionsFor } = require('./roles');
 
 const { httpError } = auth;
@@ -21,11 +23,11 @@ const MAX_BODY = 30 * 1024 * 1024; // artwork images are sent inline
 // Static files: only the app's own folders are served (never data/ or the db)
 // ---------------------------------------------------------------------------
 const STATIC_ROOTS = ['css', 'js', 'lib', 'icons'];
-const STATIC_FILES = ['index.html', 'staff.html', 'gate.html', 'manifest.webmanifest', 'sw.js'];
+const STATIC_FILES = ['index.html', 'staff.html', 'gate.html', 'kiosk.html', 'manifest.webmanifest', 'sw.js'];
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream',
 };
 
 function serveStatic(req, res, urlPath) {
@@ -34,6 +36,7 @@ function serveStatic(req, res, urlPath) {
   if (rel === 'staff' || rel === 'app') rel = 'staff.html';
   if (rel === 'punch') rel = 'staff.html'; // QR codes open the staff app
   if (rel === 'gate') rel = 'gate.html';
+  if (rel === 'kiosk') rel = 'kiosk.html';
   const top = rel.split('/')[0];
   if (!(STATIC_FILES.includes(rel) || (STATIC_ROOTS.includes(top) && rel.includes('/')))) return false;
   const file = path.normalize(path.join(db.ROOT, rel));
@@ -248,6 +251,24 @@ function saveSettings(ctx, id, body) {
         };
       });
     }
+    if (id === 'payroll_rules') {
+      const num = (k, min, max) => { if (body[k] !== undefined) next[k] = Math.min(max, Math.max(min, Number(body[k]) || 0)); };
+      num('otAfterMinutes', 0, 240); num('otStepMinutes', 1, 120); num('otMultiplier', 0, 3); num('defaultGraceMinutes', 0, 120);
+      num('halfDayMinHours', 0, 12); num('emiMaxPercent', 0, 100); num('standardHours', 1, 16);
+      if (body.salaryBasis !== undefined && !['calendar', 'fixed26', 'fixed30'].includes(body.salaryBasis)) throw httpError(400, 'Unknown salary basis');
+      for (const k of ['lateRule', 'earlyLeaveRule']) if (body[k] !== undefined && !['minutes', 'none'].includes(body[k])) throw httpError(400, `Unknown ${k}`);
+      if (body.weeklyOffDays !== undefined) next.weeklyOffDays = [...new Set((body.weeklyOffDays || []).map(Number).filter(d => d >= 0 && d <= 6))];
+      next.otNeedsApproval = body.otNeedsApproval !== undefined ? !!body.otNeedsApproval : current.otNeedsApproval;
+    }
+    if (id === 'holidays') {
+      next.list = (body.list || []).filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h.date)).map(h => ({ date: h.date, name: String(h.name || 'Holiday').slice(0, 60) }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
+    if (id === 'face') {
+      next.matchThreshold = Math.min(0.6, Math.max(0.3, Number(next.matchThreshold) || 0.45));
+      next.minMargin = Math.min(0.3, Math.max(0, Number(next.minMargin) || 0));
+      next.framesNeeded = Math.min(10, Math.max(1, Math.round(Number(next.framesNeeded) || 3)));
+    }
     if (id === 'production_steps') {
       next.steps = (body.steps || []).filter(s => wf.PROD_STEPS.includes(s.key)).map(s => ({ key: s.key, label: s.label || s.key, minStaff: Math.max(1, Number(s.minStaff) || 1) }));
     }
@@ -382,7 +403,7 @@ route('POST', '/api/punch', async (req, res, { ctx, body }) => {
 
 // QR for the gate screen (rotates every 30 s) and the printable QR.
 route('GET', '/api/punch/qr', async (req, res, { ctx, url }) => {
-  requireStaff(ctx, 'settings.manage', 'payroll.manage');
+  requireStaff(ctx, 'settings.manage', 'payroll.manage', 'kiosk.use');
   const siteId = url.searchParams.get('site') || 'FACTORY1';
   const token = pay.rotatingToken(siteId);
   const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
@@ -393,6 +414,46 @@ route('GET', '/api/punch/static-qr', async (req, res, { ctx, url }) => {
   const siteId = url.searchParams.get('site') || 'FACTORY1';
   const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
   send(res, 200, { site: siteId, url: `${origin}/punch?s=${encodeURIComponent(siteId)}&t=${pay.staticToken(siteId)}` });
+});
+
+// --- payroll (monthly engine) -------------------------------------------------
+const monthParam = (url) => url.searchParams.get('month') || pay.localDate().slice(0, 7);
+route('GET', '/api/payroll/month', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.monthView(monthParam(url))); });
+route('GET', '/api/payroll/ot-pending', async (req, res, { ctx, url }) => {
+  requireStaff(ctx, 'ot.approve');
+  const v = engine.monthView(monthParam(url));
+  send(res, 200, { month: v.month, status: v.status, pendingOt: v.pendingOt, rules: { otAfterMinutes: v.rules.otAfterMinutes, otStepMinutes: v.rules.otStepMinutes } });
+});
+route('POST', '/api/payroll/ot', async (req, res, { ctx, body }) => { requireStaff(ctx, 'ot.approve'); send(res, 200, engine.decideOt(ctx, body)); });
+route('POST', '/api/payroll/day', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.fixDay(ctx, body)); });
+route('POST', '/api/payroll/adjust', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.setAdjustment(ctx, body.month, body.staffId, body)); });
+route('POST', '/api/payroll/approve', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.approveMonth(ctx, body.month); send(res, 200, engine.monthView(body.month)); });
+route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
+  requireStaff(ctx);
+  if (ctx.role !== 'owner') throw httpError(403, 'Only the owner can reopen an approved month');
+  engine.reopenMonth(ctx, body.month);
+  send(res, 200, engine.monthView(body.month));
+});
+route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
+route('POST', '/api/payroll/advances', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.giveAdvance(ctx, body)); });
+
+// --- face punch ---------------------------------------------------------------
+route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face') }); });
+route('POST', '/api/face/enroll', async (req, res, { ctx, body }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, face.enroll(ctx, body)); });
+route('DELETE', '/api/face/:staffId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, { deleted: face.remove(ctx, params.staffId) }); });
+route('GET', '/api/face/kiosk', async (req, res, { ctx }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskData()); });
+route('POST', '/api/face/punch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskPunch(ctx, body)); });
+route('POST', '/api/face/event', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskEvent(ctx, body)); });
+route('GET', '/api/face/report', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view', 'face.enroll'); send(res, 200, face.report(monthParam(url))); });
+route('GET', '/api/face/photo/:punchId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, face.photo(params.punchId)); });
+route('POST', '/api/admin/kiosk-login', async (req, res, { ctx, body }) => {
+  requireStaff(ctx, 'users.manage');
+  const password = auth.tempPassword() + auth.tempPassword().slice(0, 4);
+  const acc = auth.createAccount({ username: body.username || 'gate', password, kind: 'staff', role: 'gate_kiosk',
+    profileId: `KIOSK-${crypto.randomBytes(3).toString('hex')}`, displayName: body.name || 'Gate Tablet', mustChange: false });
+  db.audit(ctx.username, 'create-kiosk-login', 'accounts', acc.id);
+  const { pass_hash, ...safe } = acc;
+  send(res, 200, { account: safe, password });
 });
 
 // --- settings & users -------------------------------------------------------------
@@ -407,7 +468,9 @@ route('GET', '/api/settings', async (req, res, { ctx }) => {
 });
 route('POST', '/api/settings/:id', async (req, res, { ctx, body, params }) => {
   const id = params.id;
-  if (id === 'accounts_opening') requireStaff(ctx, 'accounting.manage'); else requireStaff(ctx, 'settings.manage');
+  if (id === 'accounts_opening') requireStaff(ctx, 'accounting.manage');
+  else if (id === 'holidays') requireStaff(ctx, 'payroll.manage', 'settings.manage');
+  else requireStaff(ctx, 'settings.manage');
   const saved = saveSettings(ctx, id, body);
   send(res, 200, id === 'punch' ? { ...saved, sites: saved.sites.map(({ secret, ...x }) => x) } : saved);
 });
@@ -420,7 +483,11 @@ route('POST', '/api/admin/accounts/:id', async (req, res, { ctx, body, params })
   }
   const out = {};
   const patch = { role: body.role, active: body.active, username: body.username };
-  if (body.resetPassword) { out.password = auth.tempPassword(); patch.password = out.password; patch.mustChange = true; }
+  if (body.resetPassword) {
+    out.password = auth.tempPassword(); patch.password = out.password;
+    // the gate tablet has nobody to choose a new password
+    patch.mustChange = (auth.getAccount(params.id) || {}).role !== 'gate_kiosk';
+  }
   out.account = auth.updateAccount(params.id, patch);
   delete out.account.pass_hash;
   db.audit(ctx.username, 'update-login', 'accounts', params.id, { role: body.role, active: body.active, reset: !!body.resetPassword });

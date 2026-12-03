@@ -1,0 +1,626 @@
+// Monthly payroll, overtime approvals, advances, payroll rules, face registration & report
+window.uBMS = window.uBMS || {};
+
+(function () {
+  const { inr, num, fmtDate, fmtDateTime, fmtTime, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
+  const can = (me, ...p) => !!(me && p.some(x => (me.permissions || []).includes(x)));
+
+  const thisMonth = () => today().slice(0, 7);
+  const prevMonth = (m) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const monthName = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const hm = (min) => (min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : '—');
+  const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const KIND = {
+    present: ['Present', 'green'], half: ['Half day', 'amber'], absent: ['Absent', 'red'], off: ['Weekly off', 'slate'],
+    holiday: ['Holiday', 'purple'], paid_leave: ['Paid leave', 'blue'], unpaid_leave: ['Unpaid leave', 'red'],
+    missed_out: ['Missed OUT', 'red'], in_progress: ['At work', 'blue'], future: ['—', 'slate'], not_employed: ['Not employed', 'slate'],
+  };
+
+  function MonthPicker({ month, setMonth }) {
+    return (
+      <div className="flex items-end gap-2">
+        <Btn kind="secondary" onClick={() => setMonth(prevMonth(month))} aria-label="Previous month">‹</Btn>
+        <Input label="Month" type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} />
+        <Btn kind="secondary" disabled={month >= thisMonth()} onClick={() => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m, 1); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }} aria-label="Next month">›</Btn>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Fix one day
+  // -------------------------------------------------------------------------
+  function DayFix({ staffId, name, day, onClose, showToast }) {
+    const to24 = (s) => { const m = String(s || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i); if (!m) return ''; let h = Number(m[1]); if (m[3] && m[3].toUpperCase() === 'PM' && h < 12) h += 12; if (m[3] && m[3].toUpperCase() === 'AM' && h === 12) h = 0; return `${String(h).padStart(2, '0')}:${m[2]}`; };
+    const [form, setForm] = React.useState({ status: '', checkIn: to24(day.checkIn), checkOut: to24(day.checkOut), note: day.note || '' });
+    const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+    return (
+      <Modal title={`${name} — ${fmtDate(day.date)}`} onClose={() => onClose(false)}>
+        <div className="space-y-3">
+          <p className="text-xs text-slate-600">Now: <strong>{KIND[day.kind][0]}</strong>{day.issue ? ` — ${day.issue}` : ''}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="IN time" type="time" value={form.checkIn} onChange={e => set('checkIn', e.target.value)} />
+            <Input label="OUT time" type="time" value={form.checkOut} onChange={e => set('checkOut', e.target.value)} />
+          </div>
+          <Select label="Or mark the day as" value={form.status} onChange={e => set('status', e.target.value)}>
+            <option value="">Use the IN/OUT times</option>
+            <option value="present">Present (full day)</option>
+            <option value="half">Half day</option>
+            <option value="absent">Absent</option>
+            <option value="paid_leave">Paid leave</option>
+            <option value="unpaid_leave">Unpaid leave</option>
+            <option value="off">Weekly off</option>
+            <option value="holiday">Holiday</option>
+          </Select>
+          <Input label="Reason (kept in the record)" value={form.note} onChange={e => set('note', e.target.value)} />
+        </div>
+        <div className="flex justify-end gap-2 mt-4">
+          <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
+          <Btn onClick={async () => {
+            await post('/api/payroll/day', { staffId, date: day.date, status: form.status || null, checkIn: form.checkIn || null, checkOut: form.checkOut || null, note: form.note }, showToast, 'Day updated');
+            onClose(true);
+          }}>Save</Btn>
+        </div>
+      </Modal>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // One person's month (days + adjustments + printable payslip)
+  // -------------------------------------------------------------------------
+  function StaffMonthModal({ line, month, locked, canEdit, onClose, showToast, onChanged }) {
+    const [fix, setFix] = React.useState(null);
+    const [adj, setAdj] = React.useState({ bonus: line.earnings.bonus || '', deduction: line.deductions.other || '', note: line.deductions.otherNote || '', skipEmi: line.deductions.skipEmi });
+    const printSlip = () => {
+      const w = window.open('', '_blank', 'width=700,height=900');
+      if (!w) return;
+      const row = (a, b) => `<tr><td>${a}</td><td style="text-align:right">${b}</td></tr>`;
+      const doc = w.document;
+      doc.title = `Payslip ${line.name} ${month}`;
+      const style = doc.createElement('style');
+      style.textContent = 'body{font:14px system-ui;margin:32px;color:#0f172a}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #e2e8f0}h1{font-size:20px;margin:0}.m{color:#64748b}';
+      doc.head.appendChild(style);
+      const body = doc.createElement('div');
+      // values are numbers/strings from our own server; names escaped
+      const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      body.innerHTML = `<h1>Payslip — ${esc(monthName(month))}</h1><p class="m">${esc(line.name)} • ${esc(line.role || '')} • ${esc(line.wageType)}</p>
+        <table>${row('Paid days', line.attendance.paidDays)}${row('Present / half / absent', `${line.attendance.present} / ${line.attendance.half} / ${line.attendance.absent}`)}
+        ${row('Late (minutes)', line.attendance.lateMinutes)}${row('Overtime approved', hm(line.attendance.otApprovedMinutes))}</table><br>
+        <table>${row('Basic pay', inr(line.earnings.base))}${row('Overtime', inr(line.earnings.overtime))}${row('Piece work', inr(line.earnings.pieceRate))}${row('Bonus', inr(line.earnings.bonus))}
+        ${row('<b>Gross</b>', `<b>${inr(line.earnings.gross)}</b>`)}${row('Late cut', '− ' + inr(line.deductions.lateCut))}${row('Early leaving cut', '− ' + inr(line.deductions.earlyCut))}
+        ${row('Advance recovered', '− ' + inr(line.deductions.advance))}${row('Loan EMI', '− ' + inr(line.deductions.emi))}${row('Other deduction', '− ' + inr(line.deductions.other))}
+        ${row('<b>Net pay</b>', `<b>${inr(line.net)}</b>`)}</table>
+        <p class="m">${line.payment ? `Paid on ${esc(line.payment.date)} by ${esc(line.payment.mode)}` : 'Not yet paid'}</p>`;
+      doc.body.appendChild(body);
+      w.print();
+    };
+    return (
+      <Modal title={`${line.name} — ${monthName(month)}`} onClose={() => onClose()} wide>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <Stat label="Paid days" value={num(line.attendance.paidDays, 1)} sub={`${line.attendance.present} present • ${line.attendance.half} half • ${line.attendance.absent} absent`} />
+          <Stat label="Late / early" value={`${line.attendance.lateMinutes} / ${line.attendance.earlyMinutes} min`} sub={`Cut ${inr(line.deductions.lateCut + line.deductions.earlyCut)}`} tone={line.attendance.lateMinutes ? 'warn' : undefined} />
+          <Stat label="Overtime" value={hm(line.attendance.otApprovedMinutes)} sub={line.attendance.otPendingMinutes ? `${hm(line.attendance.otPendingMinutes)} waiting approval` : `Pay ${inr(line.earnings.overtime)}`} />
+          <Stat label="Net pay" value={inr(line.net)} tone="good" sub={`Gross ${inr(line.earnings.gross)}`} />
+        </div>
+        <div className="max-h-[45vh] overflow-y-auto border border-slate-200 rounded-xl">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-slate-50"><tr className="text-left text-[10px] uppercase text-slate-500">
+              <th className="p-2">Date</th><th className="p-2">Day</th><th className="p-2">IN – OUT</th><th className="p-2 text-right">Worked</th><th className="p-2 text-right">Late</th><th className="p-2 text-right">Early</th><th className="p-2 text-right">OT</th><th className="p-2"></th>
+            </tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {line.days.map(d => (
+                <tr key={d.date} className={d.kind === 'missed_out' ? 'bg-rose-50' : d.weeklyOff || d.holiday ? 'bg-slate-50/60' : ''}>
+                  <td className="p-2 whitespace-nowrap">{d.date.slice(8)} {WEEKDAY[d.weekday]}</td>
+                  <td className="p-2"><Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-400" title={d.note || 'Changed by HR'}> ✎</span> : null}</td>
+                  <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}</td>
+                  <td className="p-2 text-right tabular-nums">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td>
+                  <td className="p-2 text-right tabular-nums">{d.lateMinutes || ''}</td>
+                  <td className="p-2 text-right tabular-nums">{d.earlyMinutes || ''}</td>
+                  <td className="p-2 text-right whitespace-nowrap">{d.otMinutes ? <>{hm(d.otMinutes)} <Badge tone={d.otStatus === 'approved' ? 'green' : d.otStatus === 'rejected' ? 'red' : 'amber'}>{d.otStatus}</Badge></> : ''}</td>
+                  <td className="p-2 text-right">{canEdit && !locked && d.kind !== 'future' && d.kind !== 'not_employed' && <button className="underline" onClick={() => setFix(d)}>Fix</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <table className="text-xs w-full">
+            <tbody className="divide-y divide-slate-100">
+              <tr><td className="py-1">Basic ({inr(line.perDay)} / day × {num(line.attendance.paidDays, 1)})</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.base)}</td></tr>
+              <tr><td className="py-1">Overtime ({inr(line.hourly)} / h)</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.overtime)}</td></tr>
+              <tr><td className="py-1">Piece work ({num(line.earnings.pieces)} pcs)</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.pieceRate)}</td></tr>
+              <tr><td className="py-1">Bonus</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.bonus)}</td></tr>
+              <tr><td className="py-1">Late + early cut</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.lateCut + line.deductions.earlyCut)}</td></tr>
+              <tr><td className="py-1">Advance recovered{line.deductions.advanceDue > line.deductions.advance ? ` (${inr(line.deductions.advanceDue - line.deductions.advance)} carried to next month)` : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.advance)}</td></tr>
+              <tr><td className="py-1">Loan EMI{line.deductions.skipEmi ? ' (skipped this month)' : line.deductions.emiCapped ? ' (limited to 50% of pay)' : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.emi)}</td></tr>
+              <tr><td className="py-1">Other deduction {line.deductions.otherNote && `(${line.deductions.otherNote})`}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.other)}</td></tr>
+              <tr className="font-bold"><td className="py-1.5">Net pay</td><td className="py-1.5 text-right tabular-nums">{inr(line.net)}</td></tr>
+            </tbody>
+          </table>
+          {canEdit && !locked ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Input label="Bonus ₹" type="number" value={adj.bonus} onChange={e => setAdj(a => ({ ...a, bonus: e.target.value }))} />
+                <Input label="Other deduction ₹" type="number" value={adj.deduction} onChange={e => setAdj(a => ({ ...a, deduction: e.target.value }))} />
+              </div>
+              <Input label="Reason" value={adj.note} onChange={e => setAdj(a => ({ ...a, note: e.target.value }))} />
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adj.skipEmi} onChange={e => setAdj(a => ({ ...a, skipEmi: e.target.checked }))} /> Skip loan EMI this month</label>
+              <Btn onClick={async () => { await post('/api/payroll/adjust', { month, staffId: line.staffId, ...adj }, showToast, 'Saved'); onChanged(); }}>Save adjustments</Btn>
+            </div>
+          ) : <p className="text-xs text-slate-500">{locked ? 'This month is approved and locked.' : ''}</p>}
+        </div>
+        <div className="flex justify-end gap-2 mt-4">
+          <Btn kind="secondary" onClick={printSlip}>Print payslip</Btn>
+          <Btn onClick={() => onClose()}>Close</Btn>
+        </div>
+        {fix && <DayFix staffId={line.staffId} name={line.name} day={fix} showToast={showToast} onClose={(saved) => { setFix(null); if (saved) onChanged(); }} />}
+      </Modal>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Monthly payroll
+  // -------------------------------------------------------------------------
+  function MonthlyPayroll({ me, showToast, setTab }) {
+    const [month, setMonth] = React.useState(prevMonth(thisMonth()));
+    const { data, error, loading, reload } = useApi(`/api/payroll/month?month=${month}`);
+    const [open, setOpen] = React.useState(null);
+    const [payForm, setPayForm] = React.useState(null);
+    const [q, setQ] = React.useState('');
+    if (loading || error) return <div><PageHeader title="Monthly Payroll" actions={<MonthPicker month={month} setMonth={setMonth} />} /><Loading error={error} /></div>;
+    const v = data;
+    const locked = ['approved', 'paid'].includes(v.status);
+    const canEdit = can(me, 'payroll.manage');
+    const lines = v.lines.filter(l => !q || l.name.toLowerCase().includes(q.toLowerCase()));
+    const openLine = open && v.lines.find(l => l.staffId === open);
+    const exportCsv = () => window.uBMS.downloadCsv(`payroll-${month}.csv`, [
+      ['Name', 'Wage type', 'Paid days', 'Present', 'Half', 'Absent', 'Late min', 'Early min', 'OT approved h', 'Basic', 'OT pay', 'Piece', 'Bonus', 'Gross', 'Late+early cut', 'Advance', 'EMI', 'Other', 'Net', 'Paid'],
+      ...v.lines.map(l => [l.name, l.wageType, l.attendance.paidDays, l.attendance.present, l.attendance.half, l.attendance.absent, l.attendance.lateMinutes, l.attendance.earlyMinutes,
+        (l.attendance.otApprovedMinutes / 60).toFixed(2), l.earnings.base, l.earnings.overtime, l.earnings.pieceRate, l.earnings.bonus, l.earnings.gross,
+        l.deductions.lateCut + l.deductions.earlyCut, l.deductions.advance, l.deductions.emi, l.deductions.other, l.net, l.payment ? l.payment.date : ''])
+    ]);
+    return (
+      <div>
+        <PageHeader
+          title={`Monthly Payroll — ${monthName(month)}`}
+          subtitle="Worked out from punches and HR corrections with your rules: salary ÷ days in month (Sundays & holidays paid), exact minutes cut for late arrival and early leaving, approved overtime at the hourly rate, advances and loan EMIs recovered."
+          actions={<><MonthPicker month={month} setMonth={setMonth} /><Btn kind="secondary" onClick={exportCsv}>Export CSV</Btn></>}
+        />
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+          <Stat label="Status" value={{ open: 'Open', draft: 'Open', approved: 'Approved', paid: 'Paid' }[v.status]} sub={v.approvedBy ? `by ${v.approvedBy}` : v.canApprove ? 'Ready to review' : 'Month still running'} tone={v.status === 'paid' ? 'good' : undefined} />
+          <Stat label="Gross" value={inr(v.totals.gross, 0)} />
+          <Stat label="Deductions" value={inr(v.totals.deductions, 0)} />
+          <Stat label="Net payable" value={inr(v.totals.net, 0)} tone="good" />
+          <Stat label="Paid so far" value={inr(v.totals.paid, 0)} />
+        </div>
+        {v.issues.length > 0 && (
+          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 mb-4 text-xs text-rose-900">
+            <strong>{v.issues.length} missed punch(es) must be fixed before approval:</strong>
+            <div className="flex flex-wrap gap-2 mt-2">{v.issues.map(i => <button key={i.staffId + i.date} className="underline" onClick={() => setOpen(i.staffId)}>{i.name} — {fmtDate(i.date)}</button>)}</div>
+          </div>
+        )}
+        {v.pendingOt.length > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 text-xs text-amber-900 flex flex-wrap items-center gap-2">
+            <strong>{v.pendingOt.length} overtime entr{v.pendingOt.length === 1 ? 'y is' : 'ies are'} waiting for approval.</strong> Unapproved overtime is not paid.
+            {can(me, 'ot.approve') && <button className="underline" onClick={() => setTab('ot_approvals')}>Review overtime</button>}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name" className="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
+          <div className="ml-auto flex flex-wrap gap-2">
+            {canEdit && !locked && <Btn disabled={!v.canApprove || v.issues.length > 0} title={!v.canApprove ? 'Approve after the month ends' : ''} onClick={async () => {
+              if (!confirm(`Approve and lock payroll for ${monthName(month)}? Attendance for this month can no longer be changed.`)) return;
+              await post('/api/payroll/approve', { month }, showToast, 'Payroll approved'); reload(true);
+            }}>Approve &amp; lock month</Btn>}
+            {canEdit && v.status === 'approved' && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Mark salaries paid</Btn>}
+            {me.role === 'owner' && v.status === 'approved' && v.totals.paid === 0 && <Btn kind="danger" onClick={async () => { if (!confirm('Reopen this month for changes?')) return; await post('/api/payroll/reopen', { month }, showToast, 'Month reopened'); reload(true); }}>Reopen</Btn>}
+          </div>
+        </div>
+        <Card>
+          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Status']}
+            empty={!lines.length && <Empty>No staff.</Empty>}>
+            {lines.map(l => (
+              <tr key={l.staffId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(l.staffId)}>
+                <td className="py-2 pr-3 font-semibold">{l.name}{l.issues && l.issues.length ? <span className="ml-1"><Badge tone="red">{l.issues.length} missed</Badge></span> : null}<div className="font-normal text-slate-500">{l.role}</div></td>
+                <td className="py-2 pr-3">{l.wageType.replace(' Basis', '')}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{num(l.attendance.paidDays, 1)}<div className="text-slate-500">{l.attendance.absent} abs</div></td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.attendance.lateMinutes + l.attendance.earlyMinutes ? `${l.attendance.lateMinutes + l.attendance.earlyMinutes} min` : '—'}<div className="text-slate-500">{l.deductions.lateCut + l.deductions.earlyCut ? `− ${inr(l.deductions.lateCut + l.deductions.earlyCut)}` : ''}</div></td>
+                <td className="py-2 pr-3 text-right tabular-nums">{hm(l.attendance.otApprovedMinutes)}<div className="text-slate-500">{l.attendance.otPendingMinutes ? `${hm(l.attendance.otPendingMinutes)} pending` : ''}</div></td>
+                <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earnings.gross)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.advance ? inr(l.deductions.advance) : '—'}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.emi ? inr(l.deductions.emi) : '—'}</td>
+                <td className="py-2 pr-3 text-right tabular-nums font-bold">{inr(l.net)}</td>
+                <td className="py-2 pr-3">{l.payment ? <Badge tone="green">paid {l.payment.date.slice(5)}</Badge> : locked ? <Badge tone="amber">to pay</Badge> : <Badge>open</Badge>}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+        {openLine && <StaffMonthModal line={openLine} month={month} locked={locked} canEdit={canEdit} showToast={showToast} onChanged={() => reload(true)} onClose={() => setOpen(null)} />}
+        {payForm && (
+          <Modal title={`Pay salaries — ${monthName(month)}`} onClose={() => setPayForm(null)}>
+            <p className="text-xs text-slate-600 mb-3">Marks every unpaid person as paid ({inr(v.totals.net - v.totals.paid)}). Advances and loan EMIs are recovered and the payment goes into the cash / bank book.</p>
+            <div className="space-y-3">
+              <Select label="Paid by" value={payForm.mode} onChange={e => setPayForm(f => ({ ...f, mode: e.target.value }))}><option>Bank Transfer</option><option>Cash</option><option>UPI</option><option>Cheque</option></Select>
+              <Input label="Date" type="date" value={payForm.date} onChange={e => setPayForm(f => ({ ...f, date: e.target.value }))} />
+              <Input label="Reference" value={payForm.ref} onChange={e => setPayForm(f => ({ ...f, ref: e.target.value }))} />
+              <Btn kind="good" onClick={async () => { await post('/api/payroll/pay', { month, ...payForm }, showToast, 'Salaries marked paid'); setPayForm(null); reload(true); }}>Confirm payment</Btn>
+            </div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Overtime approvals
+  // -------------------------------------------------------------------------
+  function OtApprovals({ showToast }) {
+    const [month, setMonth] = React.useState(thisMonth());
+    const { data, error, loading, reload } = useApi(`/api/payroll/ot-pending?month=${month}`);
+    const [mins, setMins] = React.useState({});
+    const decide = async (o, decision) => {
+      await post('/api/payroll/ot', { staffId: o.staffId, date: o.date, decision, minutes: mins[o.staffId + o.date] }, showToast, decision === 'approve' ? 'Overtime approved' : 'Overtime rejected');
+      reload(true);
+    };
+    return (
+      <div>
+        <PageHeader title="Overtime Approvals" subtitle={data ? `Overtime counts after ${data.rules.otAfterMinutes} minutes extra, in ${data.rules.otStepMinutes}-minute steps. Work on Sundays and holidays is all overtime. Only approved overtime is paid.` : ''} actions={<MonthPicker month={month} setMonth={setMonth} />} />
+        {loading || error ? <Loading error={error} /> : (
+          <Card>
+            <Table head={['Name', 'Date', 'IN – OUT', { label: 'Worked', right: true }, { label: 'Overtime', right: true }, 'Approve minutes', '']} empty={!data.pendingOt.length && <Empty>No overtime waiting for approval.</Empty>}>
+              {data.pendingOt.map(o => (
+                <tr key={o.staffId + o.date}>
+                  <td className="py-2 pr-3 font-semibold">{o.name}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(o.date)} ({WEEKDAY[new Date(o.date + 'T12:00:00').getDay()]})</td>
+                  <td className="py-2 pr-3 tabular-nums">{o.checkIn} – {o.checkOut}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{hm(o.workedMinutes)}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums font-semibold">{hm(o.otMinutes)}</td>
+                  <td className="py-2 pr-3"><input type="number" min="0" max={o.otMinutes} step="30" placeholder={o.otMinutes} value={mins[o.staffId + o.date] || ''} onChange={e => setMins(m => ({ ...m, [o.staffId + o.date]: e.target.value }))} className="w-24 border border-slate-300 rounded-lg px-2 py-1 text-xs" aria-label={`Minutes to approve for ${o.name}`} /></td>
+                  <td className="py-2 pr-3 whitespace-nowrap space-x-2"><Btn kind="good" onClick={() => decide(o, 'approve')}>Approve</Btn><Btn kind="danger" onClick={() => decide(o, 'reject')}>Reject</Btn></td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Salary advances
+  // -------------------------------------------------------------------------
+  function Advances({ me, users, showToast }) {
+    const list = useApi('/api/advances');
+    const [form, setForm] = React.useState({ staffId: '', amount: '', date: today(), mode: 'Cash', note: '' });
+    const team = (users && users.team) || [];
+    if (list.loading || list.error) return <Loading error={list.error} />;
+    const open = list.data.filter(a => a.status !== 'recovered');
+    return (
+      <div>
+        <PageHeader title="Salary Advances" subtitle="An advance is cut in full from the next salary. If the salary is not enough, the rest is cut the month after. Staff loans with monthly EMI are in Staff Loans & EMI." />
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          {can(me, 'payroll.manage') && (
+            <Card title="Give an advance">
+              <div className="space-y-2">
+                <Select label="Staff" value={form.staffId} onChange={e => setForm(f => ({ ...f, staffId: e.target.value }))}>
+                  <option value="">Choose…</option>{team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </Select>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input label="Amount ₹" type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
+                  <Input label="Date" type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+                </div>
+                <Select label="Given as" value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>UPI</option></Select>
+                <Input label="Reason" value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
+                <Btn disabled={!form.staffId || !form.amount} onClick={async () => { await post('/api/payroll/advances', form, showToast, 'Advance recorded'); setForm(f => ({ ...f, amount: '', note: '' })); list.reload(true); }}>Save</Btn>
+              </div>
+            </Card>
+          )}
+          <Card title={`Advances (${inr(open.reduce((a, x) => a + x.amount - (x.recovered || 0), 0), 0)} still to recover)`} className="xl:col-span-2">
+            <Table head={['Date', 'Name', { label: 'Amount', right: true }, { label: 'Recovered', right: true }, 'Status', 'Reason']} empty={!list.data.length && <Empty>No advances.</Empty>}>
+              {list.data.map(a => (
+                <tr key={a.id}>
+                  <td className="py-2 pr-3">{fmtDate(a.date)}</td><td className="py-2 pr-3 font-semibold">{a.name}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{inr(a.amount)}</td><td className="py-2 pr-3 text-right tabular-nums">{inr(a.recovered || 0)}</td>
+                  <td className="py-2 pr-3"><Badge tone={a.status === 'recovered' ? 'green' : 'amber'}>{a.status}</Badge></td><td className="py-2 pr-3">{a.note}</td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Payroll rules & holidays
+  // -------------------------------------------------------------------------
+  function PayrollRules({ me, showToast }) {
+    const { data, error, loading, reload } = useApi('/api/settings');
+    const [r, setR] = React.useState(null);
+    const [hol, setHol] = React.useState(null);
+    const [newHol, setNewHol] = React.useState({ date: '', name: '' });
+    React.useEffect(() => { if (data) { setR(data.payroll_rules); setHol(data.holidays.list || []); } }, [data]);
+    if (loading || error || !r) return <Loading error={error} />;
+    const isOwner = can(me, 'settings.manage');
+    const set = (k, v) => setR(x => ({ ...x, [k]: v }));
+    return (
+      <div>
+        <PageHeader title="Payroll Rules & Holidays" subtitle="These rules decide everyone's pay. Changes apply to months that are not yet approved." />
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <Card title="Rules">
+            {!isOwner && <p className="text-xs text-slate-500 mb-2">Only the owner can change the rules.</p>}
+            <div className="space-y-3">
+              <Select label="Monthly salary is divided by" value={r.salaryBasis} disabled={!isOwner} onChange={e => set('salaryBasis', e.target.value)}>
+                <option value="calendar">Days in the month — Sundays & holidays paid</option>
+                <option value="fixed26">26 working days — Sundays not paid</option>
+                <option value="fixed30">30 days, every month</option>
+              </Select>
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-600 mb-1">Weekly off (shifts can have their own)</span>
+                <div className="flex flex-wrap gap-2">{WEEKDAY.map((d, i) => (
+                  <label key={d} className="flex items-center gap-1 text-xs"><input type="checkbox" disabled={!isOwner} checked={(r.weeklyOffDays || []).includes(i)} onChange={e => set('weeklyOffDays', e.target.checked ? [...(r.weeklyOffDays || []), i] : (r.weeklyOffDays || []).filter(x => x !== i))} />{d}</label>
+                ))}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Select label="Late arrival" value={r.lateRule} disabled={!isOwner} onChange={e => set('lateRule', e.target.value)}><option value="minutes">Cut exact minutes late</option><option value="none">Only mark, no cut</option></Select>
+                <Select label="Leaving early" value={r.earlyLeaveRule} disabled={!isOwner} onChange={e => set('earlyLeaveRule', e.target.value)}><option value="minutes">Cut exact minutes early</option><option value="none">No cut</option></Select>
+                <Input label="Grace minutes (if shift has none)" type="number" disabled={!isOwner} value={r.defaultGraceMinutes} onChange={e => set('defaultGraceMinutes', e.target.value)} />
+                <Input label="Half day if worked less than (hours)" type="number" step="0.5" disabled={!isOwner} value={r.halfDayMinHours} onChange={e => set('halfDayMinHours', e.target.value)} />
+                <Input label="Overtime starts after (minutes extra)" type="number" disabled={!isOwner} value={r.otAfterMinutes} onChange={e => set('otAfterMinutes', e.target.value)} />
+                <Input label="Overtime counted in steps of (minutes)" type="number" disabled={!isOwner} value={r.otStepMinutes} onChange={e => set('otStepMinutes', e.target.value)} />
+                <Input label="Overtime rate (× hourly)" type="number" step="0.25" disabled={!isOwner} value={r.otMultiplier} onChange={e => set('otMultiplier', e.target.value)} />
+                <Input label="Loan EMI max % of pay" type="number" disabled={!isOwner} value={r.emiMaxPercent} onChange={e => set('emiMaxPercent', e.target.value)} />
+              </div>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={r.otNeedsApproval !== false} onChange={e => set('otNeedsApproval', e.target.checked)} /> Overtime must be approved before it is paid</label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={!!r.dailyPaidHolidays} onChange={e => set('dailyPaidHolidays', e.target.checked)} /> Pay daily-wage staff for holidays</label>
+              <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift start/end times, break and grace are set per shift in Shift Roster &amp; Rules.</p>
+              {isOwner && <Btn onClick={async () => { await post('/api/settings/payroll_rules', r, showToast, 'Rules saved'); reload(true); }}>Save rules</Btn>}
+            </div>
+          </Card>
+          <Card title="Holidays (paid)">
+            <div className="flex items-end gap-2 mb-3">
+              <Input label="Date" type="date" value={newHol.date} onChange={e => setNewHol(h => ({ ...h, date: e.target.value }))} />
+              <Input className="flex-1" label="Name" value={newHol.name} onChange={e => setNewHol(h => ({ ...h, name: e.target.value }))} />
+              <Btn kind="secondary" disabled={!newHol.date} onClick={() => { setHol(l => [...l.filter(x => x.date !== newHol.date), { ...newHol }].sort((a, b) => a.date.localeCompare(b.date))); setNewHol({ date: '', name: '' }); }}>Add</Btn>
+            </div>
+            <div className="divide-y divide-slate-100 text-xs mb-3">
+              {hol.map(h => <div key={h.date} className="flex justify-between py-1.5"><span>{fmtDate(h.date)} — {h.name}</span><button className="text-rose-600" onClick={() => setHol(l => l.filter(x => x.date !== h.date))}>Remove</button></div>)}
+              {!hol.length && <Empty>No holidays added.</Empty>}
+            </div>
+            <Btn onClick={async () => { await post('/api/settings/holidays', { list: hol }, showToast, 'Holidays saved'); reload(true); }}>Save holidays</Btn>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Face registration
+  // -------------------------------------------------------------------------
+  const PROMPTS = ['Look straight at the camera', 'Turn your head slightly left', 'Turn your head slightly right', 'Lift your chin a little', 'Look straight again'];
+
+  function EnrollModal({ person, onClose, showToast }) {
+    const videoRef = React.useRef(null);
+    const streamRef = React.useRef(null);
+    const [phase, setPhase] = React.useState('consent'); // consent → camera → done
+    const [consent, setConsent] = React.useState(false);
+    const [msg, setMsg] = React.useState('');
+    const [samples, setSamples] = React.useState([]);
+    const [busy, setBusy] = React.useState(false);
+    const [similar, setSimilar] = React.useState(null);
+
+    React.useEffect(() => () => window.uBMSFace && window.uBMSFace.stopCamera(streamRef.current), []);
+
+    const loadFaceScript = () => new Promise((res, rej) => {
+      if (window.uBMSFace) return res();
+      const s = document.createElement('script'); s.src = '/js/faceEngine.js?v=1'; s.onload = res; s.onerror = () => rej(new Error('Could not load face engine'));
+      document.head.appendChild(s);
+    });
+
+    const startCamera = async () => {
+      setPhase('camera');
+      setMsg('Loading face recognition…');
+      try {
+        await loadFaceScript();
+        await window.uBMSFace.load();
+        streamRef.current = await window.uBMSFace.startCamera(videoRef.current, 'user');
+        setMsg(PROMPTS[0]);
+      } catch (e) {
+        setMsg(window.uBMSFace ? window.uBMSFace.cameraHelp(e) : e.message);
+      }
+    };
+
+    const capture = async () => {
+      setBusy(true);
+      try {
+        const faces = await window.uBMSFace.detectAll(videoRef.current);
+        if (faces.length !== 1) { setMsg(faces.length ? 'Only one face should be in view' : 'No face found — come closer, face the light'); return; }
+        if (faces[0].detection.score < 0.6) { setMsg('Face not clear enough — face the light and hold still'); return; }
+        const next = [...samples, Array.from(faces[0].descriptor)];
+        setSamples(next);
+        setMsg(next.length < PROMPTS.length ? PROMPTS[next.length] : 'All samples taken. Save to finish.');
+      } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+    };
+
+    const save = async (force) => {
+      setBusy(true);
+      try {
+        await window.uBMS.api('POST', '/api/face/enroll', { staffId: person.staffId, descriptors: samples, consent: true, force: !!force });
+        showToast(`${person.name} registered for face punch`, 'success');
+        window.uBMSFace.stopCamera(streamRef.current);
+        onClose(true);
+      } catch (e) {
+        if (e.status === 409) setSimilar(e.message); else { showToast(e.message, 'warning'); setSamples([]); setMsg(PROMPTS[0]); }
+      } finally { setBusy(false); }
+    };
+
+    return (
+      <Modal title={`Register face — ${person.name}`} onClose={() => { window.uBMSFace && window.uBMSFace.stopCamera(streamRef.current); onClose(false); }} wide>
+        {phase === 'consent' ? (
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>Before registering, read this to <strong>{person.name}</strong>:</p>
+            <ul className="list-disc ml-5 text-xs space-y-1">
+              <li>The gate tablet will recognise your face to mark your attendance (IN and OUT).</li>
+              <li>We store only a set of numbers describing your face, not your photo. A small photo is saved with each punch for 90 days to check disputes.</li>
+              <li>It is used only for attendance and pay in this company.</li>
+              <li>You can ask HR to delete your face data at any time; it is deleted when you leave. You can always punch with the QR code instead.</li>
+            </ul>
+            <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={consent} onChange={e => setConsent(e.target.checked)} /> {person.name} agrees to use face punch.</label>
+            <p className="text-xs text-slate-500">Best results: register on the gate tablet itself, in the same light as the gate.</p>
+            <Btn disabled={!consent} onClick={startCamera}>Start camera</Btn>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="relative bg-slate-900 rounded-2xl overflow-hidden aspect-[4/3]">
+              <video ref={videoRef} className="w-full h-full object-cover" style={{ transform: 'scaleX(-1)' }} muted playsInline />
+            </div>
+            <div className="space-y-3">
+              <div className="text-sm font-semibold text-slate-900" role="status">{msg}</div>
+              <div className="flex gap-1.5" aria-label={`${samples.length} of ${PROMPTS.length} samples`}>
+                {PROMPTS.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < samples.length ? 'bg-emerald-500' : 'bg-slate-200'}`} />)}
+              </div>
+              {samples.length < PROMPTS.length
+                ? <Btn disabled={busy} onClick={capture}>{busy ? 'Checking…' : `Take sample ${samples.length + 1} of ${PROMPTS.length}`}</Btn>
+                : <Btn kind="good" disabled={busy} onClick={() => save(false)}>Save face</Btn>}
+              {samples.length > 0 && <Btn kind="secondary" onClick={() => { setSamples([]); setMsg(PROMPTS[0]); setSimilar(null); }}>Start again</Btn>}
+              {similar && (
+                <div className="text-xs bg-amber-50 border border-amber-200 rounded-xl p-3 text-amber-900">
+                  {similar}
+                  <div className="mt-2"><Btn kind="secondary" onClick={() => save(true)}>Save anyway</Btn></div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  function FaceRegistration({ me, showToast }) {
+    const { data, error, loading, reload } = useApi('/api/face/staff');
+    const [enroll, setEnroll] = React.useState(null);
+    const [kiosk, setKiosk] = React.useState(null);
+    const [face, setFace] = React.useState(null);
+    React.useEffect(() => { if (data) setFace(data.settings); }, [data]);
+    if (loading || error) return <Loading error={error} />;
+    const canEnroll = can(me, 'face.enroll');
+    const done = data.staff.filter(s => s.enrolled).length;
+    return (
+      <div>
+        <PageHeader title="Face Punch — Registration" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. QR punch keeps working as a backup."
+          actions={can(me, 'users.manage') && <Btn kind="secondary" onClick={async () => {
+            const username = prompt('Username for the gate tablet login:', 'gate');
+            if (!username) return;
+            const r = await post('/api/admin/kiosk-login', { username }, showToast);
+            setKiosk(r);
+          }}>Create gate tablet login</Btn>} />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <Stat label="Registered" value={`${done} / ${data.staff.filter(s => s.active).length}`} />
+          <Stat label="Gate tablet page" value="/kiosk" sub="Open on the tablet, sign in with the gate login" />
+          <Stat label="Strictness" value={face ? face.matchThreshold : '—'} sub="lower = stricter" />
+          <Stat label="Blink / head-turn check" value={face && face.requireBlink ? 'On' : 'Off'} />
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <Card className="xl:col-span-2">
+            <Table head={['Name', 'Role', 'Face', 'Registered', '']}>
+              {data.staff.filter(s => s.active).map(s => (
+                <tr key={s.staffId}>
+                  <td className="py-2 pr-3 font-semibold">{s.name}</td>
+                  <td className="py-2 pr-3">{s.role}</td>
+                  <td className="py-2 pr-3">{s.enrolled ? <Badge tone="green">{s.samples} samples</Badge> : <Badge>not registered</Badge>}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap">{s.enrolledAt ? `${fmtDate(s.enrolledAt)} by ${s.enrolledBy}` : '—'}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap space-x-2">
+                    {canEnroll && <Btn kind={s.enrolled ? 'secondary' : 'primary'} onClick={() => setEnroll(s)}>{s.enrolled ? 'Register again' : 'Register'}</Btn>}
+                    {canEnroll && s.enrolled && <Btn kind="danger" onClick={async () => { if (!confirm(`Delete ${s.name}'s face data?`)) return; await window.uBMS.api('DELETE', `/api/face/${encodeURIComponent(s.staffId)}`); showToast('Face data deleted', 'success'); reload(true); }}>Delete</Btn>}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+          {face && can(me, 'settings.manage') && (
+            <Card title="Recognition settings">
+              <div className="space-y-2">
+                <Input label="Strictness (0.30 very strict – 0.55 relaxed)" type="number" step="0.01" min="0.3" max="0.6" value={face.matchThreshold} onChange={e => setFace(f => ({ ...f, matchThreshold: e.target.value }))} hint="If people often get 'Not recognised', raise slightly. If anyone is ever punched as someone else, lower it." />
+                <Input label="Must beat the next person by" type="number" step="0.01" value={face.minMargin} onChange={e => setFace(f => ({ ...f, minMargin: e.target.value }))} />
+                <Input label="Frames in a row" type="number" value={face.framesNeeded} onChange={e => setFace(f => ({ ...f, framesNeeded: e.target.value }))} />
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!face.requireBlink} onChange={e => setFace(f => ({ ...f, requireBlink: e.target.checked }))} /> Ask for a blink or head turn (blocks photos)</label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.saveSnapshot !== false} onChange={e => setFace(f => ({ ...f, saveSnapshot: e.target.checked }))} /> Save a small photo with each punch (kept 90 days)</label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.enabled !== false} onChange={e => setFace(f => ({ ...f, enabled: e.target.checked }))} /> Face punch switched on</label>
+                <Btn onClick={async () => { await post('/api/settings/face', face, showToast, 'Saved'); reload(true); }}>Save</Btn>
+              </div>
+            </Card>
+          )}
+        </div>
+        {enroll && <EnrollModal person={enroll} showToast={showToast} onClose={(saved) => { setEnroll(null); if (saved) reload(true); }} />}
+        {kiosk && (
+          <Modal title="Gate tablet login" onClose={() => setKiosk(null)}>
+            <p className="text-xs text-slate-600 mb-3">On the tablet open <strong>{window.location.origin}/kiosk</strong> and sign in once with these details. This login can only run the face kiosk; it cannot see orders, pay or accounts. The password is shown only now.</p>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono text-sm space-y-1">
+              <div>Username: <strong>{kiosk.account.username}</strong></div>
+              <div>Password: <strong>{kiosk.password}</strong></div>
+            </div>
+            <div className="flex justify-end mt-4"><Btn onClick={() => setKiosk(null)}>Done</Btn></div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Face punch report (accuracy during the trial)
+  // -------------------------------------------------------------------------
+  function FaceReport() {
+    const [month, setMonth] = React.useState(thisMonth());
+    const { data, error, loading } = useApi(`/api/face/report?month=${month}`);
+    const [photo, setPhoto] = React.useState(null);
+    return (
+      <div>
+        <PageHeader title="Face Punch Report" subtitle="How well the gate tablet is recognising people. Confidence is how far each match was inside the strictness limit (higher is better)." actions={<MonthPicker month={month} setMonth={setMonth} />} />
+        {loading || error ? <Loading error={error} /> : (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+              <Stat label="Face punches" value={num(data.totals.recognised)} />
+              <Stat label="Recognised on first try" value={data.totals.firstTry === null ? '—' : `${data.totals.firstTry}%`} tone={data.totals.firstTry !== null && data.totals.firstTry < 90 ? 'warn' : 'good'} />
+              <Stat label="'Not recognised' events" value={num(data.totals.unrecognised)} sub="someone stood in front but was not matched" />
+              <Stat label="Blink check timeouts" value={num(data.totals.noBlink)} />
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <Card title="Per person">
+                <Table head={['Name', { label: 'Punches', right: true }, { label: 'Confidence', right: true }, { label: 'Avg tries', right: true }, { label: 'Avg seconds', right: true }]} empty={!data.people.length && <Empty>No face punches this month.</Empty>}>
+                  {data.people.map(p => (
+                    <tr key={p.staffId}><td className="py-2 pr-3 font-semibold">{p.name}</td><td className="py-2 pr-3 text-right">{p.punches}</td>
+                      <td className="py-2 pr-3 text-right"><Badge tone={p.confidence >= 30 ? 'green' : p.confidence >= 15 ? 'amber' : 'red'}>{p.confidence}%</Badge></td>
+                      <td className="py-2 pr-3 text-right">{p.avgAttempts}</td><td className="py-2 pr-3 text-right">{p.avgSeconds}</td></tr>
+                  ))}
+                </Table>
+                <p className="text-[11px] text-slate-500 mt-2">Low confidence or many tries for one person: register them again on the gate tablet in normal gate light.</p>
+              </Card>
+              <Card title="Recent face punches">
+                <div className="max-h-[420px] overflow-y-auto">
+                  <Table head={['When', 'Name', 'Type', { label: 'Match', right: true }, '']}>
+                    {data.recent.map(r => (
+                      <tr key={r.id}><td className="py-1.5 pr-3 whitespace-nowrap">{fmtDateTime(r.at)}</td><td className="py-1.5 pr-3">{r.name}</td><td className="py-1.5 pr-3"><Badge tone={r.type === 'in' ? 'green' : 'blue'}>{r.type.toUpperCase()}</Badge></td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.match.distance}</td>
+                        <td className="py-1.5 pr-3">{r.hasPhoto && <button className="underline text-xs" onClick={async () => setPhoto({ ...r, image: (await window.uBMS.api('GET', `/api/face/photo/${r.id}`)).image })}>Photo</button>}</td></tr>
+                    ))}
+                  </Table>
+                </div>
+              </Card>
+            </div>
+          </>
+        )}
+        {photo && (
+          <Modal title={`${photo.name} — ${photo.type.toUpperCase()} ${fmtDateTime(photo.at)}`} onClose={() => setPhoto(null)}>
+            <img src={photo.image} alt={`Punch snapshot of ${photo.name}`} className="w-full rounded-xl" />
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  window.uBMS.MODULES.payroll_month = (p) => <MonthlyPayroll {...p} />;
+  window.uBMS.MODULES.ot_approvals = (p) => <OtApprovals {...p} />;
+  window.uBMS.MODULES.advances = (p) => <Advances {...p} />;
+  window.uBMS.MODULES.payroll_rules = (p) => <PayrollRules {...p} />;
+  window.uBMS.MODULES.face_enroll = (p) => <FaceRegistration {...p} />;
+  window.uBMS.MODULES.face_report = (p) => <FaceReport {...p} />;
+})();

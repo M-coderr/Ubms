@@ -34,7 +34,32 @@ const DEFAULT_SETTINGS = {
     sites: [{ id: 'FACTORY1', name: 'Factory Gate', lat: null, lng: null, radiusM: 200, allowStatic: true, secret: null }],
   },
   payroll_rules: {
-    id: 'payroll_rules', standardHours: 8, defaultWorkingDays: 26,
+    id: 'payroll_rules',
+    salaryBasis: 'calendar',     // 'calendar' = salary ÷ days in month, Sundays & holidays paid; 'fixed26'; 'fixed30'
+    weeklyOffDays: [0],          // 0 = Sunday (a shift can override with weeklyOff)
+    standardHours: 8,
+    defaultGraceMinutes: 10,
+    halfDayMinHours: 4.5,
+    lateRule: 'minutes',         // 'minutes' = cut exact minutes late; 'none'
+    earlyLeaveRule: 'minutes',   // 'minutes' = cut minutes left before shift end; 'none'
+    otAfterMinutes: 30,          // overtime only counts after this much extra
+    otStepMinutes: 30,           // counted in steps of
+    otMultiplier: 1,             // × hourly rate
+    otNeedsApproval: true,
+    missedPunch: 'hr_fix',       // month cannot be approved until fixed
+    emiMaxPercent: 50,           // loan EMI never more than this share of pay
+    dailyPaidHolidays: false,    // daily-wage staff paid for holidays?
+  },
+  holidays: {
+    id: 'holidays', list: [],    // [{ date: 'YYYY-MM-DD', name: 'Diwali' }]
+  },
+  face: {
+    id: 'face', enabled: true,
+    matchThreshold: 0.45,        // lower = stricter (face distance)
+    minMargin: 0.06,             // best match must beat the next person by this much
+    framesNeeded: 3,             // same person in this many frames in a row
+    requireBlink: true,
+    saveSnapshot: true,
   },
 };
 
@@ -46,7 +71,13 @@ function getSetting(id) {
 
 function ensureSettings() {
   for (const [id, def] of Object.entries(DEFAULT_SETTINGS)) {
-    if (!db.get('settings', id)) {
+    const saved = db.get('settings', id);
+    if (saved) {
+      // add settings introduced in newer versions without touching saved values
+      const missing = Object.keys(def).filter(k => !(k in saved));
+      if (missing.length) db.put('settings', { ...Object.fromEntries(missing.map(k => [k, def[k]])), ...saved }, 'system');
+    }
+    if (!saved) {
       const rec = JSON.parse(JSON.stringify(def));
       if (id === 'punch') rec.sites = rec.sites.map(s => ({ ...s, secret: crypto.randomBytes(16).toString('hex') }));
       db.put('settings', rec, 'system');

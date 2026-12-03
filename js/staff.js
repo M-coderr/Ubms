@@ -211,33 +211,46 @@
   }
 
   // --------------------------------------------------------------- my pay
+  const DAY_LABEL = { present: 'Present', half: 'Half day', absent: 'Absent', off: 'Weekly off', holiday: 'Holiday', paid_leave: 'Paid leave', unpaid_leave: 'Unpaid leave', missed_out: 'Missed OUT', in_progress: 'At work' };
+  const hm = (min) => (min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : '0');
+
   async function payTab(month) {
     const s = await api('GET', '/api/me/summary');
     const m = month || s.months[0];
     const p = await api('GET', `/api/me/payslip?month=${m}`);
-    const monthName = new Date(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const a = p.attendance;
+    const monthName = new Date(m + '-01T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const row = (label, value, bold) => h('tr', {}, h('td', {}, bold ? h('b', {}, label) : label), h('td', { class: 'r' }, bold ? h('b', {}, value) : value));
+    const days = p.days.filter(d => DAY_LABEL[d.kind]);
     render(
       h('div', { class: 'row', style: 'margin-bottom:12px' }, s.months.map((x, i) =>
         h('button', { class: `btn ${x === m ? 'primary' : ''}`, onclick: () => payTab(x) }, i === 0 ? 'This month' : 'Last month'))),
+      p.issues && p.issues.length ? message('warn', `You forgot to punch OUT on ${p.issues.map(i => dateStr(i.date)).join(', ')}. Tell HR.`) : null,
       h('div', { class: 'card' },
         h('h1', {}, monthName), h('p', { class: 'muted' }, p.status),
         h('div', { class: 'grid2', style: 'margin-top:10px' },
-          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Days present'), h('b', {}, String(p.attendance.present))),
-          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Late marks'), h('b', {}, String(p.attendance.late))),
-          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Hours'), h('b', {}, String(p.attendance.hours))),
-          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Overtime h'), h('b', {}, String(p.attendance.overtimeHours)))
-        )),
+          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Paid days'), h('b', {}, String(a.paidDays))),
+          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Absent'), h('b', {}, String(a.absent))),
+          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Late (min)'), h('b', {}, String(a.lateMinutes + a.earlyMinutes))),
+          h('div', { class: 'stat' }, h('span', { class: 'muted' }, 'Overtime'), h('b', {}, hm(a.otApprovedMinutes)))
+        ),
+        a.otPendingMinutes ? h('p', { class: 'muted' }, `${hm(a.otPendingMinutes)} overtime waiting for approval`) : null),
       h('div', { class: 'card' }, h('h2', {}, 'Pay'),
         h('table', {}, h('tbody', {},
-          h('tr', {}, h('td', {}, `Base pay (${p.wageType})`), h('td', { class: 'r' }, inr(p.earnings.base))),
-          h('tr', {}, h('td', {}, 'Overtime'), h('td', { class: 'r' }, inr(p.earnings.overtime))),
-          h('tr', {}, h('td', {}, `Piece work (${p.earnings.pieces} pcs)`), h('td', { class: 'r' }, inr(p.earnings.pieceRate))),
-          h('tr', {}, h('td', {}, 'Loan EMI'), h('td', { class: 'r' }, `− ${inr(p.deductions.loanEmi)}`)),
-          h('tr', {}, h('td', {}, h('b', {}, 'Net pay')), h('td', { class: 'r' }, h('b', {}, inr(p.net))))
+          row(`Basic (${inr(p.perDay)} × ${a.paidDays} days)`, inr(p.earnings.base)),
+          row('Overtime', inr(p.earnings.overtime)),
+          row(`Piece work (${p.earnings.pieces} pcs)`, inr(p.earnings.pieceRate)),
+          p.earnings.bonus ? row('Bonus', inr(p.earnings.bonus)) : null,
+          row('Late / early cut', `− ${inr(p.deductions.lateCut + p.deductions.earlyCut)}`),
+          row('Advance', `− ${inr(p.deductions.advance)}`),
+          row('Loan EMI', `− ${inr(p.deductions.emi)}`),
+          p.deductions.other ? row(`Other (${p.deductions.otherNote})`, `− ${inr(p.deductions.other)}`) : null,
+          row('Net pay', inr(p.net), true)
         ))),
       h('div', { class: 'card' }, h('h2', {}, 'Days'),
-        p.days.length ? h('table', {}, h('tbody', {}, p.days.map(d => h('tr', {},
-          h('td', {}, dateStr(d.date)), h('td', {}, d.status), h('td', {}, `${d.checkIn || '—'} → ${d.checkOut || '—'}`), h('td', { class: 'r' }, `${d.hours || 0} h`)))))
+        days.length ? h('table', {}, h('tbody', {}, days.map(d => h('tr', {},
+          h('td', {}, dateStr(d.date)), h('td', {}, DAY_LABEL[d.kind] + (d.lateMinutes ? ` • ${d.lateMinutes}m late` : '')),
+          h('td', {}, d.checkIn ? `${d.checkIn} → ${d.checkOut || '—'}` : ''), h('td', { class: 'r' }, d.workedMinutes ? hm(d.workedMinutes) : '')))))
           : h('p', { class: 'muted' }, 'No attendance yet.'))
     );
   }

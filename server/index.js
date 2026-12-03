@@ -40,6 +40,7 @@ server.listen(PORT, () => {
 // Daily backup (keeps the last 14 days in server-data/backups)
 function backupNow() {
   try { console.log(`Backup written: ${db.backup()}`); } catch (e) { console.error('Backup failed', e.message); }
+  try { const n = require('./face').cleanupPhotos(); if (n) console.log(`Deleted ${n} punch snapshot(s) older than 90 days`); } catch (e) { console.error('Snapshot cleanup failed', e.message); }
 }
 setTimeout(backupNow, 60 * 1000);
 setInterval(backupNow, 24 * 3600 * 1000);

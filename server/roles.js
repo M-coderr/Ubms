@@ -26,11 +26,15 @@ const PERMISSIONS = {
   'payroll.manage':     'Edit attendance, salaries, loans; disburse salary',
   'users.manage':       'Create logins, change roles, reset passwords',
   'settings.manage':    'Change company settings (factory location, QR, rates)',
+  'ot.approve':         'Approve or reject overtime',
+  'face.enroll':        'Register and delete staff faces for face punch',
+  'kiosk.use':          'Run the gate face-punch kiosk (punches for whoever it recognises)',
   'self.punch':         'Punch in / out from mobile',
   'self.payroll':       'See own attendance and payslip',
 };
 
-const ALL = Object.keys(PERMISSIONS);
+// The kiosk permission is only for the dedicated gate-tablet login.
+const ALL = Object.keys(PERMISSIONS).filter(p => p !== 'kiosk.use');
 const SELF = ['self.punch', 'self.payroll'];
 
 const ROLES = {
@@ -45,7 +49,7 @@ const ROLES = {
       'production.view', 'production.plan', 'production.update', 'production.costing',
       'handwork.view', 'handwork.update', 'handwork.costing',
       'dispatch.manage', 'billing.view', 'inventory.view', 'inventory.manage',
-      'payroll.view', ...SELF,
+      'payroll.view', 'ot.approve', 'face.enroll', ...SELF,
     ],
   },
   accountant: {
@@ -53,7 +57,7 @@ const ROLES = {
     permissions: [
       'orders.view', 'billing.view', 'billing.manage', 'accounting.view', 'accounting.manage',
       'production.costing', 'handwork.costing', 'inventory.view',
-      'payroll.view', 'payroll.manage', ...SELF,
+      'payroll.view', 'payroll.manage', 'ot.approve', 'face.enroll', ...SELF,
     ],
   },
   sales: {
@@ -64,7 +68,7 @@ const ROLES = {
     label: 'Production Supervisor',
     permissions: [
       'orders.view', 'production.view', 'production.plan', 'production.update',
-      'handwork.view', 'dispatch.manage', 'inventory.view', ...SELF,
+      'handwork.view', 'dispatch.manage', 'inventory.view', 'ot.approve', ...SELF,
     ],
   },
   operator: {
@@ -86,6 +90,10 @@ const ROLES = {
   staff: {
     label: 'General Staff',
     permissions: [...SELF],
+  },
+  gate_kiosk: {
+    label: 'Gate Tablet (face punch kiosk)',
+    permissions: ['kiosk.use'],
   },
   customer: {
     label: 'Customer',

@@ -9,7 +9,7 @@
 3. **Customers see only where their order is** (Printing, Punching, Handwork…), never internal counts, costs or notes.
 4. **True cost of every job.** A production costing register gives paper + material + labour per job. Handwork has its own costing register, kept separate.
 5. **Proper billing and accounts.** Bills are created automatically on dispatch with item images. Expenses, purchases, a cash/bank book, P&L, GST and profit per order are included.
-6. **Mobile punch in/out** by scanning a factory QR code, with a location check. Staff can see their own attendance and pay for this month and last month.
+6. **Face punch at the gate** on a tablet (QR punch from the phone as backup). Payroll is worked out automatically from punches with clear rules for overtime, late arrival, advances and loans. Staff can see their own attendance and pay for this month and last month.
 
 ---
 
@@ -41,11 +41,12 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Dispatch** | Queue of ready orders; carrier, LR no., packages, quantity sent; mark delivered |
 | **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
-| **Attendance & Payroll** | Attendance dashboard, punch register, shifts, payroll, loans & EMI, monthly reports, **QR Punch Setup** |
+| **Attendance & Payroll** | **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
 | **My Work** | Every staff member: own punches, attendance and pay |
 | **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, backup |
 | **Staff app** (`/staff`) | Phone app: scan QR to punch, my pay (this and last month), production and handwork entries |
-| **Gate screen** (`/gate`) | Tablet at the gate showing a QR code that changes every 30 seconds |
+| **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
+| **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
 
 ---
 
@@ -91,6 +92,37 @@ The PC must stay on while people use uBMS. Moving to a cloud server later is a c
 3. Each person opens `/staff` on their phone once, signs in, and adds it to the home screen. To punch, they scan the gate code with the phone camera or the app's Scan button. The first scan of the day is IN, the next is OUT. The attendance register and payroll fill in by themselves.
 4. A fixed printable QR is also available as a backup. It only works inside the allowed distance.
 
+### Face punch at the gate
+
+1. **Attendance & Payroll → Face Registration → Create gate tablet login.** Note the username and password. This login can only run the kiosk; it can't see orders, pay or accounts.
+2. On the gate tablet, open the https tunnel address followed by **`/kiosk`**, sign in with that login, and tap **Full screen**. The first start takes about a minute while the recognition models load.
+3. **Register each person** (Face Registration → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
+4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, the QR code in the corner works with their phone.
+5. During the first week, check the **Face Punch Report** (first-try %, confidence per person). Register again anyone with low confidence.
+
+**Placement:** face height; light in front of people, **not behind them** (don't face the open gate); 50–80 cm away.
+**Accuracy:** recognition runs on the tablet using face-api (MIT). In testing, the same face in different light scored 0.11–0.16 and different people 0.57–0.72, against a strictness limit of 0.45. A still photo held to the camera was not punched, because of the blink/head-turn check. A video of the person could still fool a normal camera, which is why a snapshot of every punch is kept for 90 days. Face data is deleted with **Delete** in Face Registration.
+
+### Payroll rules
+
+Set in **Attendance & Payroll → Payroll Rules & Holidays** (owner only):
+
+| Rule | Default |
+|---|---|
+| Monthly salary | ÷ days in the month; Sundays (weekly off) and holidays are paid |
+| Daily wage | paid for days worked (half day = ½) |
+| Late arrival | after the shift's grace minutes, the **exact minutes late** are cut at the hourly rate (from shift start) |
+| Leaving early | exact minutes before shift end are cut |
+| Half day | worked less than 4.5 hours |
+| Overtime | counted after 30 minutes extra, in 30-minute steps, at 1× the hourly rate; **paid only after a supervisor approves it**. Work on a Sunday or holiday is all overtime. |
+| Forgotten OUT punch | shown as *Missed OUT*; the month can't be approved until HR enters the time or marks the day |
+| Salary advance | cut in full from the next salary (the rest carries over if pay isn't enough) |
+| Loan EMI | cut every month, never more than 50% of that month's pay; can be skipped for one month |
+
+Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a 30-day month with an 8-hour shift = ₹125/hour). The same rate is used for labour in the production costing register.
+
+**Closing a month:** Monthly Payroll → fix missed punches → approve overtime → *Approve & lock month* (attendance for that month is then locked) → *Mark salaries paid*. Advances and EMIs are recovered, the payment goes into the cash/bank book, and payslips show as paid on staff phones. Only the owner can reopen an approved month, and only before anything is paid.
+
 ### Backups
 
 A copy of the database is written to `server-data/backups/` every day, and the last 14 days are kept. You can also back up any time from **Settings → Company & Rates → Back up now**. Copy that folder to a pen drive or cloud drive regularly.
@@ -109,7 +141,9 @@ Node.js server (server/)  ── auth.js      logins, sessions, password hashing
                           ── workflow.js  automatic stages, handwork batches, dispatch → bill
                           ── operations.js production entries, costing, handwork
                           ── accounting.js expenses, purchases, cash book, P&L, GST, profit
-                          ── payroll.js   hourly cost, QR punch, attendance, payslip
+                          ── payroll.js   QR punch, attendance register
+                          ── payrollEngine.js day-by-day attendance, pay rules, month approve/pay
+                          ── face.js      face registration, kiosk punch, snapshots, report
    │
    ▼
 SQLite database (server-data/ubms.db) — one row per record, writes in transactions
@@ -128,6 +162,8 @@ Ubms/
 ├── index.html                      Main app (staff and customers)
 ├── staff.html, js/staff.js         Phone app for staff
 ├── gate.html, js/gate.js           Gate QR screen
+├── kiosk.html, js/kiosk.js         Gate face-punch kiosk
+├── js/faceEngine.js                Face recognition on the device (uses lib/face)
 ├── js/
 │   ├── app.js                      Sign-in, role-based shell, live refresh
 │   ├── data.js                     Server connection, navigation per permission, ledgers
@@ -138,12 +174,13 @@ Ubms/
 │       ├── HandworkDispatch.js     Handwork, handwork costing, dispatch, auto bills
 │       ├── AccountingModule.js     Accounting screens
 │       ├── AdminSettings.js        Users & access, company & rates, QR setup, My Work
+│       ├── PayrollModule.js        Monthly payroll, overtime, advances, rules, face registration & report
 │       ├── AdminPortal.js          Orders, billing, stock, payroll screens
 │       ├── CustomerPortal.js       Customer portal
 │       └── …                       Header, sidebar, dashboard, cropper, invoice print
 ├── css/tailwind.css                Built styles so the app works without internet
 ├── data/*.json                     Seed data imported on first run (not updated after)
-├── lib/                            React, Babel, qrcode-generator (MIT), jsQR (Apache-2.0)
+├── lib/                            React, Babel, qrcode-generator (MIT), jsQR (Apache-2.0), face-api + models (MIT)
 └── server-data/                    Database, backups, first-run passwords (not in git)
 ```
 

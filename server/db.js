@@ -49,6 +49,10 @@ const COLLECTIONS = {
   purchases:         { key: 'id', newestFirst: true },
   cash_book:         { key: 'id', newestFirst: true },
   settings:          { key: 'id' },
+  payroll_runs:      { key: 'id', newestFirst: true },  // one per month, approved/paid snapshot
+  advances:          { key: 'id', newestFirst: true },  // salary advances, recovered from pay
+  faces:             { key: 'id' },                     // face descriptors (id = staffId), never sent to browsers except the kiosk
+  punch_photos:      { key: 'id', newestFirst: true },  // small snapshot per face punch (id = punch id)
 };
 
 const OBJECT_COLLECTIONS = {

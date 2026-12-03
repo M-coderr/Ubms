@@ -1,0 +1,228 @@
+'use strict';
+// Payroll rules and face kiosk tests. Run with: npm test
+process.env.UBMS_DB = ':memory:';
+process.env.UBMS_OWNER_PASSWORD = 'owner-pass-1';
+process.env.TZ = 'Asia/Kolkata';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const app = require('../app');
+const db = require('../db');
+const engine = require('../payrollEngine');
+
+let server, base, seeded, owner;
+
+function client() {
+  let cookie = '';
+  const call = async (method, url, body) => {
+    const res = await fetch(base + url, {
+      method, headers: { 'Content-Type': 'application/json', 'X-Ubms': '1', ...(cookie ? { Cookie: cookie } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    let data = null; try { data = await res.json(); } catch (e) {}
+    return { status: res.status, data };
+  };
+  return { get: (u) => call('GET', u), post: (u, b) => call('POST', u, b ?? {}), del: (u) => call('DELETE', u) };
+}
+async function signIn(username, password, newPassword) {
+  const c = client();
+  const r = await c.post('/api/auth/login', { username, password });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  if (r.data.me.mustChange) assert.equal((await c.post('/api/auth/change-password', { oldPassword: password, newPassword })).status, 200);
+  return c;
+}
+
+const MONTH = '2026-11'; // 30 days, Sundays: 1, 8, 15, 22, 29
+const SUNDAYS = [1, 8, 15, 22, 29];
+const day = (d) => `${MONTH}-${String(d).padStart(2, '0')}`;
+let monthly, daily;
+
+function attend(staffId, d, checkIn, checkOut, extra = {}) {
+  db.put('payroll.dailyAttendance', { _id: `${day(d)}|${staffId}`, date: day(d), staffId, checkIn, checkOut, status: 'Present', ...extra });
+}
+
+test.before(async () => {
+  ({ seeded } = app.init());
+  server = http.createServer(app.handle);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  owner = await signIn('meet', 'owner-pass-1', 'owner-new-1');
+  // shift 09:00–18:00, 8 h, 1 h break, 10 min grace
+  db.put('payroll.shifts', { shiftId: 'SH-T', name: 'Test shift', startTime: '09:00 AM', endTime: '06:00 PM', standardHours: 8, breakMinutes: 60, gracePeriodMinutes: 10, halfDayMinHours: 4.5 });
+  const a = await owner.post('/api/admin/staff', { name: 'Monthly Worker', role: 'operator', wageType: 'Monthly Basis', monthlySalary: 30000, shiftId: 'SH-T' });
+  const b = await owner.post('/api/admin/staff', { name: 'Daily Worker', role: 'staff', wageType: 'Daily Basis', dailyWage: 800, shiftId: 'SH-T' });
+  monthly = a.data.member.id;
+  daily = b.data.member.id;
+  for (let d = 1; d <= 30; d++) {
+    if (SUNDAYS.includes(d)) continue;
+    attend(monthly, d, '09:00 AM', '06:00 PM');
+    attend(daily, d, '08:55 AM', '06:00 PM');
+  }
+});
+test.after(() => { server.close(); db.close(); });
+
+const line = (view, id) => view.lines.find(l => l.staffId === id);
+
+test('full month: salary ÷ 30 days, Sundays paid', () => {
+  const l = engine.staffMonth(monthly, MONTH);
+  assert.equal(l.attendance.present, 25);
+  assert.equal(l.attendance.off, 5);
+  assert.equal(l.attendance.paidDays, 30);
+  assert.equal(l.earnings.base, 30000);
+  assert.equal(l.hourly, 125); // 30000 / 30 / 8
+  assert.equal(l.net, 30000);
+});
+
+test('daily wage: paid only for days worked', () => {
+  const l = engine.staffMonth(daily, MONTH);
+  assert.equal(l.attendance.paidDays, 25);
+  assert.equal(l.earnings.base, 25 * 800);
+});
+
+test('absent day, late minutes, early leaving, half day', () => {
+  db.remove('payroll.dailyAttendance', `${day(2)}|${monthly}`);  // absent
+  attend(monthly, 3, '09:25 AM', '06:00 PM');                    // 25 min late (grace 10 passed)
+  attend(monthly, 4, '09:08 AM', '06:00 PM');                    // within grace: not late
+  attend(monthly, 5, '09:00 AM', '05:30 PM');                    // left 30 min early
+  attend(monthly, 6, '09:00 AM', '12:30 PM');                    // 3.5 h → half day
+  const l = engine.staffMonth(monthly, MONTH);
+  assert.equal(l.attendance.absent, 1);
+  assert.equal(l.attendance.half, 1);
+  assert.equal(l.attendance.lateMinutes, 25);
+  assert.equal(l.attendance.earlyMinutes, 30);
+  assert.equal(l.attendance.paidDays, 28.5);
+  assert.equal(l.earnings.base, 28500);
+  assert.equal(l.deductions.lateCut, 52.08);   // 25/60 × 125
+  assert.equal(l.deductions.earlyCut, 62.5);   // 30/60 × 125
+});
+
+test('overtime counts after 30 min, in 30-min steps, only when approved', async () => {
+  attend(monthly, 9, '09:00 AM', '06:20 PM');   // 20 min extra → no OT
+  attend(monthly, 10, '09:00 AM', '08:10 PM');  // 130 min extra → 120 OT
+  attend(monthly, 15, '10:00 AM', '02:00 PM');  // Sunday work: 4 h all OT
+  let l = engine.staffMonth(monthly, MONTH);
+  assert.equal(l.attendance.otMinutes, 120 + 240);
+  assert.equal(l.attendance.otPendingMinutes, 360);
+  assert.equal(l.earnings.overtime, 0, 'not paid before approval');
+  const op = await signIn('kanu', seeded.text.match(/username: kanu\s+password: (\S+)/)[1], 'kanu-new-1');
+  assert.equal((await op.post('/api/payroll/ot', { staffId: monthly, date: day(10), decision: 'approve' })).status, 403, 'operators cannot approve OT');
+  assert.equal((await owner.post('/api/payroll/ot', { staffId: monthly, date: day(10), decision: 'approve' })).status, 200);
+  assert.equal((await owner.post('/api/payroll/ot', { staffId: monthly, date: day(15), decision: 'approve', minutes: 180 })).status, 200);
+  l = engine.staffMonth(monthly, MONTH);
+  assert.equal(l.attendance.otApprovedMinutes, 300);
+  assert.equal(l.earnings.overtime, 625); // 5 h × 125 × 1
+  assert.equal(l.attendance.paidDays, 28.5, 'working on Sunday does not add a paid day');
+});
+
+test('missed OUT punch blocks approval until HR fixes it', async () => {
+  attend(monthly, 11, '09:00 AM', null);
+  let v = (await owner.get(`/api/payroll/month?month=${MONTH}`)).data;
+  const mine = v.issues.filter(i => i.staffId === monthly);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].date, day(11));
+  // the sample data has one more: Sumit's OUT on 3 Nov is "--:--"
+  assert.ok(v.issues.some(i => i.staffId === 'USR-LAB-01' && i.date === '2026-11-03'));
+  assert.equal((await owner.post('/api/payroll/day', { staffId: 'USR-LAB-01', date: '2026-11-03', status: 'half', note: 'left early, no out punch' })).status, 200);
+  const r = await owner.post('/api/payroll/approve', { month: MONTH });
+  assert.equal(r.status, 409);
+  assert.match(r.data.error, /missed punch/);
+  const fix = await owner.post('/api/payroll/day', { staffId: monthly, date: day(11), checkOut: '18:00', note: 'forgot to punch' });
+  assert.equal(fix.status, 200, JSON.stringify(fix.data));
+  assert.equal(fix.data.kind, 'present');
+  const leave = await owner.post('/api/payroll/day', { staffId: monthly, date: day(2), status: 'paid_leave', note: 'sick' });
+  assert.equal(leave.data.kind, 'paid_leave');
+  v = (await owner.get(`/api/payroll/month?month=${MONTH}`)).data;
+  assert.equal(v.issues.length, 0);
+  assert.equal(line(v, monthly).attendance.paidDays, 29.5);
+});
+
+test('advance cut in full; loan EMI capped at 50% of pay', async () => {
+  const adv = await owner.post('/api/payroll/advances', { staffId: monthly, amount: 2000, date: day(12), mode: 'Cash' });
+  assert.equal(adv.status, 200);
+  db.put('payroll.loans', { loanId: 'L-T', staffId: monthly, staffName: 'Monthly Worker', principalAmount: 50000, disbursedDate: '2026-10-01', monthlyEmi: 3000, totalRepaid: 0, remainingBalance: 50000, status: 'Active', repaymentHistory: [] });
+  db.put('payroll.loans', { loanId: 'L-D', staffId: daily, staffName: 'Daily Worker', principalAmount: 50000, disbursedDate: '2026-10-01', monthlyEmi: 15000, totalRepaid: 0, remainingBalance: 50000, status: 'Active', repaymentHistory: [] });
+  const l = engine.staffMonth(monthly, MONTH);
+  assert.equal(l.deductions.advance, 2000);
+  assert.equal(l.deductions.emi, 3000);
+  const d = engine.staffMonth(daily, MONTH);
+  assert.equal(d.deductions.emi, 10000, '15000 EMI capped at 50% of 20000');
+  assert.equal(d.deductions.emiCapped, true);
+  await owner.post('/api/payroll/adjust', { month: MONTH, staffId: daily, skipEmi: true, note: 'festival' });
+  assert.equal(engine.staffMonth(daily, MONTH, engine.getRun(MONTH).adjustments).deductions.emi, 0);
+});
+
+test('approve locks the month; pay recovers advance and loan; accounts updated', async () => {
+  const before = line((await owner.get(`/api/payroll/month?month=${MONTH}`)).data, monthly);
+  const ap = await owner.post('/api/payroll/approve', { month: MONTH });
+  assert.equal(ap.status, 200, JSON.stringify(ap.data));
+  assert.equal(ap.data.status, 'approved');
+  assert.equal((await owner.post('/api/payroll/day', { staffId: monthly, date: day(12), status: 'absent' })).status, 409);
+  const sync = await owner.post('/api/sync', { changes: [{ coll: 'payroll.dailyAttendance', upserts: [{ id: `${day(12)}|${monthly}`, set: { checkIn: '11:00 AM' } }] }] });
+  assert.equal(sync.data.rejected.length, 1, 'attendance locked after approval');
+  const paid = await owner.post('/api/payroll/pay', { month: MONTH, mode: 'Bank Transfer', date: '2026-12-02' });
+  assert.equal(paid.data.status, 'paid');
+  const l = line(paid.data, monthly);
+  assert.equal(l.net, before.net);
+  assert.equal(db.get('payroll.loans', 'L-T').remainingBalance, 47000);
+  assert.equal(db.list('advances').find(a => a.staffId === monthly).status, 'recovered');
+  assert.equal(db.get('payroll.loans', 'L-D').remainingBalance, 50000, 'EMI skipped for the daily worker');
+  const book = (await owner.get('/api/accounting/cashbook?from=2026-11-01&to=2026-12-31')).data;
+  assert.ok(book.bank.entries.some(e => e.source === 'Salary' && e.amount === l.net));
+  assert.ok(book.cash.entries.some(e => e.source === 'Advance' && e.amount === 2000));
+  const slip = await (await signIn('kanu', 'kanu-new-1')).get(`/api/me/payslip?month=${MONTH}`);
+  assert.equal(slip.status, 200);
+  assert.equal((await owner.post('/api/payroll/reopen', { month: MONTH })).status, 409, 'paid month cannot be reopened');
+});
+
+test('current month cannot be approved yet', async () => {
+  const now = new Date();
+  const m = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  assert.equal((await owner.post('/api/payroll/approve', { month: m })).status, 409);
+});
+
+test('face kiosk: separate login, consent, strict match, blink, snapshot', async () => {
+  const k = await owner.post('/api/admin/kiosk-login', { username: 'gatetab' });
+  assert.equal(k.status, 200);
+  const kiosk = await signIn('gatetab', k.data.password);
+  assert.equal((await kiosk.get('/api/payroll')).status, 403, 'kiosk sees no payroll');
+  assert.equal((await kiosk.get('/api/orders')).status, 403);
+  assert.equal((await kiosk.get('/api/face/staff')).status, 403);
+  const vec = (seed) => Array.from({ length: 128 }, (_, i) => Math.sin(i * seed) / 10);
+  const samples = (seed) => [vec(seed), vec(seed).map(x => x + 0.002), vec(seed).map(x => x - 0.002)];
+  const noConsent = await owner.post('/api/face/enroll', { staffId: daily, descriptors: samples(1) });
+  assert.equal(noConsent.status, 400);
+  const mixed = await owner.post('/api/face/enroll', { staffId: daily, descriptors: [vec(1), vec(2), vec(3)], consent: true });
+  assert.equal(mixed.status, 400, 'samples of different faces refused');
+  const en = await owner.post('/api/face/enroll', { staffId: daily, descriptors: samples(1), consent: true });
+  assert.equal(en.status, 200, JSON.stringify(en.data));
+  const twin = await owner.post('/api/face/enroll', { staffId: monthly, descriptors: samples(1).map(v => v.map(x => x + 0.003)), consent: true });
+  assert.equal(twin.status, 409, 'look-alike warned');
+  assert.match(twin.data.error, /very similar to Daily Worker/);
+  const data = (await kiosk.get('/api/face/kiosk')).data;
+  assert.equal(data.people.length, 1);
+  assert.equal(data.people[0].descriptors.length, 3);
+  // owner screens never receive descriptors
+  assert.equal((await owner.get('/api/faces')).status, 403);
+  assert.equal((await owner.get('/api/face/staff')).data.staff.find(s => s.staffId === daily).descriptors, undefined);
+
+  assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.55, margin: 0.2, blink: true })).status, 400, 'weak match refused');
+  assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: false })).status, 400, 'blink required');
+  assert.equal((await kiosk.post('/api/face/punch', { staffId: monthly, distance: 0.3, margin: 0.2, blink: true })).status, 404, 'not registered');
+  const ok = await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.31, margin: 0.18, blink: true, frames: 3, attempts: 1, durationMs: 1800, snapshot: 'data:image/jpeg;base64,/9j/AAAA' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.type, 'in');
+  assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: true })).status, 409, 'double punch blocked');
+  await kiosk.post('/api/face/event', { type: 'unrecognised' });
+  const m = ok.data.at.slice(0, 7);
+  const rep = (await owner.get(`/api/face/report?month=${m}`)).data;
+  assert.equal(rep.totals.recognised, 1);
+  assert.equal(rep.totals.unrecognised, 1);
+  assert.equal(rep.recent[0].hasPhoto, true);
+  assert.equal((await owner.get(`/api/face/photo/${ok.data.punchId}`)).data.image.startsWith('data:image/jpeg'), true);
+  const att = db.get('payroll.dailyAttendance', `${ok.data.at.slice(0, 10)}|${daily}`) || db.find('payroll.dailyAttendance', r => r.staffId === daily && r.punchMethod)[0];
+  assert.equal(att.punchMethod, 'Face (gate kiosk)');
+  assert.equal((await owner.del(`/api/face/${daily}`)).data.deleted, true, 'face data can be deleted');
+});
