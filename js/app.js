@@ -1,6 +1,49 @@
 // Main uBMS App Component
 window.uBMS = window.uBMS || {};
 
+// TESTING ONLY: floating user switcher shown on every screen. Set to false to hide it.
+const SHOW_TEST_USER_SWITCHER = true;
+
+function TestUserSwitcher({ users, activePersona, setActivePersona, setPortal }) {
+  if (!SHOW_TEST_USER_SWITCHER) return null;
+  const value = `${activePersona.isCustomer ? 'c' : 't'}:${activePersona.id}`;
+  const handleChange = (e) => {
+    const [kind, id] = e.target.value.split(':');
+    if (kind === 't') {
+      const member = (users.team || []).find(u => u.id === id);
+      if (!member) return;
+      setPortal('admin');
+      setActivePersona({ ...member, isCustomer: false });
+    } else {
+      const cust = (users.customers || []).find(c => c.id === id);
+      if (!cust) return;
+      setPortal('customer');
+      setActivePersona({ ...cust, isCustomer: true });
+    }
+  };
+  return (
+    <div className="no-print fixed bottom-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 bg-amber-50 border border-amber-300 rounded-full pl-3 pr-1 py-1 shadow-lg">
+      <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800">Test user</span>
+      <select
+        value={value}
+        onChange={handleChange}
+        className="text-xs font-semibold bg-white border border-amber-300 rounded-full px-2 py-1 text-slate-900 max-w-[60vw]"
+      >
+        <optgroup label="Team & staff">
+          {(users.team || []).map(u => (
+            <option key={u.id} value={`t:${u.id}`}>{u.name} — {u.roleLabel || u.role}</option>
+          ))}
+        </optgroup>
+        <optgroup label="Customers">
+          {(users.customers || []).map(c => (
+            <option key={c.id} value={`c:${c.id}`}>{c.name} — {c.company || 'Customer'}</option>
+          ))}
+        </optgroup>
+      </select>
+    </div>
+  );
+}
+
 function App() {
   const [loading, setLoading] = React.useState(true);
   const [currentPortal, setPortal] = React.useState('customer'); // 'customer' or 'admin'
@@ -231,6 +274,7 @@ function App() {
   // Shop-floor roles (cutting, printing, punching, helper, karigar) get a phone-first screen
   if (currentPortal === 'admin' && !activePersona.isCustomer && window.uBMS.isOperatorRole(activePersona.role)) {
     return (
+      <>
       <window.uBMS.OperatorApp
         currentMember={activePersona}
         users={users}
@@ -244,11 +288,9 @@ function App() {
         onUpdateCatalogs={handleUpdateCatalogs}
         onUpdateInventory={handleUpdateInventory}
         onUpdatePayroll={handleUpdatePayroll}
-        onSwitchUser={(id) => {
-          const member = users.team.find(u => u.id === id);
-          if (member) setActivePersona({ ...member, isCustomer: false });
-        }}
       />
+      <TestUserSwitcher users={users} activePersona={activePersona} setActivePersona={setActivePersona} setPortal={setPortal} />
+      </>
     );
   }
 
@@ -362,6 +404,8 @@ function App() {
           />
         )}
       </main>
+
+      <TestUserSwitcher users={users} activePersona={activePersona} setActivePersona={setActivePersona} setPortal={setPortal} />
 
       {/* Printable Invoice Modal */}
       {invoiceOrder && (

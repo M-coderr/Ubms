@@ -1245,7 +1245,7 @@ window.uBMS = window.uBMS || {};
 
   // Full-screen phone shell for shop-floor roles (no sidebar)
   function OperatorApp(props) {
-    const { currentMember, users, onSwitchUser } = props;
+    const { currentMember } = props;
     return (
       <div className="min-h-screen" style={{ backgroundColor: '#F4F2EC' }}>
         <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
@@ -1253,12 +1253,8 @@ window.uBMS = window.uBMS || {};
             <div className="font-bold text-slate-900 truncate">{currentMember.name}</div>
             <div className="text-[11px] text-slate-500">{ROLE_LABEL[currentMember.role]}</div>
           </div>
-          <select value={currentMember.id} onChange={e => onSwitchUser(e.target.value)}
-            className="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white max-w-[45%]">
-            {(users?.team || []).map(u => <option key={u.id} value={u.id}>{u.name} ({u.roleLabel || u.role})</option>)}
-          </select>
         </div>
-        <div className="p-4 max-w-md mx-auto">
+        <div className="p-4 pb-20 max-w-md mx-auto">
           <OperatorQueue {...props} />
         </div>
       </div>
