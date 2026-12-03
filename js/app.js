@@ -110,10 +110,13 @@ function App() {
   };
 
   // Update existing order
+  // Functional update so several orders updated in one action don't overwrite each other
   const handleUpdateOrder = (updatedOrder) => {
-    const updated = orders.map(o => o.id === updatedOrder.id ? updatedOrder : o);
-    setOrders(updated);
-    window.uBMS.DataService.saveOrders(updated);
+    setOrders(prev => {
+      const updated = prev.map(o => o.id === updatedOrder.id ? updatedOrder : o);
+      window.uBMS.DataService.saveOrders(updated);
+      return updated;
+    });
     showToast(`Order ${updatedOrder.id} status updated (${updatedOrder.status})`, 'success');
   };
 
@@ -222,6 +225,30 @@ function App() {
         </div>
         <p className="text-sm font-semibold tracking-wide text-stone-600">Loading uBMS Enterprise Suite...</p>
       </div>
+    );
+  }
+
+  // Shop-floor roles (cutting, printing, punching, helper, karigar) get a phone-first screen
+  if (currentPortal === 'admin' && !activePersona.isCustomer && window.uBMS.isOperatorRole(activePersona.role)) {
+    return (
+      <window.uBMS.OperatorApp
+        currentMember={activePersona}
+        users={users}
+        production={production}
+        orders={orders}
+        catalogs={catalogs}
+        inventory={inventory}
+        payroll={payroll}
+        onUpdateProduction={handleUpdateProduction}
+        onUpdateOrder={handleUpdateOrder}
+        onUpdateCatalogs={handleUpdateCatalogs}
+        onUpdateInventory={handleUpdateInventory}
+        onUpdatePayroll={handleUpdatePayroll}
+        onSwitchUser={(id) => {
+          const member = users.team.find(u => u.id === id);
+          if (member) setActivePersona({ ...member, isCustomer: false });
+        }}
+      />
     );
   }
 

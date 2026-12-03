@@ -4,6 +4,22 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.0
+
+### Production module rebuilt (job cards, shop-floor queues, handwork, dispatch)
+- **New file `js/components/ProductionModule.js`** replaces ~2,500 lines of job code in `AdminPortal.js`.
+- **Job cards**: one per order item, numbered `JO-0001`, `JO-0002`… (no customer code, never clashes). Each pc of the item (P1, P2…) is cut, printed and punched separately.
+- **Simple creation screen**: party, order, paper and size come from the order (read-only). Manager enters only ups and colours per pc, plus priority and an optional note. Sheets are auto-calculated (editable) and checked against paper stock. Ups/colours are reused from the last job of the same item code.
+- **Wastage rule**: 200 tags per full 5,000, minimum 200, per pc (3,000 → 200, 7,500 → 200, 10,000 → 400).
+- **Flow**: Cutting operator marks cut → printing operator starts/ends with helpers and enters sheets printed → punching operator starts/ends with helpers and enters sheets punched. When all pcs are punched, the manager assigns one karigar to the item; the karigar enters tags made; the manager dispatches the item.
+- **Phone-first operator screens** for cutting, printing, punching, helper and karigar roles (full screen, no sidebar). Helpers see the jobs they are working on.
+- **Time tracking**: printing and punching record start/end; job detail shows machine time and man-time (including helpers) for job costing.
+- **Billing**: tags made becomes the item's produced quantity; the invoice screen warns if it is above order qty + wastage.
+- **Manager board**: floor summary, approved orders waiting for job cards, searchable job list with filters, job detail drawer with history, print job ticket, hold/resume, cancel.
+- **Fixed**: duplicate job numbers; multi-pc items paying the karigar and using dori/plastic twice; handwork deducting every dori/plastic stock line (and even when "None"); made-up operator names and random tracking numbers; several orders updated in one action overwriting each other.
+- **Removed**: production cycles, the 9-field job form, the shortage modal and job-card artwork cropping.
+- **Dummy team**: added cutting operator (Ramesh), helpers (Raju, Vikram, Ajay) and a second karigar (Sunita).
+
 ## [2026-11-21] — Version 3.11
 
 ### 💰 Unified Outstanding Ledger: Unpaid & Partial Bills, Payments on Account & Net Settlement
