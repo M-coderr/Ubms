@@ -6,7 +6,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test server/tests/flow.test.js server/tests/payroll.test.js server/tests/hr.test.js",
+    "test": "node --disable-warning=ExperimentalWarning --test server/tests/flow.test.js server/tests/payroll.test.js server/tests/hr.test.js server/tests/jobs.test.js",
     "build:css": "npx tailwindcss@3.4.17 -c tailwind.config.js -o css/tailwind.css --minify"
   }
 }

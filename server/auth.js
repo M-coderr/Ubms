@@ -160,8 +160,11 @@ function parseCookies(header) {
 }
 
 // Resolve the request's session into a context object used everywhere else.
-function contextFromRequest(req) {
-  const token = parseCookies(req.headers.cookie)[COOKIE];
+function contextFromRequest(req, cookieName = COOKIE) {
+  return contextFromToken(parseCookies(req.headers.cookie)[cookieName]);
+}
+
+function contextFromToken(token) {
   if (!token) return null;
   const row = db.raw().prepare(`SELECT a.*, s.expires_at FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?`).get(sha(token));
   if (!row || !row.active || new Date(row.expires_at) < new Date()) return null;
@@ -230,5 +233,5 @@ function httpError(status, message) {
 module.exports = {
   COOKIE, SESSION_DAYS, hashPassword, verifyPassword, tempPassword,
   createAccount, updateAccount, listAccounts, getAccount, getAccountByProfile, seedAccounts,
-  login, destroySession, contextFromRequest, buildContext, changePassword, parseCookies, httpError,
+  login, destroySession, contextFromRequest, contextFromToken, createSession, buildContext, changePassword, parseCookies, httpError,
 };

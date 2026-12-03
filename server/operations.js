@@ -76,6 +76,8 @@ function recordEntry(ctx, body) {
   return db.tx(() => {
     const job = db.get('production', jobId);
     if (!job) throw httpError(404, 'Job card not found');
+    if (job.status === 'cancelled') throw httpError(409, 'This job card was cancelled');
+    if (job.onHold) throw httpError(409, 'This job card is on hold');
     const stage = wf.jobStage(job);
     if (!wf.PROD_STEPS.includes(step)) throw httpError(400, 'Unknown step');
     if (stage === 'done') throw httpError(409, 'All production steps of this job are already complete');
@@ -96,7 +98,8 @@ function recordEntry(ctx, body) {
     const end = new Date(body.endTime);
     if (isNaN(start) || isNaN(end)) throw httpError(400, 'Start and end time are required');
     const hours = (end - start) / 3600000;
-    if (hours <= 0) throw httpError(400, 'End time must be after start time');
+    // cutting may be a one-tap "mark cut" with no time recorded
+    if (hours < 0 || (hours === 0 && !(body.quick && step === 'cutting'))) throw httpError(400, 'End time must be after start time');
     if (hours > 24) throw httpError(400, 'One entry cannot be longer than 24 hours; split it per shift');
 
     const goodQty = Number(body.goodQty);
@@ -254,6 +257,7 @@ function recordHandwork(ctx, body) {
     if (!Number.isInteger(pieces) || pieces <= 0) throw httpError(400, 'Enter the number of finished pieces');
     const karigar = db.get('users.team', body.karigarId);
     if (!karigar) throw httpError(400, 'Choose the karigar who did the work');
+    if (batch.karigarId && batch.karigarId !== karigar.id) throw httpError(400, `This item is assigned to ${batch.karigarName}`);
     let rate = Number(batch.labourRatePerPiece) || 0;
     if (body.rate !== undefined && body.rate !== '' && Number(body.rate) !== rate) {
       if (!can(ctx, 'handwork.costing')) throw httpError(403, 'Only costing roles can change the piece rate');
@@ -273,15 +277,19 @@ function recordHandwork(ctx, body) {
     }, ctx.username);
     const completedQty = (Number(batch.completedQty) || 0) + pieces;
     const done = !!body.complete || completedQty >= batch.requiredQty;
+    const limit = Number(batch.limitQty) || batch.requiredQty;
     const next = {
       ...batch, completedQty,
+      karigarId: batch.karigarId || karigar.id, karigarName: batch.karigarName || karigar.name,
       labourCost: wf.round2((Number(batch.labourCost) || 0) + log.amount),
       status: done ? 'completed' : 'in_progress',
       startedAt: batch.startedAt || log.enteredAt,
       completedAt: done ? log.enteredAt : null,
       shortBy: done && completedQty < batch.requiredQty ? batch.requiredQty - completedQty : 0,
+      overLimit: completedQty > limit,
     };
     db.put('handwork', next, ctx.username);
+    if (done) markItemMade(next, ctx);
     wf.reconcileOrder(batch.orderId);
     return { log, batch: next };
   });
@@ -294,9 +302,22 @@ function completeHandwork(ctx, { batchId, note }) {
     const next = { ...batch, status: 'completed', completedAt: new Date().toISOString(), closeNote: note || '',
       shortBy: Math.max(0, batch.requiredQty - (batch.completedQty || 0)) };
     db.put('handwork', next, ctx.username);
+    markItemMade(next, ctx);
     wf.reconcileOrder(batch.orderId);
     return next;
   });
+}
+
+// Tags made become the item's produced quantity (used for billing).
+function markItemMade(batch, ctx) {
+  const order = db.get('orders', batch.orderId);
+  if (!order || !order.items || !order.items[batch.itemIndex]) return;
+  const limit = Number(batch.limitQty) || wf.tagLimitFor(order.items[batch.itemIndex]);
+  const made = Number(batch.completedQty) || 0;
+  const items = order.items.map((it, i) => (i === batch.itemIndex
+    ? { ...it, producedQuantity: made, productionLimit: limit, producedOverLimit: made > limit }
+    : it));
+  db.put('orders', { ...order, items }, ctx.username);
 }
 
 function setHandworkMaterials(ctx, { batchId, materials }) {
@@ -336,8 +357,11 @@ function handworkCosting() {
 // Dispatch queue
 // ---------------------------------------------------------------------------
 function dispatchQueue() {
+  const readyItems = require('./jobs').readyItems();
+  const ids = [...new Set(readyItems.map(r => r.orderId))];
   return {
-    ready: db.find('orders', o => o.status === 'ready_dispatch'),
+    ready: ids.map(id => db.get('orders', id)).filter(Boolean),
+    readyItems,
     recent: db.list('dispatches').slice(0, 50),
   };
 }

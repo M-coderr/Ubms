@@ -16,6 +16,7 @@ const engine = require('./payrollEngine');
 const face = require('./face');
 const hr = require('./hr');
 const settlement = require('./settlement');
+const jobs = require('./jobs');
 const { ROLES, PERMISSIONS, can, permissionsFor } = require('./roles');
 
 const { httpError } = auth;
@@ -109,7 +110,49 @@ function meInfo(ctx) {
     accountId: ctx.accountId, username: ctx.username, name: ctx.name, kind: ctx.kind, role: ctx.role,
     roleLabel: (ROLES[ctx.role] || {}).label, permissions: ctx.permissions, profileId: ctx.profileId,
     mustChange: ctx.mustChange, profile,
+    testSwitch: canTestSwitch(ctx) ? { by: ctx.switchedBy || ctx.name } : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Test user switch (owner only, while Settings > testing.userSwitch is on).
+// The owner's own session is kept in a second cookie so they can switch back.
+// ---------------------------------------------------------------------------
+const TEST_OWNER_COOKIE = 'ubms_test_owner';
+
+function canTestSwitch(ctx) {
+  if (!ctx || wf.getSetting('testing').userSwitch === false) return false;
+  return !!ctx.switchedBy || ctx.role === 'owner';
+}
+
+function applyTestSwitch(req, ctx) {
+  if (!ctx) return ctx;
+  const ownerToken = auth.parseCookies(req.headers.cookie)[TEST_OWNER_COOKIE];
+  if (!ownerToken || ownerToken === ctx.token) return ctx;
+  const owner = auth.contextFromToken(ownerToken);
+  if (!owner || owner.role !== 'owner' || wf.getSetting('testing').userSwitch === false) return ctx;
+  return { ...ctx, switchedBy: owner.name, ownerToken, mustChange: false };
+}
+
+function testCookie(req, token, maxAgeSec) {
+  return `${TEST_OWNER_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${isSecure(req) ? '; Secure' : ''}`;
+}
+
+function switchUser(req, ctx, accountId) {
+  if (!canTestSwitch(ctx)) throw httpError(403, 'User switching is off');
+  const ownerToken = ctx.switchedBy ? ctx.ownerToken : ctx.token;
+  const owner = auth.contextFromToken(ownerToken);
+  const target = auth.getAccount(accountId);
+  if (!target || !target.active) throw httpError(404, 'Login not found or disabled');
+  if (ctx.switchedBy) auth.destroySession(ctx.token);
+  const maxAge = auth.SESSION_DAYS * 86400;
+  if (owner && target.id === owner.accountId) {
+    return { me: meInfo(owner), cookies: [sessionCookie(req, ownerToken, maxAge), testCookie(req, '', 0)] };
+  }
+  const session = auth.createSession(target.id, `test-switch by ${owner ? owner.username : '?'}`);
+  db.audit(owner ? owner.username : ctx.username, 'test-switch-user', 'accounts', target.id);
+  const next = { ...auth.buildContext(target, session.token), switchedBy: owner ? owner.name : ctx.name, ownerToken, mustChange: false };
+  return { me: meInfo(next), cookies: [sessionCookie(req, session.token, maxAge), testCookie(req, ownerToken, maxAge)] };
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +318,7 @@ function saveSettings(ctx, id, body) {
       if (!next.types.length) throw httpError(400, 'Keep at least one leave type');
       if (new Set(next.types.map(t => t.key)).size !== next.types.length) throw httpError(400, 'Leave type codes must be different');
     }
+    if (id === 'testing') next.userSwitch = !!body.userSwitch;
     if (id === 'face') {
       next.matchThreshold = Math.min(0.6, Math.max(0.3, Number(next.matchThreshold) || 0.45));
       next.minMargin = Math.min(0.3, Math.max(0, Number(next.minMargin) || 0));
@@ -306,8 +350,21 @@ route('POST', '/api/auth/login', async (req, res, { body }) => {
 
 route('POST', '/api/auth/logout', async (req, res, { ctx }) => {
   if (ctx) auth.destroySession(ctx.token);
-  send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+  send(res, 200, { ok: true }, { 'Set-Cookie': [sessionCookie(req, '', 0), testCookie(req, '', 0)] });
 }, { public: true });
+
+// --- test user switch -------------------------------------------------------
+route('GET', '/api/test/users', async (req, res, { ctx }) => {
+  if (!canTestSwitch(ctx)) throw httpError(403, 'User switching is off');
+  const users = auth.listAccounts().filter(a => a.active).map(a => ({
+    id: a.id, username: a.username, name: a.display_name, kind: a.kind, role: a.role, roleLabel: (ROLES[a.role] || {}).label || a.role,
+  }));
+  send(res, 200, { users, current: ctx.accountId });
+});
+route('POST', '/api/test/switch', async (req, res, { ctx, body }) => {
+  const out = switchUser(req, ctx, body.accountId);
+  send(res, 200, { me: out.me }, { 'Set-Cookie': out.cookies });
+});
 
 route('GET', '/api/auth/me', async (req, res, { ctx }) => {
   // 200 with me: null keeps the browser console clean on the sign-in page
@@ -347,6 +404,17 @@ route('GET', '/api/orders/:id/progress', async (req, res, { ctx, params }) => {
 route('GET', '/api/production/board', async (req, res, { ctx }) => { requireStaff(ctx, 'production.view'); send(res, 200, ops.board(ctx)); });
 route('POST', '/api/production/entry', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, ops.recordEntry(ctx, body)); });
 route('POST', '/api/production/materials', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update', 'production.costing'); send(res, 200, ops.setJobMaterials(ctx, body)); });
+// job cards and the shop floor (server/jobs.js)
+route('GET', '/api/production/plan/:orderId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.plan(params.orderId)); });
+route('POST', '/api/production/jobs', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.createJobCards(ctx, body)); });
+route('POST', '/api/production/hold', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.setHold(ctx, body)); });
+route('POST', '/api/production/cancel', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.cancelJob(ctx, body)); });
+route('POST', '/api/production/cut', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, jobs.markCut(ctx, body)); });
+route('POST', '/api/production/start', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, jobs.startStep(ctx, body)); });
+route('POST', '/api/production/end', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, jobs.endStep(ctx, body)); });
+route('POST', '/api/handwork/assign', async (req, res, { ctx, body }) => { requireStaff(ctx, 'handwork.update', 'production.plan'); send(res, 200, jobs.assignKarigar(ctx, body)); });
+route('GET', '/api/me/work', async (req, res, { ctx }) => { requireStaff(ctx); send(res, 200, jobs.myWork(ctx)); });
+route('POST', '/api/me/handwork/done', async (req, res, { ctx, body }) => { requireStaff(ctx); send(res, 200, jobs.karigarDone(ctx, body)); });
 route('GET', '/api/production/costing', async (req, res, { ctx }) => { requireStaff(ctx, 'production.costing'); send(res, 200, { jobs: ops.productionCosting() }); });
 
 // --- handwork ------------------------------------------------------------------
@@ -574,7 +642,7 @@ async function handle(req, res) {
     if (!r) throw httpError(404, 'Not found');
     const m = url.pathname.match(r.re);
     const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
-    const ctx = auth.contextFromRequest(req);
+    const ctx = applyTestSwitch(req, auth.contextFromRequest(req));
     const body = req.method === 'GET' ? {} : await readBody(req);
     await r.handler(req, res, { ctx, body, params, url });
   } catch (e) {

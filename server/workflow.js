@@ -64,6 +64,11 @@ const DEFAULT_SETTINGS = {
       { key: 'LWP', name: 'Leave without pay', paid: false, perYear: null, encash: false },
     ],
   },
+  testing: {
+    // Owner can switch to any login without a password, for trying screens out.
+    // Turn off before real use (Settings).
+    id: 'testing', userSwitch: true,
+  },
   face: {
     id: 'face', enabled: true,
     matchThreshold: 0.45,        // lower = stricter (face distance)
@@ -135,15 +140,49 @@ function jobStage(job) {
   return 'done';
 }
 
+// Wastage: 200 extra tags for each full 5,000, minimum 200, for every pc.
+// 3,000 -> 200, 7,500 -> 200, 10,000 -> 400, 15,000 -> 600.
+function wastageFor(qty) {
+  return Math.max(1, Math.floor((Number(qty) || 0) / 5000)) * 200;
+}
+
+// Most tags that can come out of an item: order qty + wastage.
+function tagLimitFor(item) {
+  const q = Number(item && item.quantity) || 0;
+  return q + wastageFor(q);
+}
+
 function itemNeedsHandwork(item) {
   const yes = (v) => v && !/^\s*(none|no|-|n\/a)\s*$/i.test(String(v));
   return yes(item.dori) || yes(item.plastic) || Number(item.doriRate) > 0 || Number(item.plasticRate) > 0;
+}
+
+// Where one item of an order is: cutting / printing / punching / handwork / ready_dispatch
+function itemStage(order, jobs, idx) {
+  const item = order.items[idx];
+  const js = jobsForItem(order, jobs, idx);
+  if (!js.length) return 'approved';
+  let s = js.map(jobStage).reduce((a, b) => (b !== 'done' && (a === 'done' || RANK[b] < RANK[a]) ? b : a), 'done');
+  if (s === 'done') {
+    if (itemNeedsHandwork(item)) {
+      const batch = ensureHandworkBatch(order, idx);
+      s = batch.status === 'completed' ? 'ready_dispatch' : 'handwork';
+    } else s = 'ready_dispatch';
+  }
+  return s;
+}
+
+// Live (not cancelled) job cards of an order
+function liveJobs(orderId) {
+  return db.find('production', j => j.orderId === orderId && j.status !== 'cancelled');
 }
 
 function jobsForItem(order, jobs, idx) {
   const item = order.items[idx];
   const byIndex = jobs.filter(j => j.itemIndex === idx);
   if (byIndex.length) return byIndex;
+  // Newer job cards always carry itemIndex: an item without its own cards has none yet.
+  if (jobs.some(j => j.itemIndex !== undefined && j.itemIndex !== null)) return [];
   const byName = jobs.filter(j => j.itemIndex === undefined && (j.itemName === item.name || j.itemName === item.itemCode));
   if (byName.length) return byName;
   return jobs; // older job cards without an item link: use all of the order's cards
@@ -203,6 +242,9 @@ function ensureHandworkBatch(order, idx) {
     dori: item.dori || null,
     plastic: item.plastic || null,
     requiredQty: Number(item.quantity) || 0,
+    limitQty: tagLimitFor(item),
+    karigarId: null,
+    karigarName: null,
     labourRatePerPiece: handworkRateFor(item),
     completedQty: 0,
     labourCost: 0,
@@ -229,25 +271,21 @@ function reconcileOrder(orderId) {
   if (!LIVE_STATUSES.includes(order.status)) {
     stage = legacyStage(order);
   } else {
-    const jobs = db.find('production', j => j.orderId === orderId);
+    const jobs = liveJobs(orderId);
     if (!jobs.length) {
       stage = 'approved';
       status = order.status === 'in_production' ? 'in_production' : order.status;
       if (status === 'ready_dispatch') stage = 'ready_dispatch';
     } else {
+      // Items already dispatched no longer hold the order back.
       let worst = 'ready_dispatch';
       (order.items || []).forEach((item, idx) => {
-        const js = jobsForItem(order, jobs, idx);
-        let s = js.map(jobStage).reduce((a, b) => (b !== 'done' && (a === 'done' || RANK[b] < RANK[a]) ? b : a), 'done');
-        if (s === 'done') {
-          if (itemNeedsHandwork(item)) {
-            const batch = ensureHandworkBatch(order, idx);
-            s = batch.status === 'completed' ? 'ready_dispatch' : 'handwork';
-          } else s = 'ready_dispatch';
-        }
-        if (RANK[s] < RANK[worst]) worst = s;
+        if (item.dispatched) return;
+        const s = itemStage(order, jobs, idx);
+        const r = s === 'approved' ? -1 : RANK[s];
+        if (r < (worst === 'approved' ? -1 : RANK[worst])) worst = s;
       });
-      stage = worst;
+      stage = worst === 'approved' ? 'cutting' : worst;
       status = stage === 'ready_dispatch' ? 'ready_dispatch' : 'in_production';
     }
   }
@@ -286,22 +324,52 @@ function afterWrite(ctx, touched) {
   for (const id of orderIds) reconcileOrder(id);
 }
 
+// Items of an order that are finished and not yet dispatched.
+function readyItemIndexes(order) {
+  if (!LIVE_STATUSES.includes(order.status)) return [];
+  const jobs = liveJobs(order.id);
+  const items = order.items || [];
+  if (!jobs.length) {
+    // older orders without job cards: the whole order is ready or not
+    return order.status === 'ready_dispatch' ? items.map((it, i) => (it.dispatched ? -1 : i)).filter(i => i >= 0) : [];
+  }
+  return items.map((it, idx) => (!it.dispatched && itemStage(order, jobs, idx) === 'ready_dispatch' ? idx : -1)).filter(i => i >= 0);
+}
+
+// Tags made for an item (from its completed handwork batch), or null.
+function madeQtyFor(order, idx) {
+  const b = db.get('handwork', `HW-${order.id}-${idx + 1}`);
+  return b && b.status === 'completed' ? Number(b.completedQty) || 0 : null;
+}
+
 // ---------------------------------------------------------------------------
 // Dispatch → automatic draft invoice
 // ---------------------------------------------------------------------------
 function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
-function dispatchOrder(ctx, { orderId, carrier, trackingNumber, packages, vehicleNo, notes, items }) {
+// Dispatch finished items. Each item can go on its own: pass itemIndexes, or
+// leave it out to send every item that is ready. Quantity defaults to the tags
+// the karigar made (or the order quantity for items without handwork).
+function dispatchOrder(ctx, { orderId, carrier, trackingNumber, packages, vehicleNo, notes, items, itemIndexes }) {
   return db.tx(() => {
     const order = db.get('orders', orderId);
     if (!order) throw Object.assign(new Error('Order not found'), { status: 404 });
-    if (order.status !== 'ready_dispatch') {
-      throw Object.assign(new Error(`Order is at "${STAGE_LABEL[order.stage] || order.status}", not ready to dispatch`), { status: 409 });
+    const ready = readyItemIndexes(order);
+    if (!ready.length) {
+      throw Object.assign(new Error(`Order is at "${STAGE_LABEL[order.stage] || order.status}"; nothing is ready to dispatch`), { status: 409 });
     }
-    const lines = (order.items || []).map((it, idx) => {
+    const chosen = Array.isArray(itemIndexes) && itemIndexes.length ? [...new Set(itemIndexes.map(Number))] : ready;
+    const notReady = chosen.filter(i => !ready.includes(i));
+    if (notReady.length) {
+      const names = notReady.map(i => (order.items[i] || {}).name || `item ${i + 1}`).join(', ');
+      throw Object.assign(new Error(`Not ready to dispatch: ${names}`), { status: 409 });
+    }
+    const lines = chosen.map(idx => {
+      const it = order.items[idx];
       const given = (items || []).find(x => Number(x.itemIndex) === idx);
-      const qty = given && Number(given.qty) >= 0 ? Number(given.qty) : Number(it.quantity) || 0;
-      return { itemIndex: idx, name: it.name, qty };
+      const made = madeQtyFor(order, idx);
+      const qty = given && Number(given.qty) >= 0 ? Number(given.qty) : (made !== null ? made : Number(it.quantity) || 0);
+      return { itemIndex: idx, name: it.name, qty, madeQty: made, limitQty: tagLimitFor(it), overLimit: qty > tagLimitFor(it) };
     });
     const dsp = {
       id: db.nextNumber('dispatch', `DSP-${new Date().getFullYear()}-`),
@@ -314,19 +382,27 @@ function dispatchOrder(ctx, { orderId, carrier, trackingNumber, packages, vehicl
     };
     db.put('dispatches', dsp, ctx.username);
 
-    const updated = {
-      ...order, status: 'shipped', stage: 'dispatched',
-      tracking: { carrier: dsp.carrier, trackingNumber: dsp.trackingNumber || dsp.id, status: 'Dispatched', lastUpdate: nowLabel() },
+    const newItems = (order.items || []).map((it, idx) => {
+      const l = lines.find(x => x.itemIndex === idx);
+      return l ? { ...it, dispatched: true, dispatchedQty: l.qty, dispatchId: dsp.id, dispatchedAt: dsp.date } : it;
+    });
+    const allSent = newItems.every(it => it.dispatched);
+    const what = lines.length === (order.items || []).length ? '' : ` (${lines.map(l => l.name).join(', ')})`;
+    let updated = {
+      ...order, items: newItems,
+      ...(allSent ? { status: 'shipped', stage: 'dispatched' } : {}),
+      tracking: { carrier: dsp.carrier, trackingNumber: dsp.trackingNumber || dsp.id, status: allSent ? 'Dispatched' : 'Partly dispatched', lastUpdate: nowLabel() },
       timeline: [...(order.timeline || []), {
-        stage: 'shipped', title: 'Order Dispatched',
-        description: `Sent via ${dsp.carrier}${dsp.trackingNumber ? ` (${dsp.trackingNumber})` : ''}, ${dsp.packages} package(s).`,
+        stage: allSent ? 'shipped' : 'partial_dispatch', title: allSent ? 'Order Dispatched' : 'Items Dispatched',
+        description: `Sent${what} via ${dsp.carrier}${dsp.trackingNumber ? ` (${dsp.trackingNumber})` : ''}, ${dsp.packages} package(s).`,
         timestamp: nowLabel(), author: ctx.name,
       }],
     };
     db.put('orders', updated, ctx.username);
+    if (!allSent) updated = reconcileOrder(orderId) || updated;
 
     let invoice = null;
-    if (getSetting('company').autoInvoiceOnDispatch !== false) invoice = createDraftInvoice(order, dsp, ctx);
+    if (getSetting('company').autoInvoiceOnDispatch !== false) invoice = createDraftInvoice(updated, dsp, ctx);
     return { dispatch: dsp, order: updated, invoice };
   });
 }
@@ -355,6 +431,7 @@ function createDraftInvoice(order, dsp, ctx) {
       itemCode: it.itemCode, name: it.name, brandName: it.brandName, type: it.type, material: it.material,
       dori: it.dori, plastic: it.plastic, image: it.image,
       quantity: l.qty, finalMadeQty: l.qty, orderedQty: Number(it.quantity) || l.qty,
+      madeQty: l.madeQty ?? null, limitQty: l.limitQty ?? tagLimitFor(it), overLimit: !!l.overLimit,
       unitPrice, total: round2(l.qty * unitPrice),
       hsn: it.hsn || '4821',
       sourceOrderId: order.id, sourceCustomerOrderId: order.customerOrderId,
@@ -377,6 +454,7 @@ function createDraftInvoice(order, dsp, ctx) {
     issueDate: new Date().toISOString(),
     dueDate: new Date(Date.now() + (Number(company.paymentTermsDays) || 10) * 86400000).toISOString(),
     items, subtotal, taxRate, tax, shipping: 0, total, paidAmount: 0, balanceDue: total,
+    qtyAlert: items.some(i => i.overLimit),
     notes: `Auto-generated on dispatch ${dsp.id}. Review and finalize.`,
   };
   db.put('invoices', inv, ctx ? ctx.username : 'workflow');
@@ -411,5 +489,6 @@ function finalizeInvoice(ctx, id, changes = {}) {
 module.exports = {
   DEFAULT_SETTINGS, STAGES, STAGE_LABEL, PROD_STEPS,
   getSetting, ensureSettings, jobStage, jobSteps, itemNeedsHandwork, progressFor,
+  wastageFor, tagLimitFor, itemStage, liveJobs, ensureHandworkBatch, readyItemIndexes, madeQtyFor,
   reconcileOrder, afterWrite, dispatchOrder, createDraftInvoice, finalizeInvoice, nextInvoiceNumber, round2, nowLabel,
 };
