@@ -89,13 +89,7 @@ function readCollection(ctx, coll) {
   const pol = POLICY[coll];
   if (!pol || !staffCan(ctx, pol.read)) return null;
   let rows = db.list(coll);
-  if (coll === 'settings') rows = rows.map(redactSettings);
   return rows;
-}
-
-function redactSettings(s) {
-  if (s.id !== 'punch') return s;
-  return { ...s, sites: (s.sites || []).map(({ secret, ...rest }) => rest) };
 }
 
 function readForCustomer(ctx, coll) {

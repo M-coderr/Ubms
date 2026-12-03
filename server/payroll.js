@@ -1,5 +1,5 @@
 'use strict';
-// Wages, hourly cost rates, QR punch in/out and the staff member's own payslip.
+// Wages, hourly cost rates, punch in/out (face kiosk) and the staff member's own payslip.
 
 const crypto = require('node:crypto');
 const db = require('./db');
@@ -63,74 +63,9 @@ function parseClock(str) {
 }
 
 // ---------------------------------------------------------------------------
-// QR codes
-// ---------------------------------------------------------------------------
-const WINDOW_SEC = 30;
-
-function site(siteId) {
-  const s = (getSetting('punch').sites || []).find(x => x.id === siteId);
-  if (!s) throw httpError(404, 'Unknown punch location');
-  if (!s.secret) throw httpError(500, 'Punch location has no secret configured');
-  return s;
-}
-const hmac = (secret, msg, len) => crypto.createHmac('sha256', secret).update(msg).digest('base64url').slice(0, len);
-
-function rotatingToken(siteId, at = Date.now()) {
-  const w = Math.floor(at / 1000 / WINDOW_SEC);
-  return hmac(site(siteId).secret, `${siteId}|${w}`, 12);
-}
-function staticToken(siteId) {
-  return hmac(site(siteId).secret, `${siteId}|static`, 16);
-}
-
-function verifyToken(siteId, token, at = Date.now()) {
-  const s = site(siteId);
-  const w = Math.floor(at / 1000 / WINDOW_SEC);
-  // a code shown on the gate screen stays valid for about 2 minutes
-  for (let i = 0; i <= 4; i++) if (hmac(s.secret, `${siteId}|${w - i}`, 12) === token) return 'rotating';
-  if (s.allowStatic && staticToken(siteId) === token) return 'static';
-  return null;
-}
-
-function distanceM(lat1, lng1, lat2, lng2) {
-  const R = 6371000, toRad = (x) => x * Math.PI / 180;
-  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(2 * R * Math.asin(Math.sqrt(a)));
-}
-
-// ---------------------------------------------------------------------------
 // Punch in / out
 // ---------------------------------------------------------------------------
-function punch(ctx, { site: siteId, token, lat, lng, accuracy, userAgent }) {
-  if (ctx.isCustomer) throw httpError(403, 'Customers cannot punch');
-  const cfg = getSetting('punch');
-  const s = site(siteId);
-  const mode = verifyToken(siteId, String(token || ''));
-  if (!mode) throw httpError(400, 'This QR code has expired. Scan the code on the gate screen again.');
-
-  let distance = null, locationVerified = false;
-  const hasFix = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat !== null && lng !== null;
-  const siteHasLocation = s.lat !== null && s.lat !== undefined && s.lng !== null && s.lng !== undefined;
-  if (siteHasLocation && hasFix) {
-    distance = distanceM(Number(lat), Number(lng), Number(s.lat), Number(s.lng));
-    const slack = Math.min(Number(accuracy) || 0, 100);
-    locationVerified = distance <= (Number(s.radiusM) || 200) + slack;
-  }
-  const gpsNeeded = !!cfg.requireGps && siteHasLocation;
-  if (gpsNeeded && !hasFix) throw httpError(400, 'Location is needed to punch. Allow location access and try again.');
-  if (gpsNeeded && !locationVerified) throw httpError(403, `You are ${distance} m from ${s.name}. Punch only works inside the factory.`);
-
-  return recordPunch(ctx, {
-    method: mode === 'rotating' ? 'QR (gate screen)' : 'QR (printed)',
-    siteId, siteName: s.name,
-    lat: hasFix ? Number(lat) : null, lng: hasFix ? Number(lng) : null,
-    accuracy: Number(accuracy) || null, distanceM: distance, locationVerified,
-    device: String(userAgent || '').slice(0, 120),
-  });
-}
-
-// Save one punch for ctx.profileId (QR, face kiosk…) and update attendance.
+// Save one punch for ctx.profileId (face kiosk) and update attendance.
 // The first punch of the day is IN, the next OUT, and so on.
 function recordPunch(ctx, details, staff = { id: ctx.profileId, name: ctx.name }) {
   const cfg = getSetting('punch');
@@ -218,6 +153,5 @@ function prevMonth(month) {
 }
 
 module.exports = {
-  staffProfile, hourlyRate, punch, recordPunch, rebuildAttendance, payslip, prevMonth,
-  rotatingToken, staticToken, verifyToken, distanceM, localDate, clock, WINDOW_SEC,
+  staffProfile, hourlyRate, recordPunch, rebuildAttendance, payslip, prevMonth, localDate, clock,
 };

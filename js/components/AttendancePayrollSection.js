@@ -134,7 +134,6 @@ function AttendancePayrollSection({
   // Modals state
   const [showManualPunchModal, setShowManualPunchModal] = React.useState(false);
   const [showNewShiftModal, setShowNewShiftModal] = React.useState(false);
-  const [showAddEmployeeModal, setShowAddEmployeeModal] = React.useState(false);
   const [showGrantLoanModal, setShowGrantLoanModal] = React.useState(false);
   const [viewingLoanLedger, setViewingLoanLedger] = React.useState(null);
   const [collectingLoanEmi, setCollectingLoanEmi] = React.useState(null);
@@ -339,94 +338,6 @@ function AttendancePayrollSection({
   };
 
 
-  // 5. Add / Enroll New Staff Member
-  const handleAddEmployeeSubmit = (employeeData) => {
-    const prefix = employeeData.employeeType === 'Office Staff' ? 'USR-ADM' : employeeData.employeeType === 'Machine Operator' ? 'USR-OPR' : 'USR-LAB';
-    const newStaffId = `${prefix}-${Date.now().toString().slice(-4)}`;
-    const matchedShift = shifts.find(sh => sh.shiftId === employeeData.shiftId) || shifts[0];
-
-    // Create Team Member for users.json
-    const newTeamMember = {
-      id: newStaffId,
-      name: employeeData.name,
-      email: employeeData.email || `${employeeData.name.toLowerCase().replace(/\s+/g, '.')}@ubms.internal`,
-      phone: employeeData.phone || '+91 98000 00000',
-      role: employeeData.role,
-      roleLabel: employeeData.role,
-      department: employeeData.department,
-      status: 'Active',
-      avatar: employeeData.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(),
-      permissions: ['staff']
-    };
-
-    // Create Staff Summary for payroll.json
-    const newSummaryItem = {
-      staffId: newStaffId,
-      name: employeeData.name,
-      role: employeeData.role,
-      employeeType: employeeData.employeeType,
-      department: employeeData.department,
-      shiftId: employeeData.shiftId,
-      shiftName: matchedShift.name,
-      wageType: employeeData.wageType, // 'Monthly Basis' | 'Daily Basis' | 'Piece-Rate Basis'
-      monthlySalary: Number(employeeData.monthlySalary) || 0,
-      dailyWage: Number(employeeData.dailyWage) || 0,
-      ratePerTag: Number(employeeData.ratePerTag) || 0,
-      workingDays: Number(employeeData.workingDays) || 26,
-      presentDays: 0,
-      leavesTaken: 0,
-      overtimeHours: 0,
-      overtimeRatePerHour: Number(employeeData.overtimeRatePerHour) || matchedShift.overtimeRatePerHour || 250,
-      bonus: 0,
-      deductions: 0,
-      loanEmi: 0,
-      loanBalance: 0,
-      netPayable: 0,
-      status: 'Pending',
-      disbursedAt: null
-    };
-
-    // Initial daily attendance entry
-    const newDailyAtt = {
-      date: selectedDate,
-      staffId: newStaffId,
-      name: employeeData.name,
-      role: employeeData.role,
-      employeeType: employeeData.employeeType,
-      shiftId: employeeData.shiftId,
-      shiftName: matchedShift.name,
-      status: 'Present',
-      checkIn: '--:--',
-      checkOut: '--:--',
-      hoursWorked: 0,
-      overtime: '0.0 hrs',
-      punchMethod: 'Registered',
-      device: 'System Portal',
-      location: 'Factory Floor',
-      locationVerified: false
-    };
-
-    // Update Users if handler available
-    if (onUpdateUsers && users) {
-      const updatedTeam = [...(users.team || []), newTeamMember];
-      onUpdateUsers({
-        ...users,
-        team: updatedTeam
-      });
-    }
-
-    // Update Payroll
-    onUpdatePayroll({
-      ...payroll,
-      staffSummary: [...staffSummary, newSummaryItem],
-      dailyAttendance: [newDailyAtt, ...dailyAttendance],
-      loans
-    });
-
-    setShowAddEmployeeModal(false);
-    showLocalToast(`Enrolled "${employeeData.name}" as ${employeeData.role} (${employeeData.wageType})!`);
-  };
-
   // 6. Grant New Loan / Advance Handler
   const handleGrantNewLoan = (loanData) => {
     const staff = staffSummary.find(s => s.staffId === loanData.staffId);
@@ -498,44 +409,6 @@ function AttendancePayrollSection({
     showLocalToast(`Recorded manual repayment of ${formatCurrency(amount)} for ${loanId}!`);
   };
 
-  // 8. Reassign Shift Handler
-  const handleAssignShift = (staffId, newShiftId) => {
-    const matchedShift = shifts.find(sh => sh.shiftId === newShiftId);
-    if (!matchedShift) return;
-
-    const updatedSummary = staffSummary.map(s => {
-      if (s.staffId === staffId) {
-        return {
-          ...s,
-          shiftId: newShiftId,
-          shiftName: matchedShift.name,
-          wageType: s.wageType || (matchedShift.shiftType === 'Daily Basis' ? 'Daily Basis' : 'Monthly Basis'),
-          dailyWage: matchedShift.dailyWage || s.dailyWage || 0
-        };
-      }
-      return s;
-    });
-
-    const updatedDaily = dailyAttendance.map(a => {
-      if (a.staffId === staffId) {
-        return {
-          ...a,
-          shiftId: newShiftId,
-          shiftName: matchedShift.name
-        };
-      }
-      return a;
-    });
-
-    onUpdatePayroll({
-      ...payroll,
-      staffSummary: updatedSummary,
-      dailyAttendance: updatedDaily,
-      loans
-    });
-    showLocalToast(`Shift reassigned to "${matchedShift.name}" (${matchedShift.shiftType})`);
-  };
-
   // Filtered Daily Attendance Records
   const filteredDailyAttendance = dailyAttendance.filter(att => {
     if (att.date && att.date !== selectedDate) return false;
@@ -594,49 +467,14 @@ function AttendancePayrollSection({
         </div>
       )}
 
-      {/* SUB-HEADER / TAB NAVIGATION BAR WITH PROMINENT '+ ADD EMPLOYEE' BUTTON */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-            HR
-          </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-base font-bold text-slate-900">Attendance</h2>
-            </div>
-            <p className="text-[11px] text-slate-500">Today's attendance, punch register, shifts and staff loans. Salaries are worked out and paid in Monthly Payroll.</p>
-          </div>
-        </div>
-
-        {/* Global Action Buttons */}
-        <div className="flex items-center space-x-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('employees')}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
-          >
-            <span>Employees</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowGrantLoanModal(true)}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
-          >
-            <span>💸</span>
-            <span>Grant Loan / Advance</span>
-          </button>
-        </div>
-      </div>
-
-
       {/* ========================================================================= */}
-      {/* 1. ATTENDANCE & PAYROLL DASHBOARD TAB */}
+      {/* 1. TODAY'S ATTENDANCE SUMMARY (shown above the daily punch register) */}
       {/* ========================================================================= */}
-      {(activeTab === 'attendance_dashboard' || activeTab === 'payroll') && (
+      {activeTab === 'daily_attendance' && (
         <div className="space-y-6 animate-fade-in">
           
           {/* TOP 6 METRICS STRIP */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             
             {/* 1. Total Workforce */}
             <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -673,173 +511,6 @@ function AttendancePayrollSection({
               </div>
               <p className="text-[10px] text-slate-400 mt-1">Roster vacancy tracking</p>
             </div>
-
-            {/* 4. Active Staff Loans & Advances */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Loans &amp; Advances</span>
-              <div className="flex items-baseline justify-between mt-1.5">
-                <span className="text-2xl font-bold text-indigo-700 font-mono">{activeLoans.length}</span>
-                <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full font-medium">
-                  {formatCurrency(totalLoanBalance)} Bal
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">EMI Due: {formatCurrency(monthlyEmiDue)}/mo</p>
-            </div>
-
-
-          </div>
-
-          {/* SHIFT COVERAGE & FLOOR PRESENCE MATRIX */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Shift Coverage &amp; Machine Line Occupancy</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Real-time presence mapped against assigned production shifts (Daily Basis &amp; Monthly Basis)</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('shift_management')}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1 cursor-pointer"
-              >
-                <span>Manage Shift Roster</span>
-                <span>&rarr;</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-              {shifts.map(shift => {
-                const assigned = calculatedStaffList.filter(s => s.shiftId === shift.shiftId);
-                const assignedIds = assigned.map(s => s.staffId);
-                const presentInShift = todaysAttendance.filter(a => assignedIds.includes(a.staffId) && a.checkIn).length;
-                const coveragePercent = assigned.length > 0 ? Math.round((presentInShift / assigned.length) * 100) : 100;
-
-                return (
-                  <div key={shift.shiftId} className="border border-slate-200/80 rounded-xl p-3.5 bg-slate-50/50 hover:bg-slate-50 transition-colors">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{shift.category}</span>
-                        <h4 className="text-xs font-bold text-slate-900 mt-0.5">{shift.name}</h4>
-                      </div>
-                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
-                        shift.shiftType === 'Daily Basis' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800 border border-blue-200'
-                      }`}>
-                        {shift.shiftType || 'Monthly Basis'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-2 text-[11px] text-slate-600 font-mono mt-2 bg-white px-2 py-1 rounded-lg border border-slate-200/60">
-                      <span>🕒 {shift.startTime} &ndash; {shift.endTime}</span>
-                      <span className="text-slate-300">|</span>
-                      <span>OT: ₹{shift.overtimeRatePerHour}/h</span>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-200/60 text-xs">
-                      <span className="text-slate-500">Manned:</span>
-                      <span className="font-bold text-slate-900 font-mono">{presentInShift} / {assigned.length} Members ({coveragePercent}%)</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* TWO-COLUMN SPLIT: LIVE FLOOR PUNCH FEED & PENDING PAYROLL QUEUE */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* LEFT (7 cols): Today's Live Attendance Feed */}
-            <div className="lg:col-span-12 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center space-x-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <h3 className="text-sm font-bold text-slate-900">Today&apos;s Live Shop-Floor Attendance Feed</h3>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('daily_attendance')}
-                    className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer"
-                  >
-                    Edit Punches &rarr;
-                  </button>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto mt-3">
-                <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
-                    <tr>
-                      <th className="py-2.5 px-3 font-semibold">Staff &amp; Role</th>
-                      <th className="py-2.5 px-3 font-semibold">Assigned Shift</th>
-                      <th className="py-2.5 px-3 font-semibold">Check-In</th>
-                      <th className="py-2.5 px-3 font-semibold">Punch Method</th>
-                      <th className="py-2.5 px-3 font-semibold">Status</th>
-                      <th className="py-2.5 px-3 text-right font-semibold">Quick Mark</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {todaysAttendance.length === 0 && (
-                      <tr><td colSpan="8" className="py-8 text-center text-slate-400 text-xs">Nobody has punched in yet today.</td></tr>
-                    )}
-                    {todaysAttendance.map(att => (
-                      <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-900">{att.name}</div>
-                          <div className="text-[10px] text-slate-400 font-mono">{att.role} &bull; {att.employeeType || 'Staff'}</div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="text-[11px] font-medium text-slate-700">{att.shiftName}</span>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-medium text-slate-800">
-                          {att.checkIn || '--:--'}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                            (att.punchMethod || '').includes('Face')
-                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}>
-                            {att.punchMethod || 'Face Scan'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase ${
-                            att.status === 'Present' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                            att.status === 'Late' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                            'bg-rose-50 text-rose-700 border border-rose-200'
-                          }`}>
-                            {att.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right space-x-1 whitespace-nowrap">
-                          <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Present')}
-                            className="text-[10px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-semibold cursor-pointer"
-                            title="Mark Present"
-                          >
-                            Present
-                          </button>
-                          <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Late')}
-                            className="text-[10px] bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded font-semibold cursor-pointer"
-                            title="Mark Late"
-                          >
-                            Late
-                          </button>
-                          <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Leave')}
-                            className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded font-semibold cursor-pointer"
-                            title="Mark Leave"
-                          >
-                            Leave
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
 
           </div>
 
@@ -921,13 +592,6 @@ function AttendancePayrollSection({
             </div>
 
             <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => setShowAddEmployeeModal(true)}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3.5 py-1.5 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-              >
-                + Add Employee
-              </button>
               <button
                 type="button"
                 onClick={() => setShowManualPunchModal(true)}
@@ -1246,13 +910,6 @@ function AttendancePayrollSection({
               <div className="flex items-center space-x-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddEmployeeModal(true)}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs py-2 px-3.5 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-                >
-                  + Add Employee
-                </button>
-                <button
-                  type="button"
                   onClick={() => setShowNewShiftModal(true)}
                   className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-3.5 rounded-xl transition-colors cursor-pointer"
                 >
@@ -1324,83 +981,6 @@ function AttendancePayrollSection({
                   </div>
                 );
               })}
-            </div>
-          </div>
-
-          {/* STAFF SHIFT ASSIGNMENT MATRIX */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Employee &amp; Karigar Shift Assignment Matrix</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Assign each member of the factory to their designated shift and wage model (Daily vs Monthly)</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddEmployeeModal(true)}
-                className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer"
-              >
-                + Add Employee
-              </button>
-            </div>
-
-            <div className="overflow-x-auto mt-3">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Staff Member</th>
-                    <th className="py-3 px-4 font-semibold">Department</th>
-                    <th className="py-3 px-4 font-semibold">Classification</th>
-                    <th className="py-3 px-4 font-semibold">Assigned Shift</th>
-                    <th className="py-3 px-4 font-semibold">Wage Model</th>
-                    <th className="py-3 px-4 text-right font-semibold">Reassign Shift</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {calculatedStaffList.map(staff => (
-                    <tr key={staff.staffId} className="hover:bg-slate-50/70">
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{staff.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{staff.staffId} &bull; {staff.role}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium">{staff.department}</td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                          (staff.employeeType || '').includes('Karigar')
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : (staff.employeeType || '').includes('Operator')
-                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}>
-                          {staff.employeeType || 'Office Staff'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-bold text-slate-900">
-                        {staff.shiftName}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono">
-                        <span className="font-semibold text-slate-800">
-                          {staff.wageType === 'Daily Basis' 
-                            ? `₹${staff.dailyWage}/day (Daily Wage)`
-                            : staff.wageType === 'Piece-Rate Basis'
-                            ? `₹${staff.ratePerTag || 0.30}/tag (Piece-Rate)`
-                            : `${formatCurrency(staff.monthlySalary)} / mo (Monthly)`}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <select
-                          value={staff.shiftId}
-                          onChange={(e) => handleAssignShift(staff.staffId, e.target.value)}
-                          className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold rounded-lg px-2.5 py-1 text-slate-800 cursor-pointer"
-                        >
-                          {shifts.map(sh => (
-                            <option key={sh.shiftId} value={sh.shiftId}>{sh.name} ({sh.shiftType || 'Shift'})</option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           </div>
 
@@ -1527,7 +1107,7 @@ function AttendancePayrollSection({
                 onClick={() => setShowGrantLoanModal(true)}
                 className="w-full mt-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs py-2 rounded-xl transition-all shadow-xs cursor-pointer"
               >
-                + Grant New Loan / Advance
+                + Grant Loan (monthly EMI)
               </button>
             </div>
           </div>
@@ -1536,7 +1116,7 @@ function AttendancePayrollSection({
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Employee Loans &amp; Advance Salary Ledger</h3>
+                <h3 className="font-bold text-slate-900 text-base">Staff Loans (monthly EMI)</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Monthly EMIs are automatically deducted from the employee&apos;s payroll slip during salary disbursement.</p>
               </div>
               <span className="text-xs text-slate-500 font-mono">{loans.length} Loans active</span>
@@ -1794,142 +1374,6 @@ function AttendancePayrollSection({
       )}
 
 
-
-      {/* ========================================================================= */}
-      {/* 8. GLOBAL 'ENROLL NEW STAFF MEMBER' MODAL */}
-      {/* ========================================================================= */}
-      {showAddEmployeeModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Enroll New Staff Member / Karigar</h3>
-                <p className="text-xs text-slate-500">Adds employee to company directory, shift roster &amp; attendance payroll system</p>
-              </div>
-              <button onClick={() => setShowAddEmployeeModal(false)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
-            </div>
-
-            <div className="space-y-4 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Full Name *</label>
-                  <input type="text" id="newEmpName" placeholder="e.g. Ramesh Patel" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium" />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Role / Designation *</label>
-                  <input type="text" id="newEmpRole" placeholder="e.g. Cutting Master" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Employee Classification *</label>
-                  <select id="newEmpType" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800">
-                    <option value="Machine Operator">Machine Operator</option>
-                    <option value="Office Staff">Office Staff (Salaried)</option>
-                    <option value="Karigar (Production)">Karigar (Handwork / Piece-Rate)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Department *</label>
-                  <select id="newEmpDept" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800">
-                    <option value="Paper Cutting Unit">Paper Cutting Unit</option>
-                    <option value="Printing Unit">Printing Unit</option>
-                    <option value="Punching &amp; Packing Unit">Punching &amp; Packing Unit</option>
-                    <option value="Handwork &amp; Assembly Unit">Handwork &amp; Assembly Unit</option>
-                    <option value="Operations &amp; Management">Operations &amp; Management</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Wage Calculation Model (PagarBook Rule: Daily vs Monthly vs Piece-Rate) */}
-              <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-3">
-                <span className="font-bold text-slate-900 block text-xs">Salary Calculation Type (PagarBook Rules)</span>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="flex items-center space-x-1.5 bg-white p-2 rounded-xl border border-slate-200 cursor-pointer text-[11px]">
-                    <input type="radio" name="empWageType" value="Daily Basis" defaultChecked />
-                    <span className="font-semibold text-slate-800">☀️ Daily Basis</span>
-                  </label>
-                  <label className="flex items-center space-x-1.5 bg-white p-2 rounded-xl border border-slate-200 cursor-pointer text-[11px]">
-                    <input type="radio" name="empWageType" value="Monthly Basis" />
-                    <span className="font-semibold text-slate-800">📅 Monthly Basis</span>
-                  </label>
-                  <label className="flex items-center space-x-1.5 bg-white p-2 rounded-xl border border-slate-200 cursor-pointer text-[11px]">
-                    <input type="radio" name="empWageType" value="Piece-Rate Basis" />
-                    <span className="font-semibold text-slate-800">🏷️ Piece-Rate</span>
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Base Wage / Salary (₹) *</label>
-                    <input type="number" id="newEmpBaseRate" defaultValue="1000" placeholder="Daily rate or Monthly salary" className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-mono font-bold" />
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">Daily rate (₹/day) or Monthly salary (₹/mo)</span>
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Assigned Shift *</label>
-                    <select id="newEmpShiftId" className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-medium">
-                      {shifts.map(sh => (
-                        <option key={sh.shiftId} value={sh.shiftId}>{sh.name} ({sh.shiftType || 'Shift'})</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Overtime Rate (₹/hr)</label>
-                  <input type="number" id="newEmpOTRate" defaultValue="250" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono" />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Monthly Working Days</label>
-                  <input type="number" id="newEmpWorkDays" defaultValue="26" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono" />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
-                <button onClick={() => setShowAddEmployeeModal(false)} className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancel</button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const name = document.getElementById('newEmpName').value.trim();
-                    const role = document.getElementById('newEmpRole').value.trim();
-                    if (!name || !role) {
-                      alert('Please enter employee name and role.');
-                      return;
-                    }
-                    const empType = document.getElementById('newEmpType').value;
-                    const dept = document.getElementById('newEmpDept').value;
-                    const wageType = document.querySelector('input[name="empWageType"]:checked')?.value || 'Daily Basis';
-                    const baseRate = Number(document.getElementById('newEmpBaseRate').value) || 0;
-                    const shiftId = document.getElementById('newEmpShiftId').value;
-                    const otRate = Number(document.getElementById('newEmpOTRate').value) || 250;
-                    const workDays = Number(document.getElementById('newEmpWorkDays').value) || 26;
-
-                    handleAddEmployeeSubmit({
-                      name,
-                      role,
-                      employeeType: empType,
-                      department: dept,
-                      wageType,
-                      monthlySalary: wageType === 'Monthly Basis' ? baseRate : 0,
-                      dailyWage: wageType === 'Daily Basis' ? baseRate : 0,
-                      ratePerTag: wageType === 'Piece-Rate Basis' ? 0.30 : 0,
-                      shiftId,
-                      overtimeRatePerHour: otRate,
-                      workingDays: workDays
-                    });
-                  }}
-                  className="px-4 py-2 font-bold bg-slate-900 text-white rounded-xl shadow-xs cursor-pointer"
-                >
-                  Enroll Employee
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

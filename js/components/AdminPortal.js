@@ -2837,6 +2837,35 @@ function AdminPortal({
   const currentGroupId = window.uBMS.getAdminGroupForTab ? window.uBMS.getAdminGroupForTab(activeTab) : 'orders';
   const activeGroup = (window.uBMS.ADMIN_NAV_GROUPS || []).find(g => g.id === currentGroupId) || (window.uBMS.ADMIN_NAV_GROUPS && window.uBMS.ADMIN_NAV_GROUPS[1]);
   const groupTabs = activeGroup?.tabs || [];
+  // Sub-tabs. Tabs with a `section` are kept together under a small heading
+  // (e.g. Attendance | Payroll | Staff | Setup) so a section never splits across lines.
+  const renderTabButton = (tab) => (
+    <button
+      key={tab.key}
+      onClick={() => setActiveTab(tab.key)}
+      className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all ${
+        activeTab === tab.key
+          ? 'bg-slate-900 text-white font-medium shadow-xs'
+          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-normal'
+      }`}
+    >
+      <span>{tab.label}</span>
+    </button>
+  );
+  const renderGroupTabs = () => {
+    const blocks = [];
+    groupTabs.forEach(tab => {
+      const last = blocks[blocks.length - 1];
+      if (tab.section && last && last.section === tab.section) last.tabs.push(tab);
+      else blocks.push({ section: tab.section, tabs: [tab] });
+    });
+    return blocks.map((b, i) => b.section ? (
+      <div key={b.section} className={`flex items-center gap-1 shrink-0 ${i ? 'pl-2 border-l border-slate-200' : ''}`}>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">{b.section}</span>
+        {b.tabs.map(renderTabButton)}
+      </div>
+    ) : b.tabs.map(renderTabButton));
+  };
 
   return (
     <div className="space-y-6">
@@ -2845,24 +2874,12 @@ function AdminPortal({
       {activeTab !== 'dashboard' && (bannerMinimized ? (
         <div className="bg-white/95 rounded-2xl px-4 py-2.5 text-slate-800 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3 animate-fade-in sticky top-16 z-30 backdrop-blur-md">
           {/* Navigation Sub-Tabs for Active Group */}
-          <div className="flex items-center space-x-2 overflow-x-auto py-0.5 scrollbar-none flex-1 min-w-[280px]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-0.5 flex-1 min-w-[280px]">
             <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-lg shrink-0">
               {activeGroup?.label || 'Orders'}
             </span>
             <span className="text-slate-300 text-xs">/</span>
-            {groupTabs.map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all ${
-                  activeTab === tab.key
-                    ? 'bg-slate-900 text-white font-medium shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-normal'
-                }`}
-              >
-                <span>{tab.label}</span>
-              </button>
-            ))}
+            {renderGroupTabs()}
           </div>
 
           {/* Right: Quick actions & expand toggle */}
@@ -2934,24 +2951,12 @@ function AdminPortal({
           </div>
 
           {/* Modular Sub-Navigation Bar */}
-          <div className="flex items-center space-x-2 mt-6 pt-4 border-t border-slate-100 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-6 pt-4 border-t border-slate-100">
             <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-lg shrink-0">
               {activeGroup?.label || 'Orders'}
             </span>
             <span className="text-slate-300 text-xs">/</span>
-            {groupTabs.map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all ${
-                  activeTab === tab.key
-                    ? 'bg-slate-900 text-white font-medium shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-normal'
-                }`}
-              >
-                <span>{tab.label}</span>
-              </button>
-            ))}
+            {renderGroupTabs()}
           </div>
         </div>
       ))}
@@ -8061,9 +8066,10 @@ function AdminPortal({
       )}
 
       {/* MODULE 8: DEDICATED ATTENDANCE, SHIFTS & WORKFORCE PAYROLL SUITE */}
-      {(['attendance_dashboard', 'daily_attendance', 'shift_management', 'payroll_register', 'staff_loans', 'attendance_reports', 'payroll'].includes(activeTab)) && (
+      {/* 'advances' shows salary advances (module above) and EMI staff loans (here) on one page */}
+      {(['attendance_dashboard', 'daily_attendance', 'shift_management', 'payroll_register', 'staff_loans', 'advances', 'attendance_reports', 'payroll'].includes(activeTab)) && (
         <window.uBMS.AttendancePayrollSection
-          activeTab={activeTab === 'payroll' ? 'attendance_dashboard' : activeTab}
+          activeTab={({ payroll: 'daily_attendance', attendance_dashboard: 'daily_attendance', advances: 'staff_loans' })[activeTab] || activeTab}
           setActiveTab={setActiveTab}
           payroll={payroll}
           onUpdatePayroll={onUpdatePayroll}

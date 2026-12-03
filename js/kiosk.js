@@ -76,13 +76,6 @@
     } catch (e) {}
   }
 
-  async function refreshQr() {
-    try {
-      const q = await api('GET', '/api/punch/qr?site=FACTORY1');
-      const qr = window.qrcode(0, 'M'); qr.addData(q.url); qr.make();
-      $('qr').innerHTML = qr.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
-    } catch (e) { if (e.status === 401) showLogin(); }
-  }
   async function refreshPeople() {
     try {
       const d = await api('GET', '/api/face/kiosk');
@@ -107,7 +100,7 @@
 
   async function step() {
     const video = $('video');
-    if (!state.settings || !state.settings.enabled) { say('Face punch is switched off', 'Use the QR code'); return; }
+    if (!state.settings || !state.settings.enabled) { say('Face punch is switched off', 'Ask HR to mark your attendance'); return; }
     const faces = await F.detectAll(video);
     const now = Date.now();
     if (!faces.length) {
@@ -130,7 +123,7 @@
       state.candidate = null;
       frame('found');
       if (now - state.faceSince > 4000) {
-        say('Not recognised', 'Move into better light, or use the QR code');
+        say('Not recognised', 'Move into better light and try again, or ask HR');
         if (!state.unrecognisedSent) {
           state.unrecognisedSent = true;
           state.failedEpisodes.push(now);
@@ -202,9 +195,7 @@
     }
     try { await F.load(); } catch (e) { say('Could not load face recognition', e.message); return; }
     await refreshPeople();
-    await refreshQr();
     setInterval(refreshPeople, 5 * 60 * 1000);
-    setInterval(refreshQr, 10 * 1000);
     if (navigator.wakeLock) {
       const lock = () => navigator.wakeLock.request('screen').catch(() => {});
       lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });

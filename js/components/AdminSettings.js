@@ -1,4 +1,4 @@
-// Settings: users & access, company / rates, QR punch setup; My Work (punch + payslip)
+// Settings: users & access, company / rates; My Work (punch + payslip)
 window.uBMS = window.uBMS || {};
 
 (function () {
@@ -246,99 +246,6 @@ window.uBMS = window.uBMS || {};
   }
 
   // -------------------------------------------------------------------------
-  // QR punch setup
-  // -------------------------------------------------------------------------
-  function QrImage({ text, size = 220 }) {
-    const ref = React.useRef(null);
-    React.useEffect(() => {
-      if (!ref.current || !window.qrcode || !text) return;
-      const qr = window.qrcode(0, 'M');
-      qr.addData(text);
-      qr.make();
-      ref.current.innerHTML = qr.createSvgTag({ cellSize: Math.max(2, Math.floor(size / (qr.getModuleCount() + 8))), margin: 4, scalable: true });
-      const svg = ref.current.querySelector('svg');
-      if (svg) { svg.setAttribute('width', size); svg.setAttribute('height', size); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code'); }
-    }, [text, size]);
-    return <div ref={ref} className="inline-block bg-white" />;
-  }
-  window.uBMS.QrImage = QrImage;
-
-  function PunchSetup({ me, showToast }) {
-    const { data, error, loading, reload } = useApi('/api/settings');
-    const [punch, setPunch] = React.useState(null);
-    const [printable, setPrintable] = React.useState(null);
-    const isAdmin = can(me, 'settings.manage');
-    React.useEffect(() => { if (data) setPunch(data.punch); }, [data]);
-    if (loading || error || !punch) return <Loading error={error} />;
-    const site = punch.sites[0] || {};
-    const setSite = (k, v) => setPunch(p => ({ ...p, sites: p.sites.map((s, i) => (i === 0 ? { ...s, [k]: v } : s)) }));
-    const useHere = () => {
-      if (!navigator.geolocation) return showToast('This browser cannot read location', 'warning');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => { setSite('lat', Number(pos.coords.latitude.toFixed(6))); setSite('lng', Number(pos.coords.longitude.toFixed(6))); showToast(`Location read (±${Math.round(pos.coords.accuracy)} m). Save to keep it.`, 'success'); },
-        (err) => showToast(`Location error: ${err.message}`, 'warning'),
-        { enableHighAccuracy: true, timeout: 15000 }
-      );
-    };
-    return (
-      <div>
-        <PageHeader title="QR Punch In / Out" subtitle="Staff punch from their own phone by scanning the factory QR code. The phone's location is checked against the factory, so a photo of the code does not work from home." />
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          <Card title="1. Gate screen (recommended)">
-            <p className="text-xs text-slate-600 mb-3">Open this page on a tablet or old phone at the gate, signed in as the owner or HR. The code changes every 30 seconds, so it cannot be shared.</p>
-            <a href="/gate" target="_blank" rel="noopener" className="inline-block bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-xl">Open gate screen</a>
-          </Card>
-          <Card title="2. Printed QR (backup)">
-            <p className="text-xs text-slate-600 mb-3">A fixed code you can print and stick on the wall. Works only when the phone is inside the factory area.</p>
-            {site.allowStatic ? (
-              printable ? (
-                <div className="text-center">
-                  <QrImage text={printable} size={200} />
-                  <div className="mt-2"><Btn kind="secondary" onClick={() => window.print()}>Print</Btn></div>
-                </div>
-              ) : <Btn kind="secondary" disabled={!isAdmin} onClick={async () => { const r = await window.uBMS.api('GET', `/api/punch/static-qr?site=${site.id}`); setPrintable(r.url); }}>Show printable QR</Btn>
-            ) : <p className="text-xs text-amber-700">Printed QR is switched off below.</p>}
-          </Card>
-          <Card title="3. Factory location">
-            {!isAdmin && <p className="text-xs text-slate-500 mb-2">Only the owner can change these.</p>}
-            <div className="space-y-2">
-              <Input label="Name shown to staff" value={site.name} disabled={!isAdmin} onChange={e => setSite('name', e.target.value)} />
-              <div className="grid grid-cols-2 gap-2">
-                <Input label="Latitude" value={site.lat === null ? '' : site.lat} disabled={!isAdmin} onChange={e => setSite('lat', e.target.value)} />
-                <Input label="Longitude" value={site.lng === null ? '' : site.lng} disabled={!isAdmin} onChange={e => setSite('lng', e.target.value)} />
-              </div>
-              {isAdmin && <Btn kind="secondary" onClick={useHere}>Use my current location (stand at the factory)</Btn>}
-              <Input label="Allowed distance (metres)" type="number" value={site.radiusM} disabled={!isAdmin} onChange={e => setSite('radiusM', e.target.value)} />
-              <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isAdmin} checked={!!punch.requireGps} onChange={e => setPunch(p => ({ ...p, requireGps: e.target.checked }))} /> Require phone location inside this distance</label>
-              <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isAdmin} checked={!!site.allowStatic} onChange={e => setSite('allowStatic', e.target.checked)} /> Allow the printed QR</label>
-              <Input label="Minutes between two punches" type="number" value={punch.minMinutesBetweenPunches} disabled={!isAdmin} onChange={e => setPunch(p => ({ ...p, minMinutesBetweenPunches: Number(e.target.value) }))} />
-              {(site.lat === null || site.lat === '') && <p className="text-[11px] text-amber-700">No factory location yet: punches are accepted from anywhere until you set it.</p>}
-              {isAdmin && (
-                <div className="flex flex-wrap gap-2">
-                  <Btn onClick={async () => { await post('/api/settings/punch', punch, showToast, 'Saved'); reload(true); }}>Save</Btn>
-                  <Btn kind="danger" onClick={async () => {
-                    if (!confirm('Make a new secret? Every printed QR stops working and must be printed again.')) return;
-                    await post('/api/settings/punch', { ...punch, sites: punch.sites.map((s, i) => (i === 0 ? { ...s, regenerateSecret: true } : s)) }, showToast, 'New QR secret created');
-                    setPrintable(null); reload(true);
-                  }}>Replace QR secret</Btn>
-                </div>
-              )}
-            </div>
-          </Card>
-        </div>
-        <Card title="How staff punch" className="mt-4">
-          <ol className="list-decimal ml-5 text-xs text-slate-700 space-y-1">
-            <li>Each person signs in once on their phone at <strong>{window.location.origin}/staff</strong> and taps “Add to Home screen”.</li>
-            <li>At the gate they scan the QR with the phone camera (or the Scan button in the staff app) and allow location.</li>
-            <li>The first scan of the day is IN, the next is OUT. The attendance register and payroll update by themselves.</li>
-            <li>Camera and location only work over the https:// tunnel address (or on this computer at localhost).</li>
-          </ol>
-        </Card>
-      </div>
-    );
-  }
-
-  // -------------------------------------------------------------------------
   // My work: punch + own attendance & pay (desktop view; phones use /staff)
   // -------------------------------------------------------------------------
   const DAY_LABEL = { present: 'Present', half: 'Half day', absent: 'Absent', off: 'Weekly off', holiday: 'Holiday', paid_leave: 'Paid leave', unpaid_leave: 'Unpaid leave', missed_out: 'Missed OUT punch', in_progress: 'At work', future: '', not_employed: '' };
@@ -403,21 +310,20 @@ window.uBMS = window.uBMS || {};
     if (loading || error) return <Loading error={error} />;
     return (
       <div>
-        <PageHeader title="Punch In / Out" subtitle="Punching is done from your phone by scanning the factory QR code." />
+        <PageHeader title="Punch In / Out" subtitle="Punch IN and OUT at the gate tablet (face scan). If you forget, ask HR to add the time." />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Card title="Today">
             {data.punches.length ? data.punches.map(p => (
               <div key={p.id} className="flex items-center justify-between py-1.5 text-sm border-b border-slate-100 last:border-0">
                 <Badge tone={p.type === 'in' ? 'green' : 'slate'}>{p.type.toUpperCase()}</Badge>
                 <span className="tabular-nums">{fmtTime(p.at)}</span>
-                <span className="text-xs text-slate-500">{p.locationVerified ? 'inside factory' : p.distanceM !== null ? `${p.distanceM} m away` : 'no location'}</span>
+                <span className="text-xs text-slate-500">{p.method || ''}</span>
               </div>
             )) : <Empty>No punches today.</Empty>}
-            <p className="text-xs text-slate-600 mt-3">Next scan will punch you <strong>{data.nextPunch.toUpperCase()}</strong>.</p>
+            <p className="text-xs text-slate-600 mt-3">Your next punch will be <strong>{data.nextPunch.toUpperCase()}</strong>.</p>
           </Card>
-          <Card title="Use your phone">
-            <p className="text-xs text-slate-600 mb-3">Scan this to open the staff app on your phone, sign in once, then add it to your home screen.</p>
-            <QrImage text={`${window.location.origin}/staff`} size={180} />
+          <Card title="Staff app on your phone">
+            <p className="text-xs text-slate-600">Open <strong>{`${window.location.origin}/staff`}</strong> on your phone, sign in once, then add it to your home screen to see your punches, attendance and pay.</p>
           </Card>
         </div>
       </div>
@@ -426,7 +332,6 @@ window.uBMS = window.uBMS || {};
 
   window.uBMS.MODULES.users_access = (p) => <UsersAccess {...p} />;
   window.uBMS.MODULES.company_settings = (p) => <CompanySettings {...p} />;
-  window.uBMS.MODULES.punch_qr = (p) => <PunchSetup {...p} />;
   window.uBMS.MODULES.my_payslip = (p) => <MyPayslip {...p} />;
   window.uBMS.MODULES.my_punch = (p) => <MyPunch {...p} />;
 })();

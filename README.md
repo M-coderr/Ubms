@@ -9,7 +9,7 @@
 3. **Customers see only where their order is** (Printing, Punching, Handwork…), never internal counts, costs or notes.
 4. **True cost of every job.** A production costing register gives paper + material + labour per job. Handwork has its own costing register, kept separate.
 5. **Proper billing and accounts.** Bills are created automatically on dispatch with item images. Expenses, purchases, a cash/bank book, P&L, GST and profit per order are included.
-6. **Face punch at the gate** on a tablet (QR punch from the phone as backup). Payroll is worked out automatically from punches with clear rules for overtime, late arrival, advances and loans. Staff can see their own attendance and pay for this month and last month.
+6. **Face punch at the gate** on a tablet; HR adds or fixes times in the Daily Attendance register. Payroll is worked out automatically from punches with clear rules for overtime, late arrival, advances and loans. Staff can see their own attendance and pay for this month and last month.
 
 ---
 
@@ -48,12 +48,11 @@ The server works out every order's stage after each change (`server/workflow.js`
 | **Dispatch** | Queue of finished items (an item can go before the rest of its order); quantity defaults to tags made, with an alert above order + wastage; carrier, LR no., packages; mark delivered |
 | **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images, the order's GST rate and its share of the order discount); create invoice (items already on a bill are hidden, so nothing is billed twice), invoice list/register, payment in (an amount above the bill's balance is kept on account), general and outstanding ledgers. Draft bills are not counted as money owed until finalized |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
-| **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
+| **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Loans & Advances** (salary advances and EMI staff loans on one page), **Shifts**, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, **Daily Attendance** (today's summary + editable punch register). Tabs are grouped under **Attendance · Payroll · Staff · Setup** headings |
 | **My Work** | Every staff member: own punches, attendance and pay |
 | **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, **Testing → Test user dropdown**, backup |
-| **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, **Work**: cutting (Mark cut), printing/punching (Start with helpers → End with sheets), helpers see the job they are on, karigar enters tags made |
-| **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
-| **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
+| **Staff app** (`/staff`) | Phone app: today's punches (made at the face kiosk), missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, **Work**: cutting (Mark cut), printing/punching (Start with helpers → End with sheets), helpers see the job they are on, karigar enters tags made |
+| **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot |
 
 **Order status**: pending → approved / rejected / cancelled is set by hand (singly or in bulk). In production, ready to dispatch, dispatched and delivered are set by the workflow (job cards, handwork, the Dispatch screen and "Mark delivered"); the server refuses dispatched / delivered set any other way.
 
@@ -92,23 +91,20 @@ Optional: set `UBMS_OWNER_PASSWORD` before the first run to choose the owner's s
 
 ### Reaching it from outside (phones on mobile data, customers)
 
-Run **`start-tunnel.bat`** after the server is started. It uses [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/); install it once with `winget install Cloudflare.cloudflared`. It prints an `https://….trycloudflare.com` address. That quick address changes every time it restarts. For a permanent address, create a named tunnel on your own domain. The phone camera and location (QR punch) work **only over https** or on `localhost`.
+Run **`start-tunnel.bat`** after the server is started. It uses [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/); install it once with `winget install Cloudflare.cloudflared`. It prints an `https://….trycloudflare.com` address. That quick address changes every time it restarts. For a permanent address, create a named tunnel on your own domain. The camera on the face kiosk works **only over https** or on `localhost`.
 
 The PC must stay on while people use uBMS. Moving to a cloud server later is a copy of the folder plus `server-data/`, then `node server/index.js` there.
 
-### Phones and QR punch
+### Phones
 
-1. **Attendance & Payroll → QR Punch Setup**: stand at the factory and press *Use my current location*, set the allowed distance, and save.
-2. Put a tablet or old phone at the gate, open `/gate`, and sign in as the owner or HR. It shows a QR code that changes every 30 s.
-3. Each person opens `/staff` on their phone once, signs in, and adds it to the home screen. To punch, they scan the gate code with the phone camera or the app's Scan button. The first scan of the day is IN, the next is OUT. The attendance register and payroll fill in by themselves.
-4. A fixed printable QR is also available as a backup. It only works inside the allowed distance.
+Each person opens `/staff` on their phone once, signs in, and adds it to the home screen. The app shows their punches for today, their pay, leave and work entries. Punching itself is done at the face kiosk (below); the QR punch was removed in v4.6. Anyone who could not punch is added by HR in **Attendance & Payroll → Daily Attendance → + Add Custom Punch**, or asks HR from the phone with "tell HR the time".
 
 ### Face punch at the gate
 
 1. **Attendance & Payroll → Face Registration → Create gate tablet login.** Note the username and password. This login can only run the kiosk; it can't see orders, pay or accounts.
 2. On the gate tablet, open the https tunnel address followed by **`/kiosk`**, sign in with that login, and tap **Full screen**. The first start takes about a minute while the recognition models load.
 3. **Register each person** (Face Registration → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
-4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, the QR code in the corner works with their phone.
+4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, HR adds the time in Daily Attendance.
 5. During the first week, check the **Face Punch Report** (first-try %, confidence per person). Register again anyone with low confidence.
 
 **Placement:** face height; light in front of people, **not behind them** (don't face the open gate); 50–80 cm away.
@@ -177,7 +173,7 @@ Node.js server (server/)  ── auth.js      logins, sessions, password hashing
                           ── workflow.js  automatic stages, handwork batches, dispatch → bill
                           ── operations.js production entries, costing, handwork
                           ── accounting.js expenses, purchases, cash book, P&L, GST, profit
-                          ── payroll.js   QR punch, attendance register
+                          ── payroll.js   punch in/out (kiosk), attendance register
                           ── payrollEngine.js day-by-day attendance, pay rules, month approve/pay
                           ── face.js      face registration, kiosk punch, snapshots, report
                           ── hr.js        employee profiles, salary history, leave, corrections, change history
@@ -199,7 +195,6 @@ Ubms/
 │   └── tests/flow.test.js          End-to-end test of the whole flow
 ├── index.html                      Main app (staff and customers)
 ├── staff.html, js/staff.js         Phone app for staff
-├── gate.html, js/gate.js           Gate QR screen
 ├── kiosk.html, js/kiosk.js         Gate face-punch kiosk
 ├── js/faceEngine.js                Face recognition on the device (uses lib/face)
 ├── js/
@@ -211,7 +206,7 @@ Ubms/
 │       ├── ProductionModule.js     Production floor + costing register
 │       ├── HandworkDispatch.js     Handwork, handwork costing, dispatch, auto bills
 │       ├── AccountingModule.js     Accounting screens
-│       ├── AdminSettings.js        Users & access, company & rates, QR setup, My Work
+│       ├── AdminSettings.js        Users & access, company & rates, My Work
 │       ├── PayrollModule.js        Monthly payroll, overtime, advances, rules, face registration & report
 │       ├── PayrollReports.js       Payroll reports
 │       ├── HrModule.js             Employees, leave & requests, change history, my leave
@@ -220,7 +215,7 @@ Ubms/
 │       └── …                       Header, sidebar, dashboard, cropper, invoice print
 ├── css/tailwind.css                Built styles so the app works without internet
 ├── data/*.json                     Seed data imported on first run (not updated after)
-├── lib/                            React, Babel, qrcode-generator (MIT), jsQR (Apache-2.0), face-api + models (MIT)
+├── lib/                            React, Babel, face-api + models (MIT)
 └── server-data/                    Database, backups, first-run passwords (not in git)
 ```
 

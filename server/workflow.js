@@ -6,7 +6,6 @@
 //     ▶ handwork (only items with dori / plastic) ▶ ready_dispatch
 //     ▶ dispatched (dispatch entry) ▶ draft invoice created automatically
 
-const crypto = require('node:crypto');
 const db = require('./db');
 
 // ---------------------------------------------------------------------------
@@ -30,8 +29,7 @@ const DEFAULT_SETTINGS = {
     id: 'handwork_rates', doriPerPiece: 0.20, plasticPerPiece: 0.10,
   },
   punch: {
-    id: 'punch', requireGps: true, minMinutesBetweenPunches: 2,
-    sites: [{ id: 'FACTORY1', name: 'Factory Gate', lat: null, lng: null, radiusM: 200, allowStatic: true, secret: null }],
+    id: 'punch', minMinutesBetweenPunches: 2,
   },
   payroll_rules: {
     id: 'payroll_rules',
@@ -87,7 +85,13 @@ function getSetting(id) {
 
 function ensureSettings() {
   for (const [id, def] of Object.entries(DEFAULT_SETTINGS)) {
-    const saved = db.get('settings', id);
+    let saved = db.get('settings', id);
+    // QR punch was removed in v4.6: drop its factory sites (and their secrets)
+    if (saved && id === 'punch' && ('sites' in saved || 'requireGps' in saved)) {
+      const { sites, requireGps, ...rest } = saved;
+      saved = rest;
+      db.put('settings', saved, 'system');
+    }
     if (saved) {
       // add settings introduced in newer versions without touching saved values
       const missing = Object.keys(def).filter(k => !(k in saved));
@@ -95,7 +99,6 @@ function ensureSettings() {
     }
     if (!saved) {
       const rec = JSON.parse(JSON.stringify(def));
-      if (id === 'punch') rec.sites = rec.sites.map(s => ({ ...s, secret: crypto.randomBytes(16).toString('hex') }));
       db.put('settings', rec, 'system');
     }
   }

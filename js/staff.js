@@ -1,4 +1,4 @@
-// uBMS staff mobile app: punch with QR, own attendance & pay, work entries.
+// uBMS staff mobile app: today's punches (made at the face kiosk), own attendance & pay, work entries.
 // Plain JavaScript (no build step) so it loads quickly on phones.
 (function () {
   'use strict';
@@ -43,14 +43,7 @@
   function render(...nodes) { $app.replaceChildren(...nodes); window.scrollTo(0, 0); }
   function message(kind, text) { return h('div', { class: `msg ${kind}`, role: kind === 'err' ? 'alert' : 'status' }, text); }
 
-  const state = { me: null, tab: 'punch', flash: null, pending: null };
-
-  // ------------------------------------------------- QR link in the address
-  const params = new URLSearchParams(location.search);
-  if (params.get('s') && params.get('t')) {
-    state.pending = { site: params.get('s'), token: params.get('t') };
-    history.replaceState(null, '', '/staff');
-  }
+  const state = { me: null, tab: 'punch', flash: null };
 
   // ------------------------------------------------------------- sign in
   function loginView(error) {
@@ -69,7 +62,7 @@
       }
     },
       h('h1', {}, 'Sign in'),
-      h('p', { class: 'muted' }, state.pending ? 'Sign in once on this phone, then your punch is recorded.' : 'Use the username and password from the office.'),
+      h('p', { class: 'muted' }, 'Use the username and password from the office.'),
       error ? message('err', error) : null,
       h('label', { for: 'u' }, 'Username'), u,
       h('label', { for: 'p' }, 'Password'), p,
@@ -107,84 +100,6 @@
   }
 
   // --------------------------------------------------------------- punch
-  function getLocation() {
-    return new Promise((resolve) => {
-      if (!navigator.geolocation) return resolve(null);
-      navigator.geolocation.getCurrentPosition(
-        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-        () => resolve(null),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-      );
-    });
-  }
-
-  async function doPunch(site, token) {
-    render(h('div', { class: 'card' }, h('h1', {}, 'Recording punch…'), h('p', { class: 'muted' }, 'Getting your location. Allow location access if asked.')));
-    const loc = await getLocation();
-    try {
-      const res = await api('POST', '/api/punch', { site, token, ...(loc || {}) });
-      const p = res.punch;
-      state.flash = message('ok', `Punched ${p.type.toUpperCase()} at ${time(p.at)}${p.locationVerified ? ' • inside factory' : ''}`);
-      if (navigator.vibrate) navigator.vibrate(120);
-    } catch (e) {
-      state.flash = message('err', e.message + (loc ? '' : ' (location was not available)'));
-    }
-    state.tab = 'punch';
-    show();
-  }
-
-  function parseQr(text) {
-    try {
-      const u = new URL(text, location.origin);
-      const s = u.searchParams.get('s'), t = u.searchParams.get('t');
-      return s && t ? { site: s, token: t } : null;
-    } catch (e) { return null; }
-  }
-
-  let stream = null;
-  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
-
-  async function scanView() {
-    const video = h('video', { playsinline: true, muted: true, autoplay: true });
-    const status = h('p', { class: 'muted' }, 'Point the camera at the QR code on the gate screen.');
-    render(h('div', { class: 'card' }, h('h1', {}, 'Scan factory QR'), status, video,
-      h('div', { style: 'height:10px' }), h('button', { class: 'btn', onclick: () => { stopCamera(); show(); } }, 'Cancel')));
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    } catch (e) {
-      status.textContent = location.protocol === 'https:' || location.hostname === 'localhost'
-        ? 'Camera is blocked. Allow camera access, or scan the code with your phone camera app instead.'
-        : 'The camera only works on the https:// address. Scan the code with your phone camera app instead.';
-      return;
-    }
-    video.srcObject = stream;
-    await video.play().catch(() => {});
-    const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const tick = async () => {
-      if (!stream) return;
-      let text = null;
-      try {
-        if (detector) {
-          const codes = await detector.detect(video);
-          if (codes.length) text = codes[0].rawValue;
-        } else if (window.jsQR && video.videoWidth) {
-          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-          ctx.drawImage(video, 0, 0);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-          if (code) text = code.data;
-        }
-      } catch (e) {}
-      const qr = text && parseQr(text);
-      if (qr) { stopCamera(); doPunch(qr.site, qr.token); return; }
-      if (text) status.textContent = 'That is not the uBMS punch code.';
-      setTimeout(tick, 250);
-    };
-    tick();
-  }
-
   async function punchTab() {
     const s = await api('GET', '/api/me/summary');
     const next = s.nextPunch;
@@ -202,12 +117,10 @@
         ? h('div', { class: 'list' }, s.punches.map(p => h('div', { class: 'row between' },
             h('span', { class: `pill ${p.type}` }, p.type.toUpperCase()),
             h('b', {}, time(p.at)),
-            h('span', { class: 'muted' }, p.locationVerified ? 'inside factory' : (p.distanceM !== null ? `${p.distanceM} m away` : 'no location')))))
+            h('span', { class: 'muted' }, p.method || ''))))
         : h('p', { class: 'muted' }, 'No punch yet today.'),
       s.attendance && s.attendance.hoursWorked ? h('p', { class: 'muted' }, `Worked ${s.attendance.hoursWorked} h • ${s.attendance.status}`) : null,
-      h('div', { style: 'height:12px' }),
-      h('button', { class: `big-btn ${next === 'in' ? 'in' : ''}`, onclick: scanView }, `Scan QR to punch ${next.toUpperCase()}`),
-      h('p', { class: 'muted', style: 'margin-top:10px' }, 'You can also scan the gate code with the phone camera app.')
+      h('p', { class: 'muted', style: 'margin-top:10px' }, `Next punch: ${next.toUpperCase()}. Punch at the gate tablet (face scan). If you forget, ask HR to add the time.`)
     ));
     if (!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
       nodes.push(h('div', { class: 'card' }, h('h2', {}, 'Add to Home screen'),
@@ -483,7 +396,7 @@
 
   function drawTabs() {
     $tabs.replaceChildren(...TABS.filter(t => t.show()).map(t =>
-      h('button', { 'aria-current': state.tab === t.key ? 'page' : null, onclick: () => { stopCamera(); state.tab = t.key; show(); } }, t.label)));
+      h('button', { 'aria-current': state.tab === t.key ? 'page' : null, onclick: () => { state.tab = t.key; show(); } }, t.label)));
     $tabs.classList.remove('hidden');
   }
 
@@ -501,7 +414,6 @@
     if (state.me.mustChange) return changePasswordView();
     if (state.me.kind === 'customer') { location.href = '/'; return; }
     $who.textContent = `${state.me.name} • ${state.me.roleLabel}`;
-    if (state.pending) { const p = state.pending; state.pending = null; drawTabs(); return doPunch(p.site, p.token); }
     show();
   }
 

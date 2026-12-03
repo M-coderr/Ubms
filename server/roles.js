@@ -25,11 +25,11 @@ const PERMISSIONS = {
   'payroll.view':       'See attendance and payroll of all staff',
   'payroll.manage':     'Edit attendance, salaries, loans; disburse salary',
   'users.manage':       'Create logins, change roles, reset passwords',
-  'settings.manage':    'Change company settings (factory location, QR, rates)',
+  'settings.manage':    'Change company settings (company details, rates)',
   'ot.approve':         'Approve or reject overtime',
   'face.enroll':        'Register and delete staff faces for face punch',
   'kiosk.use':          'Run the gate face-punch kiosk (punches for whoever it recognises)',
-  'self.punch':         'Punch in / out from mobile',
+  'self.punch':         'See own punches (made at the face kiosk)',
   'self.payroll':       'See own attendance and payslip',
 };
 

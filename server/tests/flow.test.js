@@ -276,34 +276,25 @@ test('dispatch creates a draft bill; customer sees it only once final', async ()
   assert.equal(again.status, 409);
 });
 
-test('QR punch: rotating code, location check, in/out toggle, payslip', async () => {
-  const set = await owner.post('/api/settings/punch', { requireGps: true, minMinutesBetweenPunches: 2, sites: [{ id: 'FACTORY1', name: 'Gate', lat: 21.17, lng: 72.83, radiusM: 150, allowStatic: true }] });
-  assert.equal(set.status, 200);
-  assert.equal(set.data.sites[0].secret, undefined, 'secret never leaves the server');
-  const qr = await owner.get('/api/punch/qr?site=FACTORY1');
-  assert.ok(qr.data.url.includes('/punch?s=FACTORY1&t='));
-  assert.equal((await operator.get('/api/punch/qr')).status, 403);
+test('punch in/out toggle and own payslip (QR punch removed)', async () => {
+  // the QR punch endpoints are gone
+  assert.equal((await owner.get('/api/punch/qr')).status, 404);
+  assert.equal((await operator.post('/api/punch', { site: 'FACTORY1', token: 'x' })).status, 404);
+  const settings = await owner.get('/api/settings');
+  assert.equal(settings.data.punch.sites, undefined, 'no QR sites or secrets in settings');
 
-  const far = await operator.post('/api/punch', { site: 'FACTORY1', token: qr.data.token, lat: 21.2, lng: 72.83, accuracy: 10 });
-  assert.equal(far.status, 403);
-  assert.match(far.data.error, /m from Gate/);
-  const fake = await operator.post('/api/punch', { site: 'FACTORY1', token: 'nope', lat: 21.17, lng: 72.83 });
-  assert.equal(fake.status, 400);
-  const ok = await operator.post('/api/punch', { site: 'FACTORY1', token: qr.data.token, lat: 21.1701, lng: 72.8301, accuracy: 15 });
-  assert.equal(ok.status, 200, JSON.stringify(ok.data));
-  assert.equal(ok.data.punch.type, 'in');
-  assert.equal(ok.data.punch.locationVerified, true);
-  const twice = await operator.post('/api/punch', { site: 'FACTORY1', token: qr.data.token, lat: 21.17, lng: 72.83 });
-  assert.equal(twice.status, 409);
+  const me = (await operator.get('/api/me/summary')).data.me;
+  const ctx = { profileId: me.profileId, name: me.name, username: me.username };
+  const inP = pay.recordPunch(ctx, { method: 'Face (gate kiosk)', siteId: 'KIOSK', siteName: 'Gate kiosk' });
+  assert.equal(inP.punch.type, 'in');
+  assert.throws(() => pay.recordPunch(ctx, { method: 'Face (gate kiosk)' }), /Already punched/);
   // pretend the IN was 9 hours ago, then punch OUT
-  const p = db.get('punches', ok.data.punch.id);
   const nineAgo = new Date(Date.now() - 9 * 3600000);
-  db.put('punches', { ...p, at: nineAgo.toISOString(), date: pay.localDate(nineAgo) });
-  const out = await operator.post('/api/punch', { site: 'FACTORY1', token: pay.staticToken('FACTORY1'), lat: 21.17, lng: 72.83 });
-  assert.equal(out.status, 200, JSON.stringify(out.data));
+  db.put('punches', { ...db.get('punches', inP.punch.id), at: nineAgo.toISOString(), date: pay.localDate(nineAgo) });
+  const out = pay.recordPunch(ctx, { method: 'Face (gate kiosk)', siteId: 'KIOSK', siteName: 'Gate kiosk' });
   if (pay.localDate(nineAgo) === pay.localDate()) {
-    assert.equal(out.data.punch.type, 'out');
-    assert.ok(out.data.attendance.hoursWorked >= 7.9);
+    assert.equal(out.punch.type, 'out');
+    assert.ok(out.attendance.hoursWorked >= 7.9);
   }
   const summary = await operator.get('/api/me/summary');
   assert.equal(summary.status, 200);

@@ -43,7 +43,7 @@ const COLLECTIONS = {
   handwork:          { key: 'id', newestFirst: true },  // handwork batches per order item
   handwork_logs:     { key: 'id', newestFirst: true },  // karigar piece entries
   dispatches:        { key: 'id', newestFirst: true },
-  punches:           { key: 'id', newestFirst: true },  // mobile QR punch events
+  punches:           { key: 'id', newestFirst: true },  // punch events (face kiosk)
   vendors:           { key: 'id' },
   expenses:          { key: 'id', newestFirst: true },
   purchases:         { key: 'id', newestFirst: true },

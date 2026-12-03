@@ -4,6 +4,23 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.6
+
+### 🗑️ QR punch removed completely
+- Removed **QR Punch Setup** (`punch_qr`), the gate QR screen (`gate.html`, `js/gate.js`, `/gate`, `/punch`), the printed QR, phone QR scanning in the staff app, and the QR fallback on the face kiosk.
+- Server: removed `POST /api/punch`, `GET /api/punch/qr`, `GET /api/punch/static-qr` and the QR token / GPS code in `server/payroll.js`. Saved QR sites and their secrets are deleted from settings on start. `recordPunch` (used by the face kiosk) is unchanged.
+- Removed `lib/qrcode.js` and `lib/jsQR.js`. The staff app's Punch tab now shows today's punches and says to punch at the gate tablet.
+- Test: the QR punch test is replaced by one that checks the QR endpoints are gone and covers in/out toggling and the payslip through `recordPunch`.
+
+### 🧭 Grouped tabs, duplicates removed
+- Top tab bar shows section headings; a section never splits across lines. Attendance & Payroll: **Attendance** (Daily Attendance, Leave & Requests, Overtime Approvals, Face Punch Report) · **Payroll** (Monthly Payroll, Payroll Reports, Loans & Advances) · **Staff** (Employees, Change History) · **Setup** (Shifts, Payroll Rules & Holidays, Face Registration). Billing: **Bills** · **Payments**.
+- **Attendance Dashboard** merged into **Daily Attendance** (summary cards on top of the punch register); its shift-coverage block and live feed (both repeated elsewhere) removed.
+- **Salary Advances** and **Staff Loans & EMI** merged into one **Loans & Advances** page.
+- **Shifts** page: removed the Employee Shift Assignment Matrix (shift is set in Employees → Details) and the Add Employee buttons.
+- Removed the repeated "Attendance" banner (Employees / Grant Loan buttons) and the old Add Employee modal; new people are added only from Employees.
+
+---
+
 ## [2026-12-03] — Remove old mobile punch simulator
 
 ### 🗑️ Removed

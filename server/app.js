@@ -26,7 +26,7 @@ const MAX_BODY = 30 * 1024 * 1024; // artwork images are sent inline
 // Static files: only the app's own folders are served (never data/ or the db)
 // ---------------------------------------------------------------------------
 const STATIC_ROOTS = ['css', 'js', 'lib', 'icons'];
-const STATIC_FILES = ['index.html', 'staff.html', 'gate.html', 'kiosk.html', 'manifest.webmanifest', 'sw.js'];
+const STATIC_FILES = ['index.html', 'staff.html', 'kiosk.html', 'manifest.webmanifest', 'sw.js'];
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
@@ -37,8 +37,6 @@ function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
   if (rel === '') rel = 'index.html';
   if (rel === 'staff' || rel === 'app') rel = 'staff.html';
-  if (rel === 'punch') rel = 'staff.html'; // QR codes open the staff app
-  if (rel === 'gate') rel = 'gate.html';
   if (rel === 'kiosk') rel = 'kiosk.html';
   const top = rel.split('/')[0];
   if (!(STATIC_FILES.includes(rel) || (STATIC_ROOTS.includes(top) && rel.includes('/')))) return false;
@@ -284,18 +282,6 @@ function saveSettings(ctx, id, body) {
   return db.tx(() => {
     const current = db.get('settings', id) || { id };
     const next = { ...current, ...body, id };
-    if (id === 'punch') {
-      next.sites = (body.sites || current.sites || []).map(s => {
-        const old = (current.sites || []).find(o => o.id === s.id) || {};
-        return {
-          id: String(s.id || `SITE${Date.now()}`), name: s.name || 'Factory Gate',
-          lat: s.lat === '' || s.lat === null || s.lat === undefined ? null : Number(s.lat),
-          lng: s.lng === '' || s.lng === null || s.lng === undefined ? null : Number(s.lng),
-          radiusM: Number(s.radiusM) || 200, allowStatic: !!s.allowStatic,
-          secret: s.regenerateSecret || !old.secret ? crypto.randomBytes(16).toString('hex') : old.secret,
-        };
-      });
-    }
     if (id === 'payroll_rules') {
       const num = (k, min, max) => { if (body[k] !== undefined) next[k] = Math.min(max, Math.max(min, Number(body[k]) || 0)); };
       num('otAfterMinutes', 0, 240); num('otStepMinutes', 1, 120); num('otMultiplier', 0, 3); num('defaultGraceMinutes', 0, 120);
@@ -474,29 +460,8 @@ route('GET', '/api/me/summary', async (req, res, { ctx }) => {
     handwork: db.find('handwork_logs', l => l.karigarId === ctx.profileId && l.date.startsWith(month)),
     missedPunches: hr.missedPunches(ctx.profileId),
     pendingRequests: db.find('leave_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length + db.find('attendance_requests', q => q.staffId === ctx.profileId && q.status === 'pending').length,
-    sites: (wf.getSetting('punch').sites || []).map(s => ({ id: s.id, name: s.name })),
   });
 });
-route('POST', '/api/punch', async (req, res, { ctx, body }) => {
-  requireStaff(ctx, 'self.punch');
-  send(res, 200, pay.punch(ctx, { ...body, userAgent: req.headers['user-agent'] }));
-});
-
-// QR for the gate screen (rotates every 30 s) and the printable QR.
-route('GET', '/api/punch/qr', async (req, res, { ctx, url }) => {
-  requireStaff(ctx, 'settings.manage', 'payroll.manage', 'kiosk.use');
-  const siteId = url.searchParams.get('site') || 'FACTORY1';
-  const token = pay.rotatingToken(siteId);
-  const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
-  send(res, 200, { site: siteId, token, url: `${origin}/punch?s=${encodeURIComponent(siteId)}&t=${token}`, refreshInSec: pay.WINDOW_SEC - Math.floor(Date.now() / 1000) % pay.WINDOW_SEC });
-});
-route('GET', '/api/punch/static-qr', async (req, res, { ctx, url }) => {
-  requireStaff(ctx, 'settings.manage');
-  const siteId = url.searchParams.get('site') || 'FACTORY1';
-  const origin = `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`;
-  send(res, 200, { site: siteId, url: `${origin}/punch?s=${encodeURIComponent(siteId)}&t=${pay.staticToken(siteId)}` });
-});
-
 // --- payroll (monthly engine) -------------------------------------------------
 const monthParam = (url) => url.searchParams.get('month') || pay.localDate().slice(0, 7);
 route('GET', '/api/payroll/month', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.monthView(monthParam(url))); });
@@ -577,7 +542,7 @@ route('GET', '/api/settings', async (req, res, { ctx }) => {
   const out = {};
   for (const id of [...Object.keys(wf.DEFAULT_SETTINGS), 'accounts_opening']) {
     const s = wf.getSetting(id);
-    out[id] = id === 'punch' ? { ...s, sites: (s.sites || []).map(({ secret, ...x }) => x) } : s;
+    out[id] = s;
   }
   send(res, 200, out);
 });
@@ -587,7 +552,7 @@ route('POST', '/api/settings/:id', async (req, res, { ctx, body, params }) => {
   else if (id === 'holidays' || id === 'leave_policy') requireStaff(ctx, 'payroll.manage', 'settings.manage');
   else requireStaff(ctx, 'settings.manage');
   const saved = saveSettings(ctx, id, body);
-  send(res, 200, id === 'punch' ? { ...saved, sites: saved.sites.map(({ secret, ...x }) => x) } : saved);
+  send(res, 200, saved);
 });
 route('GET', '/api/admin/accounts', async (req, res, { ctx }) => { requireStaff(ctx, 'users.manage'); send(res, 200, adminAccounts()); });
 route('POST', '/api/admin/accounts', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, createLogin(ctx, body)); });

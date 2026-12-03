@@ -3,14 +3,14 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.5  
+**Version**: 4.6  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
 
 One system for the whole factory, used by everyone with role-based access:
-**Orders → Approval → Production (cutting, printing, punching) → Handwork → Dispatch → Billing → Accounting**, plus **Payroll with mobile QR punch**.
+**Orders → Approval → Production (cutting, printing, punching) → Handwork → Dispatch → Billing → Accounting**, plus **Payroll with face punch at the gate**.
 Orders move between stages automatically; customers see only the current stage; every job has a production cost (paper + material + labour) and handwork is costed separately.
 
 ---
@@ -54,7 +54,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Expenses, Purchases & Vendors | ✅ Complete | Supplier bills with payments; paper lines add catalog stock |
 | | Cash & Bank Book | ✅ Complete | Receipts, expenses, supplier payments, salaries, manual entries with running balance |
 | | Profit per Order, GST Summary | ✅ Complete | Billed value − production − handwork cost; output vs input GST |
-| **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), QR backup, dedicated kiosk login |
+| **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), dedicated kiosk login |
 | | Face Registration | ✅ Complete | Consent, 5 guided samples, same-face and look-alike checks, delete face data |
 | | Face Punch Report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots |
 | **Payroll Engine (v4.1)** | Rules | ✅ Complete | Salary ÷ days in month (Sundays/holidays paid), exact late/early minutes cut, OT after 30 min in 30-min steps at 1× with approval, half day < 4.5 h |
@@ -66,8 +66,8 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Sandwich rule (v4.3) | ✅ Complete | Setting, off by default |
 | | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
 | | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
-| **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; QR scan punch; my pay (this & last month); production and handwork entries |
-| | Gate QR screen `/gate` | ✅ Complete | QR changes every 30 s; GPS distance check; printable fixed QR as backup |
+| **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; today's punches; my pay (this & last month); production and handwork entries |
+| | QR punch (gate screen, printed QR, phone scan) | 🗑️ Removed (v4.6) | Punching is by face kiosk; HR adds missing times |
 | **Customer Portal** | Production Order Studio | ✅ Complete | Bespoke garment accessory order workshop: Specification Sheet + Visual Proof Canvas & Job Ticket |
 | | Edit Manufacturing Order Parity | ✅ Complete | Full feature parity in Edit Modal: PaperCatalogCombobox (30 papers), Product Size, 1/2/3 PC tag layers, PU Leather specs, 3-way Fasteners (None/Reg/Custom), artwork upload, and notes |
 | | Fastener Rates Decoupled | ✅ Complete | Hidden fastener rates on place order; clean None / Regular / Custom options |
@@ -101,19 +101,24 @@ Orders move between stages automatically; customers see only the current stage; 
 | | General Ledger Journal | ✅ Complete | Party-wise double-entry statement of account with debits, credits, running balance, and quick party selection chips |
 | | Outstanding & Aging Ledger | ✅ Complete | Receivables aging analysis (0-30d, 31-60d, 60+d overdue) with party-wise breakdown cards and direct collection shortcuts |
 | **Attendance & Payroll** | Dedicated Left Nav Module | ✅ Complete | Completely decoupled from Production Flow with bespoke Biometric Left Nav icon |
-| | Executive Attendance Dashboard | ✅ Complete | Live presence rates, late/leave metrics, floor shift coverage, and prominent Pending Payroll queue |
+| | Daily Attendance (v4.6) | ✅ Complete | Today's staff / present / absent summary on top of the editable punch register (old separate dashboard merged in) |
 | | Instant Punch Time Inline Editor | ✅ Complete | Click-to-edit Check-In/Out times with instant inline inputs, Enter key save, and automatic recalculation of hours worked, overtime, and late status |
 | | Staff Loans & Advance EMI Ledger | ✅ Complete | PagarBook-style staff loan management: grant advances, track monthly EMIs, auto-deduct EMIs from salary slips, and view repayment history |
 | | Month-Wise Attendance Reports | ✅ Complete | Monthly analytics tracking on-time days, late arrival marks, overtime hours & earnings, plus an interactive 31-day visual calendar sheet |
-| | Staff Enrollment Engine (`+ Add Employee`) | ✅ Complete | Complete modal to enroll new team members across Office, Machine Operator, and Karigar classifications, setting wage models and shift assignments |
+| | Staff enrollment | ✅ Complete | One place: Employees → + Add employee (Settings → Users & Access). Old duplicate Add Employee buttons/modal removed in v4.6 |
 | | Shift Types (Daily vs Monthly Basis) | ✅ Complete | PagarBook-compliant shift categorization & salary computation engine supporting Daily Wages (per day present) and Monthly Basis (pro-rated salary) |
-| | Shift Assignment Matrix | ✅ Complete | Shift allocation for office staff, machine operators, and piece-rate karigars |
+| | Shift assignment | ✅ Complete | Set per person in Employees → Details (the duplicate matrix on the Shifts page was removed in v4.6) |
 | | Shift-Based Payroll Computation | ✅ Complete | Working days pro-ration, daily wage multiplication, overtime pay, piece-rate earnings, loan EMI deductions, and instant 'Disburse Salary' actions |
 | | Unified Android App Simulator | 🗑️ Removed | QR / Face Scan / Geofence punch terminal removed (Dec 3, 2026) |
 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.6 — December 3, 2026
+- QR punch removed completely: QR Punch Setup page, gate QR screen (`/gate`), printed QR, phone QR scan, the QR fallback on the face kiosk, `/api/punch*` routes and the saved QR sites/secrets. Punching is by face kiosk; HR adds missing times.
+- Attendance & Payroll tabs grouped under **Attendance · Payroll · Staff · Setup**; Billing under **Bills · Payments**.
+- Duplicates removed: Attendance Dashboard merged into **Daily Attendance**; Salary Advances + Staff Loans & EMI merged into **Loans & Advances**; shift coverage (dashboard) and shift assignment matrix (Shifts) removed, shifts are assigned in Employees; repeated "Attendance" banner and extra Add Employee buttons removed.
 
 ### Version 4.5 — December 3, 2026
 - Orders & billing fixes: bulk approve/reject/move updates every selected order (previously only the last one stuck); review modal loads the item's Dori rate and keeps the order's GST/discount; status dropdowns offer only hand-set moves (dispatched/delivered refused by the server unless done through Dispatch); customer order edit keeps the order's other items, GST and the factory's fastener rates.

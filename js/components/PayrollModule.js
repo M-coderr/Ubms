@@ -296,7 +296,7 @@ window.uBMS = window.uBMS || {};
     const open = list.data.filter(a => a.status !== 'recovered');
     return (
       <div>
-        <PageHeader title="Salary Advances" subtitle="An advance is cut in full from the next salary. If the salary is not enough, the rest is cut the month after. Staff loans with monthly EMI are in Staff Loans & EMI." />
+        <PageHeader title="Loans & Advances" subtitle="A salary advance is cut in full from the next salary (if the salary is not enough, the rest is cut the month after). A staff loan is recovered by a monthly EMI — see Staff loans below." />
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           {can(me, 'payroll.manage') && (
             <Card title="Give an advance">
@@ -464,7 +464,7 @@ window.uBMS = window.uBMS || {};
               <li>The gate tablet will recognise your face to mark your attendance (IN and OUT).</li>
               <li>We store only a set of numbers describing your face, not your photo. A small photo is saved with each punch for 90 days to check disputes.</li>
               <li>It is used only for attendance and pay in this company.</li>
-              <li>You can ask HR to delete your face data at any time; it is deleted when you leave. You can always punch with the QR code instead.</li>
+              <li>You can ask HR to delete your face data at any time; it is deleted when you leave. Without face data, HR marks your attendance by hand.</li>
             </ul>
             <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={consent} onChange={e => setConsent(e.target.checked)} /> {person.name} agrees to use face punch.</label>
             <p className="text-xs text-slate-500">Best results: register on the gate tablet itself, in the same light as the gate.</p>
@@ -508,7 +508,7 @@ window.uBMS = window.uBMS || {};
     const done = data.staff.filter(s => s.enrolled).length;
     return (
       <div>
-        <PageHeader title="Face Punch — Registration" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. QR punch keeps working as a backup."
+        <PageHeader title="Face Punch — Registration" subtitle="Register each person once. The gate tablet then recognises them, asks for a blink or a small head turn, and punches IN/OUT. People who are not registered are marked by HR in the punch register."
           actions={can(me, 'users.manage') && <Btn kind="secondary" onClick={async () => {
             const username = prompt('Username for the gate tablet login:', 'gate');
             if (!username) return;
