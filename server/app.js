@@ -329,6 +329,15 @@ const route = (method, pattern, handler, opts = {}) => {
 };
 
 // --- auth -------------------------------------------------------------------
+// Version check: the version this server started with, and the one now on disk.
+// They differ when the files were updated but the server was not restarted.
+const pkgVersion = () => { try { return JSON.parse(fs.readFileSync(path.join(db.ROOT, 'package.json'), 'utf8')).version; } catch (e) { return null; } };
+const STARTED_VERSION = pkgVersion();
+route('GET', '/api/version', async (req, res) => {
+  const onDisk = pkgVersion();
+  send(res, 200, { running: STARTED_VERSION, onDisk, restartNeeded: !!onDisk && onDisk !== STARTED_VERSION });
+});
+
 route('POST', '/api/auth/login', async (req, res, { body }) => {
   const { session, ctx } = auth.login(body.username, body.password, clientIp(req), req.headers['user-agent']);
   send(res, 200, { me: meInfo(ctx) }, { 'Set-Cookie': sessionCookie(req, session.token, auth.SESSION_DAYS * 86400) });

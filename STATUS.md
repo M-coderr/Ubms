@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.12  
+**Version**: 4.13  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.13 — December 3, 2026
+- Restart warning: if uBMS was updated but the old server program is still running (screens new, server old, so new fields such as "Cut from salary of" are not saved), a red note asks to close the black uBMS window and double-click start-ubms.bat. The footer version now comes from the running server.
 
 ### Version 4.12 — December 3, 2026
 - Salary advances have a **Cut from salary of** month. A new advance defaults to the previous month while that month's payroll is not yet approved (salary for November is paid in early December, so an advance given on 3 December comes out of it); otherwise its own month. The list shows "Cut from" for each advance, and it can be changed with Edit. If the chosen month is approved before the advance is cut, it moves to the next open month. Older advances without a choice keep their own month.

@@ -3,6 +3,13 @@ window.uBMS = window.uBMS || {};
 
 function App() {
   const [me, setMe] = React.useState(null);
+  // is the server program as new as these screens? (an old server has no /api/version)
+  const [ver, setVer] = React.useState(null);
+  React.useEffect(() => {
+    fetch('/api/version', { headers: { 'X-Ubms': '1' } })
+      .then(r => (r.ok ? r.json() : { restartNeeded: true, running: null }))
+      .then(setVer).catch(() => {});
+  }, []);
   const [authChecked, setAuthChecked] = React.useState(false);
   const [changingPassword, setChangingPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -449,6 +456,13 @@ function App() {
         />
       )}
 
+      {ver && ver.restartNeeded && (
+        <div role="alert" className="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-xl w-[calc(100%-2rem)] bg-rose-600 text-white text-sm rounded-2xl shadow-xl px-4 py-3">
+          <b>uBMS was updated, but the old server is still running.</b> New features will not save correctly until it is restarted:
+          close the black uBMS window, then double-click <b>start-ubms.bat</b>.
+        </div>
+      )}
+
       {/* Footer & Version Indicator */}
       {!isDashboardMode && (
       <footer className="no-print max-w-[1750px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-6 text-xs text-stone-500">
@@ -460,7 +474,7 @@ function App() {
           </div>
           <div className="flex items-center space-x-2 bg-white border border-stone-200/80 pl-2 pr-3 py-1 rounded-full shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            <span className="font-mono font-semibold text-[11px] text-stone-800">v4.12</span>
+            <span className="font-mono font-semibold text-[11px] text-stone-800">v{(ver && ver.running) || '…'}</span>
             <span className="text-stone-400" aria-hidden="true">&bull;</span>
             <span className="text-[11px]">Signed in as {me.name} ({me.roleLabel})</span>
           </div>

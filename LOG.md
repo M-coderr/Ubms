@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.13: warn when the server needs a restart
+
+- The owner's "Cut from salary of" choice did not stick: the page files were new but the server process was the one started before the update, so it ignored `fromMonth`. (Checked on the current server: an advance dated 3 Dec set to November is cut in November.)
+- `GET /api/version` (no login): `{ running, onDisk, restartNeeded }` — the version the server started with vs. `package.json` now. `js/app.js` shows a red notice when a restart is needed, or when the server is too old to have this route; the footer shows the running version.
+
+---
+
 ## [2026-12-03] — v4.12: choose which salary an advance is cut from
 
 - Why Meet's ₹2,000 advance (given 3 Dec) did not show in November payroll: advances were counted from the month they were given in (December). "Paid so far" counts salaries paid, not advances, so it stays ₹0 until November salaries are paid.
