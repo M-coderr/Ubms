@@ -8061,7 +8061,7 @@ function AdminPortal({
       )}
 
       {/* MODULE 8: DEDICATED ATTENDANCE, SHIFTS & WORKFORCE PAYROLL SUITE */}
-      {(['attendance_dashboard', 'daily_attendance', 'shift_management', 'payroll_register', 'staff_loans', 'attendance_reports', 'mobile_punch_terminal', 'payroll'].includes(activeTab)) && (
+      {(['attendance_dashboard', 'daily_attendance', 'shift_management', 'payroll_register', 'staff_loans', 'attendance_reports', 'payroll'].includes(activeTab)) && (
         <window.uBMS.AttendancePayrollSection
           activeTab={activeTab === 'payroll' ? 'attendance_dashboard' : activeTab}
           setActiveTab={setActiveTab}

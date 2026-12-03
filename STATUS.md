@@ -109,7 +109,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Shift Types (Daily vs Monthly Basis) | ✅ Complete | PagarBook-compliant shift categorization & salary computation engine supporting Daily Wages (per day present) and Monthly Basis (pro-rated salary) |
 | | Shift Assignment Matrix | ✅ Complete | Shift allocation for office staff, machine operators, and piece-rate karigars |
 | | Shift-Based Payroll Computation | ✅ Complete | Working days pro-ration, daily wage multiplication, overtime pay, piece-rate earnings, loan EMI deductions, and instant 'Disburse Salary' actions |
-| | Unified Android App Simulator | ✅ Complete | Interactive mobile terminal preview with Face Scan auto-id, GPS/WiFi geofencing, and Karigar Job Moving |
+| | Unified Android App Simulator | 🗑️ Removed | QR / Face Scan / Geofence punch terminal removed (Dec 3, 2026) |
 
 ---
 

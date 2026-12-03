@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Remove old mobile punch simulator
+
+### 🗑️ Removed
+- Removed the old **Android App & Terminal** simulator tab (`mobile_punch_terminal`): Face Scan, Geofence and Karigar QR job-move punch simulators, the `handleSimulateMobilePunch` handler and its routing in `js/data.js` / `AdminPortal.js`. The v4 face kiosk, phone app and QR Punch Setup are unchanged.
+
+---
+
 ## [2026-12-03] — Version 4.5
 
 ### 📦 Orders

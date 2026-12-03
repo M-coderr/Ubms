@@ -149,12 +149,6 @@ function AttendancePayrollSection({
   const [reportEmployeeId, setReportEmployeeId] = React.useState('all');
   const [viewingStaffCalendar, setViewingStaffCalendar] = React.useState(null);
 
-  // Mobile Terminal Simulator State
-  const [terminalTab, setTerminalTab] = React.useState('facescan');
-  const [selectedMobileStaffId, setSelectedMobileStaffId] = React.useState(staffSummary[0]?.staffId || 'USR-SADM-01');
-  const [scanState, setScanState] = React.useState('idle');
-  const [jobMovePieces, setJobMovePieces] = React.useState('5200');
-
   const showLocalToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
@@ -540,65 +534,6 @@ function AttendancePayrollSection({
       loans
     });
     showLocalToast(`Shift reassigned to "${matchedShift.name}" (${matchedShift.shiftType})`);
-  };
-
-  // 9. Mobile Punch Simulator
-  const handleSimulateMobilePunch = (staffId, method = 'Face Scan (Android App)') => {
-    const staff = staffSummary.find(s => s.staffId === staffId);
-    if (!staff) return;
-
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const today = selectedDate;
-
-    const existingIndex = dailyAttendance.findIndex(a => a.staffId === staffId && a.date === today);
-    let updatedDaily;
-
-    if (existingIndex >= 0) {
-      const existing = dailyAttendance[existingIndex];
-      const isPunchOut = existing.checkIn && existing.checkOut === '--:--';
-      updatedDaily = dailyAttendance.map((a, idx) => {
-        if (idx === existingIndex) {
-          return {
-            ...a,
-            checkOut: isPunchOut ? timeStr : a.checkOut,
-            hoursWorked: isPunchOut ? 8.5 : a.hoursWorked,
-            overtime: isPunchOut ? '0.5 hrs' : a.overtime,
-            punchMethod: method,
-            locationVerified: true
-          };
-        }
-        return a;
-      });
-      showLocalToast(`${isPunchOut ? 'Punch-Out' : 'Punch-In'} logged for ${staff.name} at ${timeStr}`);
-    } else {
-      const newPunch = {
-        date: today,
-        staffId: staff.staffId,
-        name: staff.name,
-        role: staff.role,
-        employeeType: staff.employeeType || 'Office Staff',
-        shiftId: staff.shiftId || 'SHIFT-GEN',
-        shiftName: staff.shiftName || 'General Day Shift',
-        status: 'Present',
-        checkIn: timeStr,
-        checkOut: '--:--',
-        hoursWorked: 0,
-        overtime: '0.0 hrs',
-        punchMethod: method,
-        device: 'Android Terminal Kiosk',
-        location: 'Factory Floor (Unit 1)',
-        locationVerified: true
-      };
-      updatedDaily = [newPunch, ...dailyAttendance];
-      showLocalToast(`Instant Punch-In logged for ${staff.name} via ${method}`);
-    }
-
-    onUpdatePayroll({
-      ...payroll,
-      dailyAttendance: updatedDaily,
-      loans
-    });
   };
 
   // Filtered Daily Attendance Records

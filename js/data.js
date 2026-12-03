@@ -943,7 +943,7 @@ function getCustomerGroupForTab(tab) {
 function getAdminGroupForTab(tab) {
   if (tab === 'profile') return 'dashboard';
   if (['all_invoices', 'payments', 'ledgers'].includes(tab)) return 'billing';
-  if (['mobile_punch_terminal', 'payroll', 'payroll_register', 'attendance_reports'].includes(tab)) return 'attendance_payroll';
+  if (['payroll', 'payroll_register', 'attendance_reports'].includes(tab)) return 'attendance_payroll';
   if (tab === 'production') return 'operations';
   const grp = ALL_ADMIN_NAV_GROUPS.find(g => g.tabs.some(t => t.key === tab));
   return grp ? grp.id : 'orders';
