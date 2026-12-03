@@ -330,11 +330,24 @@ window.uBMS = window.uBMS || {};
     const list = useApi('/api/advances');
     const [form, setForm] = React.useState({ staffId: '', amount: '', date: today(), mode: 'Cash', note: '' });
     const [edit, setEdit] = React.useState(null);
+    // salary of the month before the advance is usually paid after it: offer it first while it is still open
+    const prevOfNew = prevMonth(String(form.date || today()).slice(0, 7));
+    const prevRun = useApi(`/api/payroll/month?month=${prevOfNew}`);
+    const prevOpen = !!(prevRun.data && !['approved', 'paid'].includes(prevRun.data.status));
     const team = (users && users.team) || [];
     const people = team.map(t => ({ id: t.id, name: t.name, role: t.roleLabel || t.role }));
     if (list.loading || list.error) return <Loading error={list.error} />;
     const open = list.data.filter(a => a.status !== 'recovered');
     const canManage = can(me, 'payroll.manage');
+    const nextMonth = (m) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+    const newOwn = String(form.date || today()).slice(0, 7);
+    const newFrom = form.fromMonth || (prevOpen ? prevOfNew : newOwn);
+    const monthChoices = (own, withPrev) => [...(withPrev ? [prevMonth(own)] : []), own, nextMonth(own)];
+    const CutFrom = ({ value, onChange, own, withPrev }) => (
+      <Select label="Cut from salary of" value={value} onChange={e => onChange(e.target.value)}>
+        {monthChoices(own, withPrev).map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+      </Select>
+    );
     const remove = async (a) => {
       if (!confirm(`Delete the ${inr(a.amount, 0)} advance given to ${a.name} on ${fmtDate(a.date)}?`)) return;
       await post('/api/payroll/advances/delete', { id: a.id }, showToast, 'Advance deleted');
@@ -342,7 +355,7 @@ window.uBMS = window.uBMS || {};
     };
     return (
       <div>
-        <PageHeader title="Loans & Advances" subtitle="An advance is cut in full from the next salary. A loan is repaid by a monthly EMI." />
+        <PageHeader title="Loans & Advances" subtitle="An advance is cut in full from the salary month you choose (what does not fit moves to the next month). A loan is repaid by a monthly EMI." />
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           {can(me, 'payroll.manage') && (
             <Card title="New salary advance">
@@ -350,24 +363,28 @@ window.uBMS = window.uBMS || {};
                 <StaffSearch label="Staff" people={people} value={form.staffId} onChange={id => setForm(f => ({ ...f, staffId: id }))} />
                 <div className="grid grid-cols-2 gap-2">
                   <Input label="Amount ₹" type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
-                  <Input label="Date" type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+                  <Input label="Date" type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value, fromMonth: '' }))} />
                 </div>
-                <Select label="Given as" value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>UPI</option></Select>
+                <div className="grid grid-cols-2 gap-2">
+                  <Select label="Given as" value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>UPI</option></Select>
+                  {CutFrom({ value: newFrom, own: newOwn, withPrev: prevOpen, onChange: m => setForm(f => ({ ...f, fromMonth: m })) })}
+                </div>
                 <Input label="Reason" value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
-                <Btn disabled={!form.staffId || !form.amount} onClick={async () => { await post('/api/payroll/advances', form, showToast, 'Advance recorded'); setForm(f => ({ ...f, staffId: '', amount: '', note: '' })); list.reload(true); }}>Give advance</Btn>
+                <Btn disabled={!form.staffId || !form.amount} onClick={async () => { await post('/api/payroll/advances', { ...form, fromMonth: newFrom }, showToast, 'Advance recorded'); setForm(f => ({ ...f, staffId: '', amount: '', note: '', fromMonth: '' })); list.reload(true); }}>Give advance</Btn>
               </div>
             </Card>
           )}
           <Card title={`Salary advances · ${inr(open.reduce((a, x) => a + x.amount - (x.recovered || 0), 0), 0)} to recover`} className="xl:col-span-2">
-            <Table head={['Date', 'Name', { label: 'Amount', right: true }, { label: 'Recovered', right: true }, 'Status', 'Reason', '']} empty={!list.data.length && <Empty>No advances.</Empty>}>
+            <Table head={['Date', 'Name', { label: 'Amount', right: true }, { label: 'Recovered', right: true }, 'Cut from', 'Status', 'Reason', '']} empty={!list.data.length && <Empty>No advances.</Empty>}>
               {list.data.map(a => (
                 <tr key={a.id}>
                   <td className="py-2 pr-3">{fmtDate(a.date)}</td><td className="py-2 pr-3 font-semibold">{a.name}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{inr(a.amount)}</td><td className="py-2 pr-3 text-right tabular-nums">{inr(a.recovered || 0)}</td>
+                  <td className="py-2 pr-3 whitespace-nowrap">{monthName(a.fromMonth || a.date.slice(0, 7))} salary</td>
                   <td className="py-2 pr-3"><Badge tone={a.status === 'recovered' ? 'green' : 'amber'}>{a.status}</Badge></td><td className="py-2 pr-3">{a.note}</td>
                   <td className="py-2 text-right whitespace-nowrap">{canManage && !(a.recovered > 0) && (
                     <span className="inline-flex gap-1.5">
-                      <Btn kind="secondary" onClick={() => setEdit({ id: a.id, staffId: a.staffId, amount: a.amount, date: a.date, mode: a.mode || 'Cash', note: a.note || '' })}>Edit</Btn>
+                      <Btn kind="secondary" onClick={() => setEdit({ id: a.id, staffId: a.staffId, amount: a.amount, date: a.date, mode: a.mode || 'Cash', note: a.note || '', fromMonth: a.fromMonth || a.date.slice(0, 7) })}>Edit</Btn>
                       <Btn kind="danger" onClick={() => remove(a)}>Delete</Btn>
                     </span>
                   )}</td>
@@ -378,14 +395,17 @@ window.uBMS = window.uBMS || {};
         </div>
         {edit && (
           <Modal title="Change advance" onClose={() => setEdit(null)}>
-            <p className="text-xs text-slate-600 mb-3">An advance can be changed or deleted until part of it has been cut from salary.</p>
+            <p className="text-xs text-slate-600 mb-3">An advance can be changed or deleted until part of it has been cut from salary. A month that is already approved cannot be chosen.</p>
             <div className="space-y-3">
               <StaffSearch label="Staff" people={people} value={edit.staffId} onChange={id => setEdit(f => ({ ...f, staffId: id }))} />
               <div className="grid grid-cols-2 gap-2">
                 <Input label="Amount ₹" type="number" value={edit.amount} onChange={e => setEdit(f => ({ ...f, amount: e.target.value }))} />
                 <Input label="Date" type="date" value={edit.date} onChange={e => setEdit(f => ({ ...f, date: e.target.value }))} />
               </div>
-              <Select label="Given as" value={edit.mode} onChange={e => setEdit(f => ({ ...f, mode: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>UPI</option></Select>
+              <div className="grid grid-cols-2 gap-2">
+                <Select label="Given as" value={edit.mode} onChange={e => setEdit(f => ({ ...f, mode: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>UPI</option></Select>
+                {CutFrom({ value: edit.fromMonth, own: edit.date.slice(0, 7), withPrev: true, onChange: m => setEdit(f => ({ ...f, fromMonth: m })) })}
+              </div>
               <Input label="Reason" value={edit.note} onChange={e => setEdit(f => ({ ...f, note: e.target.value }))} />
               <Btn disabled={!edit.staffId || !(Number(edit.amount) > 0) || !edit.date} onClick={async () => { await post('/api/payroll/advances/update', edit, showToast, 'Advance updated'); setEdit(null); list.reload(true); }}>Save changes</Btn>
             </div>

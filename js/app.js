@@ -460,7 +460,7 @@ function App() {
           </div>
           <div className="flex items-center space-x-2 bg-white border border-stone-200/80 pl-2 pr-3 py-1 rounded-full shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            <span className="font-mono font-semibold text-[11px] text-stone-800">v4.11</span>
+            <span className="font-mono font-semibold text-[11px] text-stone-800">v4.12</span>
             <span className="text-stone-400" aria-hidden="true">&bull;</span>
             <span className="text-[11px]">Signed in as {me.name} ({me.roleLabel})</span>
           </div>

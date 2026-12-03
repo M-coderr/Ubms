@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.12: choose which salary an advance is cut from
+
+- Why Meet's ₹2,000 advance (given 3 Dec) did not show in November payroll: advances were counted from the month they were given in (December). "Paid so far" counts salaries paid, not advances, so it stays ₹0 until November salaries are paid.
+- `advances.fromMonth` (optional, `YYYY-MM`): `payrollEngine.advanceMonth(a)` = chosen month (or the advance's own month for older records), moved forward past approved months. An advance is counted only in that one month, so a December preview does not repeat an advance that November is cutting; cuts sitting in an approved-but-unpaid month are taken off later months' amount due. Approved months cannot be chosen (409); a bad month is 400.
+- Loans & Advances: "Cut from salary of" on New salary advance (default previous month while it is open) and Change advance; "Cut from" column.
+- Test: an advance dated next month with `fromMonth` = this month is counted here and not next month; without it, next month.
+
+---
+
 ## [2026-12-03] — v4.11: staff search on every page, no expandable banner
 
 - `StaffSearch` now used in Daily Attendance (Add punch, replaces `manualStaffSelect`), Leave & Requests (Enter leave), Change History (new `allLabel="Everyone"` option), Payroll Reports (One employee) and Handwork (karigar pickers). Production machine-operator pickers (short per-machine lists) left as dropdowns.

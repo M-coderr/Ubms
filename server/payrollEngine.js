@@ -18,6 +18,7 @@ const { httpError } = require('./auth');
 
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const shiftMonth = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const DAY_KINDS = ['present', 'half', 'absent', 'off', 'holiday', 'paid_leave', 'unpaid_leave', 'missed_out', 'in_progress', 'future', 'not_employed'];
 
 // "09:05 AM", "9:05", "21:30" → minutes after midnight
@@ -327,9 +328,13 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const gross = round2(base + overtime + bonus);
   let available = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
 
-  // salary advances: recovered in full (what does not fit waits for next month)
-  const openAdvances = db.find('advances', a => a.staffId === staffId && a.date <= info.to && round2(a.amount - (a.recovered || 0)) > 0);
-  const advanceDue = round2(openAdvances.reduce((a, x) => a + x.amount - (x.recovered || 0), 0));
+  // salary advances: cut in full from the salary chosen on the advance (its
+  // "cut from" month) or, once that month is approved, the next open month;
+  // what does not fit waits for the month after
+  const openAdvances = db.find('advances', a => a.staffId === staffId && round2(a.amount - (a.recovered || 0)) > 0 && advanceMonth(a) === month);
+  const inApproved = round2(db.list('payroll_runs').filter(r => r.status === 'approved' && r.month < month)
+    .reduce((x, r) => x + (((r.lines || []).find(l => l.staffId === staffId && !l.payment) || {}).deductions || {}).advance || 0, 0));
+  const advanceDue = Math.max(0, round2(openAdvances.reduce((a, x) => a + x.amount - (x.recovered || 0), 0) - inApproved));
   const advance = opts.noRecoveries ? 0 : round2(Math.min(advanceDue, available));
   available = round2(available - advance);
 
@@ -381,6 +386,20 @@ function staffIdsFor(month) {
     if (!p.active && !db.find('payroll.dailyAttendance', r => r.staffId === id && r.date >= info.from && r.date <= info.to).length) return false;
     return true;
   });
+}
+
+// The payroll month an advance is cut from: its chosen month, or the first
+// month after it that is not yet approved.
+function advanceMonth(a) {
+  let m = a.fromMonth || String(a.date).slice(0, 7);
+  for (let i = 0; i < 120 && isLocked(m); i++) m = shiftMonth(m, 1);
+  return m;
+}
+function checkFromMonth(m) {
+  if (m === undefined || m === null || m === '') return undefined;
+  if (!/^\d{4}-\d{2}$/.test(String(m))) throw httpError(400, 'Choose the salary month to cut the advance from');
+  if (isLocked(m)) throw httpError(409, `Payroll for ${m} is already approved; choose a later month`);
+  return m;
 }
 
 function getRun(month) {
@@ -563,7 +582,7 @@ function decideOt(ctx, { staffId, date, decision, minutes }) {
 // ---------------------------------------------------------------------------
 // Salary advances
 // ---------------------------------------------------------------------------
-function giveAdvance(ctx, { staffId, amount, date, mode, note }) {
+function giveAdvance(ctx, { staffId, amount, date, mode, note, fromMonth }) {
   const amt = round2(Number(amount));
   if (!(amt > 0)) throw httpError(400, 'Enter an amount');
   const p = profile(staffId);
@@ -572,6 +591,8 @@ function giveAdvance(ctx, { staffId, amount, date, mode, note }) {
     id: `ADV-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, staffId, name: p.name, amount: amt,
     date: date || localDate(), mode: mode || 'Cash', note: note || '', recovered: 0, status: 'open', givenBy: ctx.name,
   };
+  const fm = checkFromMonth(fromMonth);
+  if (fm) rec.fromMonth = fm;
   return db.tx(() => {
     db.put('advances', rec, ctx.username);
     db.audit(ctx.username, 'advance', 'advances', rec.id, { staffId, by: ctx.name, amount: amt, date: rec.date });
@@ -585,13 +606,13 @@ function editableAdvance(id) {
   const a = db.get('advances', id);
   if (!a) throw httpError(404, 'Advance not found');
   if ((Number(a.recovered) || 0) > 0) throw httpError(409, 'Part of this advance has already been cut from salary, so it cannot be changed');
-  const run = db.list('payroll_runs').find(r => r.status === 'approved' && r.month >= a.date.slice(0, 7)
+  const run = db.list('payroll_runs').find(r => r.status === 'approved' && r.month >= (a.fromMonth || a.date.slice(0, 7))
     && (r.lines || []).some(l => l.staffId === a.staffId && !l.payment && (l.deductions.advance || 0) > 0));
   if (run) throw httpError(409, `The approved payroll for ${run.month} already cuts this advance. Reopen that month first`);
   return a;
 }
 
-function updateAdvance(ctx, { id, staffId, amount, date, mode, note }) {
+function updateAdvance(ctx, { id, staffId, amount, date, mode, note, fromMonth }) {
   return db.tx(() => {
     const a = editableAdvance(id);
     const amt = amount === undefined ? a.amount : round2(Number(amount));
@@ -600,6 +621,7 @@ function updateAdvance(ctx, { id, staffId, amount, date, mode, note }) {
     if (!db.get('users.team', sid) && !db.get('payroll.staffSummary', sid)) throw httpError(404, 'Staff member not found');
     if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Date is required');
     const next = { ...a, staffId: sid, name: profile(sid).name, amount: amt, date: date || a.date, mode: mode || a.mode, note: note ?? a.note, editedBy: ctx.name };
+    if (fromMonth !== undefined) { const fm = checkFromMonth(fromMonth); if (fm) next.fromMonth = fm; else delete next.fromMonth; }
     db.put('advances', next, ctx.username);
     db.audit(ctx.username, 'advance-edit', 'advances', id, { staffId: sid, by: ctx.name, before: `${a.name} ${a.amount} on ${a.date}`, after: `${next.name} ${amt} on ${next.date}` });
     return next;
@@ -662,5 +684,5 @@ function rangeView(fromMonth, toMonth) {
 module.exports = {
   rangeView, salaryHistory, wageOn, dayRate,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
-  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, deleteAdvance, payslip, isLocked, getRun, monthInfo,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advanceMonth, deleteAdvance, payslip, isLocked, getRun, monthInfo,
 };

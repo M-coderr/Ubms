@@ -149,6 +149,20 @@ test('advance can be changed or deleted before anything is cut', async () => {
   assert.equal((await owner.post('/api/payroll/advances/delete', { id: adv.id })).status, 200);
   assert.equal(db.get('advances', adv.id), null);
   assert.equal((await owner.post('/api/payroll/advances/delete', { id: adv.id })).status, 404);
+
+  // given early next month, cut from this month's salary (not yet paid)
+  const [y, m] = MONTH.split('-').map(Number);
+  const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
+  const early = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 300, date: `${next}-03`, fromMonth: MONTH })).data;
+  assert.equal(early.fromMonth, MONTH);
+  assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 300, 'counted in the chosen month');
+  assert.equal(engine.staffMonth(daily, next).deductions.advanceDue, 0, 'not counted twice');
+  const plain = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 200, date: `${next}-03` })).data;
+  assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 300, 'no month chosen: its own month');
+  assert.equal(engine.staffMonth(daily, next).deductions.advanceDue, 200);
+  assert.equal((await owner.post('/api/payroll/advances', { staffId: daily, amount: 1, fromMonth: 'nov' })).status, 400);
+  await owner.post('/api/payroll/advances/delete', { id: early.id });
+  await owner.post('/api/payroll/advances/delete', { id: plain.id });
 });
 
 test('advance cut in full; loan EMI capped at 50% of pay', async () => {
