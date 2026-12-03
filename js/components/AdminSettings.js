@@ -181,7 +181,7 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // Company & rates
   // -------------------------------------------------------------------------
-  function CompanySettings({ showToast }) {
+  function CompanySettings({ me, showToast }) {
     const { data, error, loading, reload } = useApi('/api/settings');
     const [company, setCompany] = React.useState(null);
     const [steps, setSteps] = React.useState(null);
@@ -227,6 +227,19 @@ window.uBMS = window.uBMS || {};
               <Btn onClick={async () => { await post('/api/settings/handwork_rates', hw, showToast, 'Saved'); reload(true); }}>Save</Btn>
             </div>
           </Card>
+          {me && (me.role === 'owner' || (me.testSwitch && me.testSwitch.by)) && (
+            <Card title="Testing">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!(data.testing && data.testing.userSwitch === false)} onChange={async (e) => {
+                  await post('/api/settings/testing', { userSwitch: e.target.checked }, showToast, e.target.checked ? 'Test user dropdown on' : 'Test user dropdown off');
+                  reload(true);
+                  if (window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
+                }} />
+                Show the "Test user" dropdown
+              </label>
+              <p className="text-[11px] text-slate-500 mt-2">Owner only. Lets you look at every screen as any staff member or customer, with exactly their rights, without their password. Turn it off before real use.</p>
+            </Card>
+          )}
         </div>
       </div>
     );

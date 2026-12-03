@@ -18,16 +18,23 @@
 ```
 Customer / sales places order ──▶ Awaiting approval
         owner / manager approves ──▶ Approved
-   supervisor creates job cards ──▶ Paper Cutting ─▶ Printing ─▶ Punching
-     (each step: crew, start/finish time, good + waste sheets)
-   all cards of an item punched ──▶ Handwork batch created automatically
+   manager creates job cards ──▶ one job card per item (JO-0001, JO-0002 …)
+     (ups + colours per pc)         each pc (P1, P2 …) is a separate run
+   cutting operator: Mark cut ──▶ Printing: Start (pick helpers) … End (sheets printed)
+                               ──▶ Punching: Start (pick helpers) … End (sheets punched)
+   all pcs of an item punched ──▶ Handwork: manager assigns one karigar per item
                                     (only items with dori / plastic)
-          handwork qty complete ──▶ Ready to Dispatch
-              dispatch recorded ──▶ Dispatched  +  draft bill created automatically
+    karigar enters tags made ──▶ item Ready to Dispatch
+   dispatch (per item or all) ──▶ draft bill with tags made; alert if above order + wastage
+     every item dispatched ──▶ order Dispatched
            accountant finalizes ──▶ Bill visible to customer, enters ledgers & P&L
 ```
 
-The server works out every order's stage after each change (`server/workflow.js`). An order with several items shows the stage of its slowest item. Each stage change is added to the customer's order timeline.
+The server works out every order's stage after each change (`server/workflow.js`). An order with several items shows the stage of its slowest item that has not been dispatched. Each stage change is added to the customer's order timeline.
+
+**Wastage**: 200 tags for every full 5,000, minimum 200 (5,000 / 7,500 → 200; 10,000 → 400; 15,000 → 600), added to each pc. Sheets = (order qty + wastage) ÷ ups, rounded up. Tags made may be less than order + wastage; if a karigar enters more, the bill is flagged for the biller.
+
+**Time and cost**: printing and punching are started and ended on the operator's phone; the helpers picked at start see the job on their phones while it runs and cannot be picked for another job until it ends. The time between start and end × the hourly cost of everyone in the crew is the labour cost in the Costing Register (`server/jobs.js`).
 
 ---
 
@@ -36,17 +43,19 @@ The server works out every order's stage after each change (`server/workflow.js`
 | Module | What it does |
 |---|---|
 | **Orders** | Order studio (artwork crop, paper catalog, multi-piece tags), order register, approval, **Live Order Pipeline** board |
-| **Production** | **Production Floor**: per job card and step, record crew (minimum crew per step enforced), start/finish time or a start/stop timer, good and waste sheets (waste can be worked out automatically). **Costing Register**: paper (sheets × rate) + other material + labour (hours × hourly cost of each crew member, from their salary), per job and per order, CSV export |
-| **Handwork** | Batches created automatically per item; pieces recorded per karigar; piece wages go to payroll. **Handwork Costing**: labour + material vs. dori/plastic charged to the customer |
-| **Dispatch** | Queue of ready orders; carrier, LR no., packages, quantity sent; mark delivered |
+| **Production** | **Production Floor**: job cards grouped by number with their pcs; create job cards for waiting orders (ups, colours, sheets worked out, stock warning), Mark cut, Start with helpers / End with sheets, hold, cancel (with reason), print job ticket, manual entry for corrections. **Costing Register**: paper (sheets × rate) + other material + labour (hours × hourly cost of each crew member, from their salary), per job and per order, CSV export |
+| **Handwork** | Batches created automatically per item once all its pcs are punched; manager assigns one karigar per item; the karigar enters tags made on the phone; piece wages go to payroll. **Handwork Costing**: labour + material vs. dori/plastic charged to the customer |
+| **Dispatch** | Queue of finished items (an item can go before the rest of its order); quantity defaults to tags made, with an alert above order + wastage; carrier, LR no., packages; mark delivered |
 | **Billing** | **Auto Bills to Review** (draft created on dispatch, with item images); create invoice, invoice list/register, payment in, general and outstanding ledgers |
 | **Accounting** | Overview & P&L, expenses, purchases & vendors (paper purchases add stock), cash & bank book, profit per order, GST summary |
 | **Attendance & Payroll** | **Employees** (joining date, bank/UPI, salary history with effective dates, leave balances, **full & final settlement**), **Leave & Requests** (leave quotas, requests from phones, punch corrections), **Change History**, **Monthly Payroll** (worked out from punches, fix days, bonus/deductions, approve & lock, mark paid, payslips), **Payroll Reports** (employee monthly report, late & overtime, loans & advances, muster roll, salary payment sheet, yearly summary; Excel/CSV and print/PDF), **Overtime Approvals**, **Salary Advances**, staff loans & EMI, **Payroll Rules & Holidays**, **Face Registration**, **Face Punch Report**, QR punch setup, attendance dashboard and punch register |
 | **My Work** | Every staff member: own punches, attendance and pay |
-| **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, backup |
-| **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, production and handwork entries |
+| **Settings** | Users & access (logins, roles, password resets), company details, minimum crew per step, handwork piece rates, **Testing → Test user dropdown**, backup |
+| **Staff app** (`/staff`) | Phone app: scan QR to punch, missed-punch reminder and "tell HR the time", my pay (this and last month), leave balances and requests, **Work**: cutting (Mark cut), printing/punching (Start with helpers → End with sheets), helpers see the job they are on, karigar enters tags made |
 | **Face kiosk** (`/kiosk`) | Tablet at the gate: recognises the face, asks for a blink or head turn, punches IN/OUT, saves a small snapshot; QR code in the corner as backup |
 | **Gate QR screen** (`/gate`) | A QR code that changes every 30 seconds, if you prefer QR only |
+
+**Test user dropdown**: while Settings → Testing is on, the owner sees a yellow "Test user" box at the bottom right of every screen (office and phone). Pick anyone to see uBMS exactly as they do, with their rights, without their password; pick the owner to come back. "Phone" / "Office" jumps between the two apps. Turn it off before real use.
 
 ---
 

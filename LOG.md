@@ -4,6 +4,28 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — Version 4.4
+
+### 🏭 Job cards and shop floor
+- **One job card per order item**, numbered `JO-0001`, `JO-0002` … (no customer code; numbers are never reused). Each pc of a multi-piece tag is its own production record (`JO-0001-P1`, `-P2`) and is cut, printed and punched separately.
+- **Wastage** 200 tags per full 5,000, minimum 200, on each pc; sheets = (qty + wastage) ÷ ups, can be overridden. Stock warning when the paper stock is short. Repeat orders prefill ups/colours from the last job of the same item code.
+- **Cutting**: one tap "Mark cut". **Printing / punching**: the operator taps Start, picks the helpers (staff busy on another running job cannot be picked; minimum crew from Settings), then End and enters sheets printed/punched. Start → end time × crew hourly cost goes into the Costing Register. Only the operator who started (or a supervisor) can end.
+- **Helpers** see the job they are working on in the phone app while it runs.
+- **Hold / resume / cancel** (with reason) per job card; a cancelled item can get a new job card. Printable job ticket.
+- Old "Start Production" modal (sheet allocation, cycles, operator names) replaced by the short form; the production floor's browser timer is replaced by server-side start/end. Manual entry is kept for corrections.
+
+### 🧵 Handwork, dispatch, billing
+- Handwork batch appears once **all pcs** of an item are punched; the manager **assigns one karigar** per item; only that karigar enters **tags made** (phone). Piece wages, handwork costing and the bill use that number.
+- **Per-item dispatch**: a finished item can be sent before the rest of its order; the order shows Dispatched when every item has gone.
+- Draft bill quantity = tags made; the bill is flagged (`qtyAlert`) and shown in red when tags made exceed order + wastage (e.g. more than 5,200 for 5,000).
+
+### 🧪 Testing
+- **Test user dropdown** on every screen (office and phone), owner only, on/off in Settings → Testing. Switching acts with the chosen user's rights; switching back to the owner restores the owner session.
+- Dummy staff: Dilip (cutting), Raju and Vikram (helpers), Sunita (karigar).
+- `server/tests/jobs.test.js` (11 tests); 47 tests in total.
+
+---
+
 ## [2026-12-03] — Version 4.3
 
 ### 👥 Employees, leave and settlement

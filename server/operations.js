@@ -61,7 +61,13 @@ function board(ctx) {
       entries: jl.map(l => (showCost ? l : stripCost(l))),
     };
   });
-  return { jobs, stepConfig: stepConfig(), staff: staffDirectory(ctx) };
+  // approved orders with items that still need a job card
+  const live = db.list('production').filter(j => j.status !== 'cancelled');
+  const waiting = db.find('orders', o => ['approved', 'confirmed', 'in_production'].includes(o.status)).map(o => {
+    const items = (o.items || []).map((it, idx) => ({ idx, it })).filter(({ idx, it }) => !it.dispatched && !live.some(j => j.orderId === o.id && (j.itemIndex === idx || j.itemIndex === undefined)));
+    return items.length ? { orderId: o.id, customerOrderId: o.customerOrderId, partyName: o.customerCompany, items: items.map(x => x.it.name || x.it.itemCode || `Item ${x.idx + 1}`) } : null;
+  }).filter(Boolean);
+  return { jobs, stepConfig: stepConfig(), staff: staffDirectory(ctx), busy: require('./jobs').busyStaff(), waiting };
 }
 
 function stripCost(l) {

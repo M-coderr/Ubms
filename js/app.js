@@ -119,6 +119,7 @@ function App() {
   // After sign-in: set up menus for this role and load data
   React.useEffect(() => {
     window.uBMS.me = me;
+    if (window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
     if (!me || me.mustChange) return;
     // company name for printed reports
     window.uBMS.api('GET', '/api/settings').then(s => { window.uBMS.companyName = s.company && s.company.name; }).catch(() => {});
@@ -150,6 +151,7 @@ function App() {
   const handleSignOut = async () => {
     try { await window.uBMS.api('POST', '/api/auth/logout', {}); } catch (e) {}
     setMe(null);
+    if (window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
     setOrders([]); setInvoices([]); setPayments([]); setProduction([]); setPayroll({ staffSummary: [], dailyAttendance: [] });
     setUsers({ team: [], customers: [] }); setMessages([]); setEstimates([]);
   };

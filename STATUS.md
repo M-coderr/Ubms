@@ -1,9 +1,9 @@
 # Project Status — uBMS
 
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
-**Branch**: `claude/sharp-maxwell-5t0ixr` (to be merged into `beta`)  
+**Branch**: `claude/zen-hamilton-rd6vof` (v4.3 + job-card rework; to be merged into `beta`)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.3  
+**Version**: 4.4  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -36,10 +36,15 @@ Orders move between stages automatically; customers see only the current stage; 
 | | No lost saves | ✅ Complete | Browser sends only changed fields; server merges per field; duplicate new IDs refused |
 | | Users & Access screen | ✅ Complete | Create logins, change roles, reset passwords, disable logins, add staff/customers |
 | | Persona switcher | ❌ Removed | Replaced by real sign-in |
+| | Test user dropdown (v4.4) | ✅ Complete | Owner-only floating switcher on every screen (office + phone); acts with the chosen user's rights; Settings → Testing toggle |
 | **Automated Flow (v4.0)** | Stage engine | ✅ Complete | Pending → Approved → Cutting → Printing → Punching → Handwork → Ready → Dispatched → Delivered, derived on the server after each change |
 | | Customer stage tracker | ✅ Complete | Customers see the stage bar on their order register; internal notes/costs never sent to them |
 | | Live Order Pipeline | ✅ Complete | Board of all open orders by stage |
 | **Production (v4.0)** | Production Floor | ✅ Complete | Step entries with crew (min crew per step), start/finish time or timer, good/waste sheets, auto waste, paper stock deducted at cutting |
+| **Job cards (v4.4)** | One job card per item | ✅ Complete | `JO-0001` numbering (no customer code, never reused), one record per pc (`JO-0001-P1`), wastage 200 per full 5,000 (min 200), ups/colours per pc, sheets auto, stock warning, priority + note, hold / cancel with reason, print ticket |
+| | Shop-floor flow | ✅ Complete | Cutting: one-tap Mark cut. Printing/punching: Start with helpers (busy staff blocked, min crew enforced) → End with sheets; time × crew rates = labour cost; helpers see the running job on their phone |
+| | Karigar assignment | ✅ Complete | Handwork appears once all pcs are punched; manager assigns one karigar per item; only that karigar enters tags made; billing and handwork costing use that number |
+| | Per-item dispatch & bill alert | ✅ Complete | Each finished item can be dispatched alone; bill qty = tags made; draft bill flagged when above order + wastage |
 | | Costing Register | ✅ Complete | Paper + material + labour (hours × crew hourly cost from salary) per job and per order; CSV export |
 | **Handwork (v4.0)** | Auto batches & entries | ✅ Complete | Batch per item with dori/plastic once its cards are punched; pieces per karigar; piece wages to payroll |
 | | Handwork Costing | ✅ Complete | Separate from production; labour + material vs. charged to customer |
@@ -109,6 +114,12 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.4 — December 3, 2026
+- Job cards rebuilt on v4.3: one per item, pcs run separately, phone Start/End with helpers, one-tap cutting, karigar assignment and tags made, per-item dispatch, bill alert above order + wastage.
+- Old job-card modal in the order register replaced by a short form (ups + colours per pc). Production floor timer kept in the browser replaced by server-side start/end.
+- Owner-only test user dropdown on every screen. Dummy staff added: Dilip (cutting), Raju and Vikram (helpers), Sunita (karigar).
+- `server/tests/jobs.test.js` (11 tests); 47 tests in total.
 
 ### Version 4.3 — December 3, 2026
 - Employees screen (profile, bank/UPI, salary history), leave management, punch corrections and reminders, full & final settlement, change history, sandwich-rule setting.

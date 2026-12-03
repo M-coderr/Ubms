@@ -63,7 +63,7 @@
         btn.disabled = true;
         try {
           const { me } = await api('POST', '/api/auth/login', { username: u.value.trim(), password: p.value });
-          state.me = me;
+          state.me = me; if (window.uBMS && window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
           start();
         } catch (err) { loginView(err.message); }
       }
@@ -91,7 +91,7 @@
         if (n.value !== c.value) return changePasswordView('The two new passwords do not match');
         try {
           const { me } = await api('POST', '/api/auth/change-password', { oldPassword: o.value, newPassword: n.value });
-          state.me = me;
+          state.me = me; if (window.uBMS && window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
           start();
         } catch (err) { changePasswordView(err.message); }
       }
@@ -261,101 +261,141 @@
     );
   }
 
-  // ----------------------------------------------------------- work entries
+  // ----------------------------------------------------------- work
+  // Cutting: one tap "Mark cut". Printing / punching: Start (pick helpers),
+  // then End (enter sheets). Helpers see the running job. Karigar: assigned
+  // items, enter tags made.
+  const STEP_NAME = { cutting: 'Cutting', printing: 'Printing', punching: 'Punching', done: 'Done' };
+  const mins = (d) => Math.max(0, Math.round((Date.now() - new Date(d)) / 60000));
+  const dur = (m) => `${Math.floor(m / 60)}h ${m % 60}m`;
+
   async function workTab() {
     const nodes = [];
     if (state.flash) { nodes.push(state.flash); state.flash = null; }
+    const mine = await api('GET', '/api/me/work');
+
+    // jobs I'm running or helping on
+    mine.running.forEach(r => {
+      const lead = r.startedById === state.me.profileId;
+      nodes.push(h('div', { class: 'card', style: 'border:2px solid #0284c7' },
+        h('div', { class: 'row between' }, h('b', {}, `${r.jobId}`), h('span', { class: 'pill in' }, `${STEP_NAME[r.step]} • ${dur(mins(r.startedAt))}`)),
+        h('div', { class: 'muted' }, `${r.partyName || ''} • ${r.itemName || ''}${r.cardTitle ? ' — ' + r.cardTitle : ''}`),
+        h('div', { class: 'muted' }, `Crew: ${r.staff.map(s => s.name).join(', ')}`),
+        lead ? h('div', {}, h('div', { style: 'height:8px' }), h('button', { class: 'big-btn', onclick: () => endView(r) }, `End ${STEP_NAME[r.step]}`))
+          : h('p', { class: 'muted' }, `You are helping ${r.startedBy}. They end the job.`)));
+    });
+
+    // karigar: assigned items
+    if (mine.handwork.length) {
+      nodes.push(h('div', { class: 'card' }, h('h1', {}, 'My handwork'),
+        h('div', { class: 'list' }, mine.handwork.map(b => h('div', {},
+          h('b', {}, b.itemName), h('div', { class: 'muted' }, `${b.customerOrderId} • ${b.customerCompany || ''}`),
+          h('div', { class: 'muted' }, `${b.requiredQty} tags • dori: ${b.dori || 'none'} • plastic: ${b.plastic || 'none'}`),
+          h('div', { style: 'height:6px' }),
+          h('button', { class: 'btn primary', onclick: () => tagsView(b) }, 'Enter tags made'))))));
+    }
+
+    // operators / supervisors: the job list for their step
     if (can('production.update')) {
       const board = await api('GET', '/api/production/board');
-      const jobs = board.jobs.filter(j => j.stage !== 'done');
-      nodes.push(h('div', { class: 'card' }, h('h1', {}, 'Production jobs'),
+      const myStep = ['cutting', 'printing', 'punching'].includes((state.me.profile || {}).role) ? state.me.profile.role : null;
+      if (!state.step) state.step = myStep || 'cutting';
+      const jobs = board.jobs.filter(j => j.status !== 'cancelled' && j.stage === state.step && !(j[j.stage] && j[j.stage].running))
+        .sort((a, b) => ((b.priority === 'urgent') - (a.priority === 'urgent')) || String(a.jobId).localeCompare(String(b.jobId)));
+      const chips = myStep ? null : h('div', { class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap' }, ['cutting', 'printing', 'punching'].map(s =>
+        h('button', { class: `btn${state.step === s ? ' primary' : ''}`, onclick: () => { state.step = s; workTab(); } }, STEP_NAME[s])));
+      nodes.push(h('div', { class: 'card' }, h('h1', {}, `${STEP_NAME[state.step]} — to do`), chips,
         jobs.length ? h('div', { class: 'list' }, jobs.map(j => h('div', {},
-          h('div', { class: 'row between' }, h('b', {}, j.jobId), h('span', { class: 'pill out' }, j.stage)),
-          h('div', { class: 'muted' }, `${j.customerOrderId} • ${j.itemName}${j.isMultiCardComponent ? ' — ' + j.cardTitle : ''}`),
-          h('div', { class: 'muted' }, `${j.paperName} • ${j.currentInput} sheets in`),
+          h('div', { class: 'row between' }, h('b', {}, j.jobId), j.onHold ? h('span', { class: 'pill out' }, 'on hold') : j.priority === 'urgent' ? h('span', { class: 'pill', style: 'background:#fee2e2;color:#991b1b' }, 'urgent') : null),
+          h('div', { class: 'muted' }, `${j.partyName || ''} • ${j.itemName}${j.cardTitle ? ' — ' + j.cardTitle : ''}`),
+          h('div', { class: 'muted' }, `${j.paperName} • ${j.ups} ups • ${state.step === 'cutting' ? j.issuedSheets : j.currentInput} sheets${j.numPrintingColors ? ` • ${j.numPrintingColors} colour(s)` : ''}`),
+          j.note ? h('div', { class: 'muted' }, `Note: ${j.note}`) : null,
           h('div', { style: 'height:6px' }),
-          h('button', { class: 'btn primary', onclick: () => entryView(j, board) }, `Record ${j.stage}`)
-        ))) : h('p', { class: 'muted' }, 'No jobs waiting.')));
+          j.onHold ? null : state.step === 'cutting'
+            ? h('button', { class: 'btn primary', onclick: async (e) => {
+                e.target.disabled = true;
+                try { await api('POST', '/api/production/cut', { jobId: j.jobId }); state.flash = message('ok', `${j.jobId} cut — sent to printing`); }
+                catch (ex) { state.flash = message('err', ex.message); }
+                workTab();
+              } }, 'Mark cut')
+            : h('button', { class: 'btn primary', onclick: () => startView(j, board, mine.busy) }, `Start ${STEP_NAME[state.step]}`)
+        ))) : h('p', { class: 'muted' }, 'Nothing waiting.')));
     }
-    if (can('handwork.update')) {
-      const hw = await api('GET', '/api/handwork/board');
-      const open = hw.batches.filter(b => b.status !== 'completed');
-      nodes.push(h('div', { class: 'card' }, h('h1', {}, 'Handwork'),
-        open.length ? h('div', { class: 'list' }, open.map(b => h('div', {},
-          h('b', {}, b.itemName), h('div', { class: 'muted' }, `${b.customerOrderId} • ${b.completedQty || 0}/${b.requiredQty} pcs • ${b.dori || 'no dori'} / ${b.plastic || 'no plastic'}`),
-          h('div', { style: 'height:6px' }),
-          h('button', { class: 'btn primary', onclick: () => handworkView(b, hw) }, 'Record pieces')
-        ))) : h('p', { class: 'muted' }, 'No handwork waiting.')));
+
+    if (!nodes.length || (!mine.running.length && !mine.handwork.length && !can('production.update'))) {
+      nodes.push(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No work assigned to you right now. A job shows here when an operator picks you as helper or the manager assigns you an item.'),
+        h('button', { class: 'btn', onclick: workTab }, 'Refresh')));
     }
-    const s = await api('GET', '/api/me/summary');
-    if (s.handwork.length) {
-      nodes.push(h('div', { class: 'card' }, h('h2', {}, 'My handwork this month'),
-        h('table', {}, h('tbody', {}, s.handwork.map(l => h('tr', {}, h('td', {}, dateStr(l.date)), h('td', {}, `${l.pieces} pcs`), h('td', { class: 'r' }, inr(l.amount))))))));
-    }
-    if (!nodes.length) nodes.push(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No work entries for your role.')));
     render(...nodes);
   }
 
-  function entryView(job, board) {
-    const cfg = (board.stepConfig || []).find(s => s.key === job.stage) || { minStaff: 1, label: job.stage };
-    const start = h('input', { type: 'datetime-local', value: localInput(new Date(Date.now() - 3600000)), id: 'st' });
-    const end = h('input', { type: 'datetime-local', value: localInput(), id: 'en' });
-    const good = h('input', { type: 'number', inputmode: 'numeric', min: 0, id: 'gd' });
-    const waste = h('input', { type: 'number', inputmode: 'numeric', min: 0, id: 'ws', placeholder: 'empty = automatic' });
-    const done = h('input', { type: 'checkbox', checked: true, id: 'dn', style: 'width:auto' });
+  function startView(job, board, busy) {
+    const cfg = (board.stepConfig || []).find(s => s.key === job.stage) || { minStaff: 1 };
+    const need = Math.max(0, (Number(cfg.minStaff) || 1) - 1);
     const me = state.me.profileId;
-    const boxes = board.staff.map(s => {
-      const cb = h('input', { type: 'checkbox', value: s.id, checked: s.id === me });
-      return { cb, row: h('label', {}, cb, s.name, h('span', { class: 'muted' }, s.role || '')) };
+    const people = board.staff.filter(s => s.id !== me).sort((a, b) => (!!busy[a.id] - !!busy[b.id]) || a.name.localeCompare(b.name));
+    const boxes = people.map(s => {
+      const cb = h('input', { type: 'checkbox', value: s.id, disabled: !!busy[s.id] });
+      return { cb, row: h('label', { style: busy[s.id] ? 'opacity:.5' : '' }, cb, s.name, h('span', { class: 'muted' }, busy[s.id] ? `busy ${busy[s.id]}` : (s.role || ''))) };
     });
     const err = h('div');
-    render(h('form', {
-      class: 'card', onsubmit: async (e) => {
-        e.preventDefault();
-        const staffIds = boxes.filter(b => b.cb.checked).map(b => b.cb.value);
-        try {
-          await api('POST', '/api/production/entry', {
-            jobId: job.jobId, step: job.stage, staffIds,
-            startTime: new Date(start.value).toISOString(), endTime: new Date(end.value).toISOString(),
-            goodQty: Number(good.value), wasteQty: waste.value === '' ? null : Number(waste.value), complete: done.checked
-          });
-          state.flash = message('ok', `${cfg.label} saved for ${job.jobId}`);
-          workTab();
-        } catch (ex) { err.replaceChildren(message('err', ex.message)); }
-      }
-    },
-      h('h1', {}, `${cfg.label} — ${job.jobId}`),
-      h('p', { class: 'muted' }, `${job.customerOrderId} • ${job.itemName} • ${job.currentInput} sheets in`),
+    render(h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      const helperIds = boxes.filter(b => b.cb.checked).map(b => b.cb.value);
+      try {
+        await api('POST', '/api/production/start', { jobId: job.jobId, helperIds });
+        state.flash = message('ok', `${STEP_NAME[job.stage]} started for ${job.jobId}`);
+        workTab();
+      } catch (ex) { err.replaceChildren(message('err', ex.message)); }
+    } },
+      h('h1', {}, `Start ${STEP_NAME[job.stage]} — ${job.jobId}`),
+      h('p', { class: 'muted' }, `${job.itemName}${job.cardTitle ? ' — ' + job.cardTitle : ''} • ${job.currentInput} sheets in`),
       err,
-      h('label', {}, `Crew (at least ${cfg.minStaff})`), h('div', { class: 'crew' }, boxes.map(b => b.row)),
-      h('div', { class: 'grid2' }, h('div', {}, h('label', { for: 'st' }, 'Started'), start), h('div', {}, h('label', { for: 'en' }, 'Finished'), end)),
-      h('div', { class: 'grid2' }, h('div', {}, h('label', { for: 'gd' }, 'Good sheets'), good), h('div', {}, h('label', { for: 'ws' }, 'Waste sheets'), waste)),
-      h('label', { class: 'row', for: 'dn', style: 'font-size:14px' }, done, `${cfg.label} finished for this job`),
+      h('label', {}, need ? `Your helpers (pick at least ${need})` : 'Your helpers'), h('div', { class: 'crew' }, boxes.map(b => b.row)),
       h('div', { style: 'height:12px' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: workTab }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'Save'))
-    ));
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: workTab }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'Start now'))));
   }
 
-  function handworkView(batch, hw) {
-    const people = hw.karigars.length ? hw.karigars : hw.allStaff;
-    const who = h('select', { id: 'kg' }, people.map(k => h('option', { value: k.id }, k.name)));
-    const pcs = h('input', { type: 'number', inputmode: 'numeric', min: 1, id: 'pc' });
+  function endView(r) {
+    const good = h('input', { type: 'number', inputmode: 'numeric', min: 0, id: 'gd', required: true });
+    const waste = h('input', { type: 'number', inputmode: 'numeric', min: 0, id: 'ws', placeholder: 'empty = automatic' });
     const err = h('div');
-    render(h('form', {
-      class: 'card', onsubmit: async (e) => {
-        e.preventDefault();
-        try {
-          await api('POST', '/api/handwork/entry', { batchId: batch.id, karigarId: who.value, pieces: Number(pcs.value) });
-          state.flash = message('ok', `${pcs.value} pieces saved`);
-          workTab();
-        } catch (ex) { err.replaceChildren(message('err', ex.message)); }
-      }
-    },
-      h('h1', {}, batch.itemName), h('p', { class: 'muted' }, `${batch.completedQty || 0} of ${batch.requiredQty} done`), err,
-      h('label', { for: 'kg' }, 'Karigar'), who, h('label', { for: 'pc' }, 'Finished pieces'), pcs,
+    render(h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        await api('POST', '/api/production/end', { jobId: r.jobId, goodQty: Number(good.value), ...(waste.value !== '' ? { wasteQty: Number(waste.value) } : {}) });
+        state.flash = message('ok', `${STEP_NAME[r.step]} finished for ${r.jobId} • ${dur(mins(r.startedAt))}`);
+        workTab();
+      } catch (ex) { err.replaceChildren(message('err', ex.message)); }
+    } },
+      h('h1', {}, `End ${STEP_NAME[r.step]} — ${r.jobId}`),
+      h('p', { class: 'muted' }, `Started ${time(r.startedAt)} • ${dur(mins(r.startedAt))} • ${r.staff.map(s => s.name).join(', ')}`),
+      err,
+      h('label', { for: 'gd' }, `Sheets ${r.step === 'printing' ? 'printed' : 'punched'}`), good,
+      h('label', { for: 'ws' }, 'Waste sheets'), waste,
       h('div', { style: 'height:12px' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: workTab }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'Save'))
-    ));
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: workTab }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'End job'))));
+    good.focus();
+  }
+
+  function tagsView(b) {
+    const n = h('input', { type: 'number', inputmode: 'numeric', min: 1, id: 'tg', required: true });
+    const err = h('div');
+    render(h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      const v = Number(n.value);
+      if (v > b.limitQty && !confirm(`${v} is more than ${b.limitQty} (order + wastage). Save anyway?`)) return;
+      try {
+        await api('POST', '/api/me/handwork/done', { batchId: b.id, tagsMade: v });
+        state.flash = message('ok', `${v} tags saved for ${b.itemName}`);
+        workTab();
+      } catch (ex) { err.replaceChildren(message('err', ex.message)); }
+    } },
+      h('h1', {}, b.itemName), h('p', { class: 'muted' }, `${b.customerOrderId} • ordered ${b.requiredQty}`), err,
+      h('label', { for: 'tg' }, 'Tags made'), n,
+      h('div', { style: 'height:12px' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: workTab }, 'Back'), h('button', { class: 'big-btn', type: 'submit' }, 'Save'))));
+    n.focus();
   }
 
   // ---------------------------------------------------------------- leave
@@ -427,7 +467,7 @@
       h('div', { style: 'height:12px' }),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => changePasswordView() }, 'Change password'),
-        h('button', { class: 'btn', onclick: async () => { await api('POST', '/api/auth/logout', {}).catch(() => {}); state.me = null; loginView(); } }, 'Sign out')),
+        h('button', { class: 'btn', onclick: async () => { await api('POST', '/api/auth/logout', {}).catch(() => {}); state.me = null; window.dispatchEvent(new CustomEvent('ubms:signed-out')); loginView(); } }, 'Sign out')),
       state.me.permissions.some(p => !p.startsWith('self.')) ? h('p', { class: 'muted', style: 'margin-top:14px' }, h('a', { href: '/' }, 'Open the full uBMS app')) : null
     ));
   }
@@ -437,7 +477,7 @@
     { key: 'punch', label: 'Punch', show: () => can('self.punch'), view: punchTab },
     { key: 'pay', label: 'My pay', show: () => can('self.payroll'), view: () => payTab() },
     { key: 'leave', label: 'Leave', show: () => can('self.payroll'), view: leaveTab },
-    { key: 'work', label: 'Work', show: () => can('production.update') || can('handwork.update') || can('self.payroll'), view: workTab },
+    { key: 'work', label: 'Work', show: () => state.me.kind === 'staff', view: workTab },
     { key: 'me', label: 'Account', show: () => true, view: accountTab }
   ];
 

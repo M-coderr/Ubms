@@ -10,7 +10,7 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   function HandworkEntryModal({ batch, board, me, onClose, showToast }) {
     const people = board.karigars.length ? board.karigars : board.allStaff;
-    const [form, setForm] = React.useState({ karigarId: people[0] ? people[0].id : '', pieces: '', date: today(), notes: '', rate: '' });
+    const [form, setForm] = React.useState({ karigarId: batch.karigarId || (people[0] ? people[0].id : ''), pieces: '', date: today(), notes: '', rate: '' });
     const [showAll, setShowAll] = React.useState(!board.karigars.length);
     const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
     const left = Math.max(0, batch.requiredQty - (batch.completedQty || 0));
@@ -21,12 +21,17 @@ window.uBMS = window.uBMS || {};
           Order {batch.customerOrderId} • {batch.customerCompany}<br />
           Dori: <strong>{batch.dori || 'None'}</strong> • Plastic: <strong>{batch.plastic || 'None'}</strong><br />
           Done {num(batch.completedQty)} of {num(batch.requiredQty)} • <strong>{num(left)} left</strong>
+          {batch.limitQty ? <> • alert above {num(batch.limitQty)}</> : null}
         </div>
         <div className="space-y-3">
-          <Select label="Karigar" value={form.karigarId} onChange={e => set('karigarId', e.target.value)}>
-            {list.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-          </Select>
-          {board.karigars.length > 0 && (
+          {batch.karigarId ? (
+            <div className="text-xs">Karigar: <strong>{batch.karigarName}</strong> (assigned)</div>
+          ) : (
+            <Select label="Karigar" value={form.karigarId} onChange={e => set('karigarId', e.target.value)}>
+              {list.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </Select>
+          )}
+          {!batch.karigarId && board.karigars.length > 0 && (
             <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -49,18 +54,53 @@ window.uBMS = window.uBMS || {};
     );
   }
 
+  function AssignModal({ batch, board, me, onClose, showToast }) {
+    const [showAll, setShowAll] = React.useState(!board.karigars.length);
+    const list = showAll ? board.allStaff : board.karigars;
+    const [karigarId, setKarigarId] = React.useState(batch.karigarId || (list[0] ? list[0].id : ''));
+    const [rate, setRate] = React.useState('');
+    return (
+      <Modal title={`Assign karigar — ${batch.itemName}`} onClose={() => onClose(false)}>
+        <div className="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+          Order {batch.customerOrderId} • {batch.customerCompany}<br />
+          {num(batch.requiredQty)} tags • the biller is alerted above {num(batch.limitQty || batch.requiredQty)}
+        </div>
+        <div className="space-y-3">
+          <Select label="Karigar (one per item)" value={karigarId} onChange={e => setKarigarId(e.target.value)}>
+            {list.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+          </Select>
+          {board.karigars.length > 0 && (
+            <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
+          )}
+          {can(me, 'handwork.costing') && (
+            <Input label={`Piece rate ₹ (default ${inr(batch.labourRatePerPiece)})`} type="number" step="0.01" value={rate} onChange={e => setRate(e.target.value)} hint="Leave empty to keep the default rate" />
+          )}
+        </div>
+        <div className="flex justify-end gap-2 mt-4">
+          <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
+          <Btn disabled={!karigarId} onClick={async () => {
+            await post('/api/handwork/assign', { batchId: batch.id, karigarId, ...(rate !== '' ? { rate: Number(rate) } : {}) }, showToast, 'Karigar assigned — it is on their phone now');
+            onClose(true);
+          }}>Assign</Btn>
+        </div>
+      </Modal>
+    );
+  }
+
   function HandworkBoard({ me, showToast }) {
     const { data, error, loading, reload } = useApi('/api/handwork/board');
     const [filter, setFilter] = React.useState('open');
     const [entry, setEntry] = React.useState(null);
+    const [assign, setAssign] = React.useState(null);
     if (loading || error) return <Loading error={error} />;
+    const canAssign = can(me, 'handwork.update', 'production.plan');
     const batches = data.batches.filter(b => (filter === 'open' ? b.status !== 'completed' : filter === 'done' ? b.status === 'completed' : true));
     const canEdit = can(me, 'handwork.update');
     return (
       <div>
         <PageHeader
           title="Handwork"
-          subtitle="A batch is created automatically for every item that needs dori or plastic, as soon as all its cards finish punching. Record pieces per karigar; when the full quantity is done the order moves to Ready to Dispatch."
+          subtitle="An item appears here when all its pcs are punched. Assign one karigar per item; the karigar enters the tags made on their phone. Billing and handwork costing use that number."
           actions={<Btn kind="secondary" onClick={() => reload()}>Refresh</Btn>}
         />
         <div className="flex gap-2 mb-4">
@@ -83,6 +123,8 @@ window.uBMS = window.uBMS || {};
                     </div>
                     <div className="text-xs text-slate-600">Order {b.customerOrderId} • {b.customerCompany}</div>
                     <div className="text-xs text-slate-600">Dori: {b.dori || 'None'} • Plastic: {b.plastic || 'None'}</div>
+                    <div className="text-xs mt-0.5">{b.karigarName ? <>Karigar: <strong>{b.karigarName}</strong></> : <span className="text-amber-700 font-semibold">No karigar assigned</span>}
+                      {b.overLimit && <> <Badge tone="red">over {num(b.limitQty)}</Badge></>}</div>
                   </div>
                 </div>
                 <div className="mt-3">
@@ -95,21 +137,23 @@ window.uBMS = window.uBMS || {};
                     {b.entries.length > 4 && <div>+ {b.entries.length - 4} more</div>}
                   </div>
                 )}
-                {canEdit && b.status !== 'completed' && (
-                  <div className="flex gap-2 mt-3">
-                    <Btn onClick={() => setEntry(b)}>Record pieces</Btn>
-                    <Btn kind="secondary" onClick={async () => {
+                {(canEdit || canAssign) && b.status !== 'completed' && (
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {canAssign && <Btn kind={b.karigarId ? 'secondary' : 'primary'} onClick={() => setAssign(b)}>{b.karigarId ? 'Change karigar' : 'Assign karigar'}</Btn>}
+                    {canEdit && b.karigarId && <Btn kind="secondary" onClick={() => setEntry(b)}>Record tags</Btn>}
+                    {canEdit && <Btn kind="secondary" onClick={async () => {
                       const note = prompt(`Close this batch with ${num(b.completedQty)} of ${num(b.requiredQty)} pieces? Reason:`);
                       if (note === null) return;
                       await post('/api/handwork/complete', { batchId: b.id, note }, showToast, 'Batch closed');
                       reload(true);
-                    }}>Close batch</Btn>
+                    }}>Close batch</Btn>}
                   </div>
                 )}
               </Card>
             );
           })}
         </div>
+        {assign && <AssignModal batch={assign} board={data} me={me} showToast={showToast} onClose={(s) => { setAssign(null); if (s) reload(true); }} />}
         {entry && <HandworkEntryModal batch={entry} board={data} me={me} showToast={showToast} onClose={(s) => { setEntry(null); if (s) reload(true); }} />}
       </div>
     );
@@ -157,12 +201,14 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // Dispatch
   // -------------------------------------------------------------------------
-  function DispatchModal({ order, onClose, showToast }) {
+  function DispatchModal({ group, onClose, showToast }) {
     const [form, setForm] = React.useState({ carrier: '', trackingNumber: '', packages: 1, vehicleNo: '', notes: '' });
-    const [qty, setQty] = React.useState(() => Object.fromEntries((order.items || []).map((it, i) => [i, it.quantity])));
+    const [pick, setPick] = React.useState(() => Object.fromEntries(group.items.map(r => [r.itemIndex, { on: true, qty: r.qty }])));
     const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+    const setRow = (i, k, v) => setPick(p => ({ ...p, [i]: { ...p[i], [k]: v } }));
+    const chosen = group.items.filter(r => pick[r.itemIndex].on);
     return (
-      <Modal title={`Dispatch ${order.customerOrderId || order.id}`} onClose={() => onClose(false)} wide>
+      <Modal title={`Dispatch ${group.customerOrderId || group.orderId}`} onClose={() => onClose(false)} wide>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-3">
             <Input label="Carrier / transporter" placeholder="e.g. Shree Maruti Courier, Self" value={form.carrier} onChange={e => set('carrier', e.target.value)} />
@@ -174,27 +220,40 @@ window.uBMS = window.uBMS || {};
             <Input label="Notes" value={form.notes} onChange={e => set('notes', e.target.value)} />
           </div>
           <div>
-            <div className="text-[11px] font-semibold text-slate-600 mb-1">Quantity sent (goes on the bill)</div>
+            <div className="text-[11px] font-semibold text-slate-600 mb-1">Finished items — tick what goes now (qty goes on the bill)</div>
             <div className="space-y-2">
-              {(order.items || []).map((it, i) => (
-                <div key={i} className="flex items-center gap-3 border border-slate-200 rounded-xl p-2">
-                  {it.image ? <img src={it.image} alt="" className="w-10 h-10 rounded-lg object-cover" /> : <div className="w-10 h-10 rounded-lg bg-slate-100" />}
-                  <div className="flex-1 min-w-0 text-xs"><div className="font-semibold truncate">{it.name}</div><div className="text-slate-500">Ordered {num(it.quantity)}</div></div>
-                  <input type="number" min="0" value={qty[i]} onChange={e => setQty(q => ({ ...q, [i]: e.target.value }))} className="w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-right" aria-label={`Quantity sent for ${it.name}`} />
-                </div>
-              ))}
+              {group.items.map(r => {
+                const v = pick[r.itemIndex];
+                const over = Number(v.qty) > r.limitQty;
+                return (
+                  <div key={r.itemIndex} className={`flex items-center gap-3 border rounded-xl p-2 ${over && v.on ? 'border-rose-300 bg-rose-50' : 'border-slate-200'}`}>
+                    <input type="checkbox" checked={v.on} onChange={e => setRow(r.itemIndex, 'on', e.target.checked)} aria-label={`Send ${r.name}`} />
+                    {r.image ? <img src={r.image} alt="" className="w-10 h-10 rounded-lg object-cover" /> : <div className="w-10 h-10 rounded-lg bg-slate-100" />}
+                    <div className="flex-1 min-w-0 text-xs">
+                      <div className="font-semibold truncate">{r.name}</div>
+                      <div className="text-slate-500">Ordered {num(r.orderedQty)}{r.madeQty !== null ? ` • made ${num(r.madeQty)}` : ''}</div>
+                      {over && <div className="text-rose-700 font-semibold">More than {num(r.limitQty)} (order + wastage)</div>}
+                    </div>
+                    <input type="number" min="0" value={v.qty} disabled={!v.on} onChange={e => setRow(r.itemIndex, 'qty', e.target.value)} className="w-24 border border-slate-300 rounded-lg px-2 py-1 text-sm text-right" aria-label={`Quantity sent for ${r.name}`} />
+                  </div>
+                );
+              })}
             </div>
+            {group.pending > 0 && <p className="text-[11px] text-slate-500 mt-2">{group.pending} other item(s) of this order are still in production and can be sent later.</p>}
           </div>
         </div>
-        <p className="text-[11px] text-slate-500 mt-4">Dispatching marks the order as Dispatched for the customer and creates a draft bill in Billing → Auto Bills to Review.</p>
+        <p className="text-[11px] text-slate-500 mt-4">A draft bill is created for the items sent, in Billing → Auto Bills to Review. The order shows Dispatched once every item has gone.</p>
         <div className="flex justify-end gap-2 mt-3">
           <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
-          <Btn onClick={async () => {
-            const res = await post('/api/dispatch', { orderId: order.id, ...form, items: Object.entries(qty).map(([i, q]) => ({ itemIndex: Number(i), qty: Number(q) })) }, showToast,
-              'Dispatched');
-            if (res && res.invoice) showToast(`Draft bill ${res.invoice.id} created`, 'success');
+          <Btn disabled={!chosen.length} onClick={async () => {
+            const res = await post('/api/dispatch', {
+              orderId: group.orderId, ...form,
+              itemIndexes: chosen.map(r => r.itemIndex),
+              items: chosen.map(r => ({ itemIndex: r.itemIndex, qty: Number(pick[r.itemIndex].qty) })),
+            }, showToast, 'Dispatched');
+            if (res && res.invoice) showToast(`Draft bill ${res.invoice.id} created${res.invoice.qtyAlert ? ' — check the over-quantity alert' : ''}`, res.invoice.qtyAlert ? 'warning' : 'success');
             onClose(true);
-          }}>Dispatch now</Btn>
+          }}>Dispatch {chosen.length} item{chosen.length === 1 ? '' : 's'}</Btn>
         </div>
       </Modal>
     );
@@ -204,32 +263,43 @@ window.uBMS = window.uBMS || {};
     const { data, error, loading, reload } = useApi('/api/dispatch/queue');
     const [open, setOpen] = React.useState(null);
     if (loading || error) return <Loading error={error} />;
+    const groups = Object.values((data.readyItems || []).reduce((acc, r) => {
+      const g = acc[r.orderId] || (acc[r.orderId] = { orderId: r.orderId, customerOrderId: r.customerOrderId, customerCompany: r.customerCompany, items: [] });
+      g.items.push(r);
+      return acc;
+    }, {})).map(g => {
+      const o = data.ready.find(x => x.id === g.orderId);
+      g.pending = o ? (o.items || []).filter((it, i) => !it.dispatched && !g.items.some(r => r.itemIndex === i)).length : 0;
+      return g;
+    });
     return (
       <div>
-        <PageHeader title="Dispatch" subtitle="Orders appear here automatically once production and handwork are complete." actions={<Btn kind="secondary" onClick={() => reload()}>Refresh</Btn>} />
-        <Card title={`Ready to dispatch (${data.ready.length})`} className="mb-4">
-          {!data.ready.length && <Empty>Nothing is waiting for dispatch.</Empty>}
+        <PageHeader title="Dispatch" subtitle="Each item appears here as soon as it is finished (production + handwork). Items of the same order can go separately." actions={<Btn kind="secondary" onClick={() => reload()}>Refresh</Btn>} />
+        <Card title={`Ready to dispatch (${groups.length})`} className="mb-4">
+          {!groups.length && <Empty>Nothing is waiting for dispatch.</Empty>}
           <div className="divide-y divide-slate-100">
-            {data.ready.map(o => (
-              <div key={o.id} className="py-3 flex flex-wrap items-center gap-3">
-                <div className="flex -space-x-2">{(o.items || []).slice(0, 3).map((it, i) => it.image ? <img key={i} src={it.image} alt="" className="w-10 h-10 rounded-lg border-2 border-white object-cover" /> : null)}</div>
+            {groups.map(g => (
+              <div key={g.orderId} className="py-3 flex flex-wrap items-center gap-3">
+                <div className="flex -space-x-2">{g.items.slice(0, 3).map((it, i) => it.image ? <img key={i} src={it.image} alt="" className="w-10 h-10 rounded-lg border-2 border-white object-cover" /> : null)}</div>
                 <div className="flex-1 min-w-[200px] text-xs">
-                  <div className="font-bold text-slate-900">{o.customerOrderId} • {o.customerCompany}</div>
-                  <div className="text-slate-500">{(o.items || []).map(i => `${i.name} (${num(i.quantity)})`).join(', ')}</div>
+                  <div className="font-bold text-slate-900">{g.customerOrderId} • {g.customerCompany}</div>
+                  <div className="text-slate-500">{g.items.map(i => `${i.name} (${num(i.qty)})`).join(', ')}{g.pending ? ` • ${g.pending} still in production` : ''}</div>
+                  {g.items.some(i => i.overLimit) && <div className="text-rose-700 font-semibold">Tags made exceed order + wastage</div>}
                 </div>
-                <Btn onClick={() => setOpen(o)}>Dispatch</Btn>
+                <Btn onClick={() => setOpen(g)}>Dispatch</Btn>
               </div>
             ))}
           </div>
         </Card>
         <Card title="Recent dispatches">
-          <Table head={['No.', 'Date', 'Order', 'Party', 'Carrier', 'LR / tracking', { label: 'Pkgs', right: true }, 'By', '']} empty={!data.recent.length && <Empty>No dispatches yet.</Empty>}>
+          <Table head={['No.', 'Date', 'Order', 'Party', 'Items', 'Carrier', 'LR / tracking', { label: 'Pkgs', right: true }, 'By', '']} empty={!data.recent.length && <Empty>No dispatches yet.</Empty>}>
             {data.recent.map(d => (
               <tr key={d.id}>
                 <td className="py-2 pr-3 font-semibold">{d.id}</td>
                 <td className="py-2 pr-3 whitespace-nowrap">{fmtDateTime(d.date)}</td>
                 <td className="py-2 pr-3">{d.customerOrderId}</td>
                 <td className="py-2 pr-3">{d.customerCompany}</td>
+                <td className="py-2 pr-3">{(d.items || []).map(i => i.name).join(', ')}</td>
                 <td className="py-2 pr-3">{d.carrier}</td>
                 <td className="py-2 pr-3">{d.trackingNumber || '—'}</td>
                 <td className="py-2 pr-3 text-right">{d.packages}</td>
@@ -239,7 +309,7 @@ window.uBMS = window.uBMS || {};
             ))}
           </Table>
         </Card>
-        {open && <DispatchModal order={open} showToast={showToast} onClose={(s) => { setOpen(null); if (s) reload(true); }} />}
+        {open && <DispatchModal group={open} showToast={showToast} onClose={(s) => { setOpen(null); if (s) reload(true); }} />}
       </div>
     );
   }
@@ -258,11 +328,16 @@ window.uBMS = window.uBMS || {};
     return (
       <Modal title={`Review bill ${inv.id}`} onClose={() => onClose(false)} wide>
         <div className="text-xs text-slate-600 mb-3">{inv.customerCompany} • Order {inv.orderId} • Dispatch {inv.dispatchId}</div>
+        {items.some(it => it.limitQty && Number(it.quantity) > it.limitQty) && (
+          <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl p-2 mb-3">
+            Quantity is more than order + wastage on: {items.filter(it => it.limitQty && Number(it.quantity) > it.limitQty).map(it => `${it.name} (${num(it.quantity)} > ${num(it.limitQty)})`).join(', ')}. Confirm with production before finalizing.
+          </div>
+        )}
         <div className="space-y-2">
           {items.map((it, i) => (
             <div key={i} className="flex flex-wrap items-center gap-3 border border-slate-200 rounded-xl p-2">
               {it.image ? <img src={it.image} alt="" className="w-14 h-14 rounded-lg object-cover" /> : <div className="w-14 h-14 rounded-lg bg-slate-100" />}
-              <div className="flex-1 min-w-[160px] text-xs"><div className="font-semibold">{it.name}</div><div className="text-slate-500">{it.brandName} • {it.itemCode} • HSN {it.hsn}</div></div>
+              <div className="flex-1 min-w-[160px] text-xs"><div className="font-semibold">{it.name}</div><div className="text-slate-500">{it.brandName} • {it.itemCode} • HSN {it.hsn}</div>{it.madeQty !== undefined && it.madeQty !== null && <div className="text-slate-500">Tags made {num(it.madeQty)} • limit {num(it.limitQty)}</div>}</div>
               <Input className="w-24" label="Qty" type="number" value={it.quantity} onChange={e => set(i, 'quantity', e.target.value)} />
               <Input className="w-24" label="Rate ₹" type="number" step="0.01" value={it.unitPrice} onChange={e => set(i, 'unitPrice', e.target.value)} />
               <div className="w-28 text-right text-sm font-semibold tabular-nums">{inr((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0))}</div>
@@ -302,7 +377,7 @@ window.uBMS = window.uBMS || {};
               <div key={inv.id} className="py-3 flex flex-wrap items-center gap-3">
                 <div className="flex -space-x-2">{(inv.items || []).slice(0, 3).map((it, i) => it.image ? <img key={i} src={it.image} alt="" className="w-10 h-10 rounded-lg border-2 border-white object-cover" /> : null)}</div>
                 <div className="flex-1 min-w-[200px] text-xs">
-                  <div className="font-bold text-slate-900">{inv.id} • {inv.customerCompany}</div>
+                  <div className="font-bold text-slate-900">{inv.id} • {inv.customerCompany} {inv.qtyAlert && <Badge tone="red">qty above order + wastage</Badge>}</div>
                   <div className="text-slate-500">Order {inv.orderId} • {fmtDate(inv.issueDate)} • {(inv.items || []).length} item(s)</div>
                 </div>
                 <div className="text-sm font-bold tabular-nums">{inr(inv.total)}</div>
