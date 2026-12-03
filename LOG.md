@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.10: edit / delete advances, staff search
+
+- `POST /api/payroll/advances/update` and `/api/payroll/advances/delete` (`payroll.manage`): refused with 409 once any part is recovered, or while an approved, unpaid payroll month already cuts the person's advance. Audited as `advance-edit` / `advance-delete` ("Salary advance changed / deleted"); the generic delete row is hidden from Change History.
+- Loans & Advances: Edit and Delete buttons on each advance that can still be changed; "Change advance" window.
+- New shared `StaffSearch` (in `Modules.js`): type part of a name or role, arrow keys + Enter or click to pick. Used for New salary advance, Change advance and New staff loan.
+- Test: change person/amount/date, delete, 404 after delete, 409 once recovered.
+
+---
+
 ## [2026-12-03] — v4.9: no piece work in payroll, auto-save, advance owed shown
 
 - `server/payrollEngine.js`: handwork piece work (`payroll.pieceRateLedger`) is no longer added to payroll; `earnings` is now `{ base, overtime, bonus, gross }`. Removed the Piece work row from the person's month, payslip print, staff phone payslip, My Payslip, Payroll Reports and the CSV; `settlement.js` no longer copies it. Handwork entries still write the ledger and labour cost.

@@ -486,6 +486,8 @@ route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
 });
 route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
 route('POST', '/api/payroll/advances', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.giveAdvance(ctx, body)); });
+route('POST', '/api/payroll/advances/update', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.updateAdvance(ctx, body)); });
+route('POST', '/api/payroll/advances/delete', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.deleteAdvance(ctx, body.id)); });
 
 // --- employees, leave, staff requests, settlement, history ------------------------
 route('GET', '/api/hr/employees', async (req, res, { ctx }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, { employees: hr.employees(), policy: hr.policy() }); });

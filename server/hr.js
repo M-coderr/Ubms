@@ -345,7 +345,7 @@ function requestsView(staffId) {
 const ACTION_TEXT = {
   'attendance-fix': 'Attendance changed', 'payroll-approve': 'Payroll month approved', 'payroll-reopen': 'Payroll month reopened',
   'payroll-paid': 'Salaries marked paid', 'payroll-adjust': 'Bonus / deduction changed', 'ot-decision': 'Overtime decided',
-  'advance': 'Salary advance given', 'employee-profile': 'Employee details changed', 'salary-change': 'Salary changed',
+  'advance': 'Salary advance given', 'advance-edit': 'Salary advance changed', 'advance-delete': 'Salary advance deleted', 'employee-profile': 'Employee details changed', 'salary-change': 'Salary changed',
   'salary-change-removed': 'Salary change removed', 'leave-request': 'Leave requested', 'leave-approved': 'Leave approved',
   'leave-rejected': 'Leave rejected', 'leave-cancelled': 'Leave cancelled', 'correction-request': 'Correction requested',
   'correction-approved': 'Correction approved', 'correction-rejected': 'Correction rejected', 'settlement': 'Full & final settlement',
@@ -353,7 +353,7 @@ const ACTION_TEXT = {
 };
 
 function history({ from, to, staffId, limit = 500 }) {
-  let sql = `SELECT at, who, action, coll, doc_id, detail FROM audit WHERE (coll = 'payroll' OR coll LIKE 'payroll.%' OR coll IN ('payroll_runs','faces','advances')) `;
+  let sql = `SELECT at, who, action, coll, doc_id, detail FROM audit WHERE (coll = 'payroll' OR coll LIKE 'payroll.%' OR coll IN ('payroll_runs','faces','advances')) AND NOT (coll = 'advances' AND action = 'delete') `;
   const args = [];
   if (from) { sql += 'AND at >= ? '; args.push(`${from}T00:00:00`); }
   if (to) { sql += 'AND at <= ? '; args.push(`${to}T23:59:59.999`); }

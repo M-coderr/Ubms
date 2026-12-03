@@ -12,7 +12,8 @@ function AttendancePayrollSection({
   formatCurrency,
   formatDate
 }) {
-  const { PageHeader } = window.uBMS.ui;
+  const { PageHeader, StaffSearch } = window.uBMS.ui;
+  const [loanStaffId, setLoanStaffId] = React.useState('');
   const staffSummary = payroll?.staffSummary || [];
   const dailyAttendance = payroll?.dailyAttendance || [];
   // the dashboard shows today only (the register keeps every day)
@@ -1056,12 +1057,7 @@ function AttendancePayrollSection({
                 </div>
                 <div className="space-y-4 mt-4 text-xs">
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Select Employee</label>
-                    <select id="newLoanStaffId" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800">
-                      {staffSummary.map(s => (
-                        <option key={s.staffId} value={s.staffId}>{s.name} ({s.role} &bull; {s.department})</option>
-                      ))}
-                    </select>
+                    <StaffSearch label="Employee" people={staffSummary.map(s => ({ id: s.staffId, name: s.name, role: s.role }))} value={loanStaffId} onChange={setLoanStaffId} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -1086,7 +1082,8 @@ function AttendancePayrollSection({
                     <button
                       type="button"
                       onClick={() => {
-                        const sId = document.getElementById('newLoanStaffId').value;
+                        const sId = loanStaffId;
+                        if (!sId) { alert('Choose the employee'); return; }
                         const princ = document.getElementById('newLoanPrincipal').value;
                         const emi = document.getElementById('newLoanEmi').value;
                         const reas = document.getElementById('newLoanReason').value;

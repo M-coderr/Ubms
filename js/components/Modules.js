@@ -119,6 +119,51 @@ function Input(all) {
   );
 }
 
+// Pick a person by typing part of their name (instead of a long dropdown).
+// people: [{ id, name, role? }]; value: chosen id ('' when none).
+function StaffSearch({ label = 'Staff', people, value, onChange, placeholder = 'Type a name' }) {
+  const chosen = people.find(p => p.id === value);
+  const [q, setQ] = React.useState(chosen ? chosen.name : '');
+  const [open, setOpen] = React.useState(false);
+  const [hi, setHi] = React.useState(0);
+  const chosenRef = React.useRef(chosen);
+  chosenRef.current = chosen;
+  React.useEffect(() => { setQ(chosen ? chosen.name : ''); }, [value]);
+  const term = chosen && q === chosen.name ? '' : q.trim().toLowerCase();
+  const matches = people.filter(p => !term || `${p.name} ${p.role || ''}`.toLowerCase().includes(term)).slice(0, 8);
+  const pick = (p) => { onChange(p.id); setQ(p.name); setOpen(false); };
+  return (
+    <div className="relative">
+      {label && <span className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</span>}
+      <input
+        value={q} placeholder={placeholder} role="combobox" aria-expanded={open} aria-label={label || placeholder} autoComplete="off"
+        onFocus={(e) => { setOpen(true); e.target.select(); }}
+        onBlur={() => setTimeout(() => { setOpen(false); setQ(chosenRef.current ? chosenRef.current.name : ''); }, 150)}
+        onChange={e => { setQ(e.target.value); setOpen(true); setHi(0); if (value) onChange(''); }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(h => Math.min(h + 1, matches.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(h - 1, 0)); }
+          else if (e.key === 'Enter' && open && matches[hi]) { e.preventDefault(); pick(matches[hi]); }
+          else if (e.key === 'Escape') setOpen(false);
+        }}
+        className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+      />
+      {open && (
+        <ul role="listbox" className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg p-1">
+          {matches.map((p, i) => (
+            <li key={p.id} role="option" aria-selected={p.id === value}
+              onMouseDown={(e) => { e.preventDefault(); pick(p); }} onMouseEnter={() => setHi(i)}
+              className={`px-3 py-1.5 rounded-lg text-sm cursor-pointer flex justify-between gap-3 ${i === hi ? 'bg-slate-100' : ''}`}>
+              <span className="text-slate-900">{p.name}</span>{p.role && <span className="text-xs text-slate-500">{p.role}</span>}
+            </li>
+          ))}
+          {!matches.length && <li className="px-3 py-1.5 text-sm text-slate-500">Nobody matches "{q}"</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Select(all) {
   const { label, children, className = '' } = all;
   const props = omit(all, ['label', 'children', 'className']);
@@ -308,7 +353,7 @@ function ModuleRouter(props) {
 }
 
 Object.assign(window.uBMS, {
-  ui: { inr, num, fmtDate, fmtTime, fmtDateTime, localInput, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post },
+  ui: { inr, num, fmtDate, fmtTime, fmtDateTime, localInput, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post },
   OrderTracker, orderProgress, isModuleTab, ModuleRouter, STAGE_LABELS
 });
 

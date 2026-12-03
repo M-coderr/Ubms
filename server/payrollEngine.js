@@ -579,6 +579,42 @@ function giveAdvance(ctx, { staffId, amount, date, mode, note }) {
   });
 }
 
+// An advance can be changed or deleted only while nothing of it has been cut
+// and no approved payroll month is already counting it.
+function editableAdvance(id) {
+  const a = db.get('advances', id);
+  if (!a) throw httpError(404, 'Advance not found');
+  if ((Number(a.recovered) || 0) > 0) throw httpError(409, 'Part of this advance has already been cut from salary, so it cannot be changed');
+  const run = db.list('payroll_runs').find(r => r.status === 'approved' && r.month >= a.date.slice(0, 7)
+    && (r.lines || []).some(l => l.staffId === a.staffId && !l.payment && (l.deductions.advance || 0) > 0));
+  if (run) throw httpError(409, `The approved payroll for ${run.month} already cuts this advance. Reopen that month first`);
+  return a;
+}
+
+function updateAdvance(ctx, { id, staffId, amount, date, mode, note }) {
+  return db.tx(() => {
+    const a = editableAdvance(id);
+    const amt = amount === undefined ? a.amount : round2(Number(amount));
+    if (!(amt > 0)) throw httpError(400, 'Enter an amount');
+    const sid = staffId || a.staffId;
+    if (!db.get('users.team', sid) && !db.get('payroll.staffSummary', sid)) throw httpError(404, 'Staff member not found');
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Date is required');
+    const next = { ...a, staffId: sid, name: profile(sid).name, amount: amt, date: date || a.date, mode: mode || a.mode, note: note ?? a.note, editedBy: ctx.name };
+    db.put('advances', next, ctx.username);
+    db.audit(ctx.username, 'advance-edit', 'advances', id, { staffId: sid, by: ctx.name, before: `${a.name} ${a.amount} on ${a.date}`, after: `${next.name} ${amt} on ${next.date}` });
+    return next;
+  });
+}
+
+function deleteAdvance(ctx, id) {
+  return db.tx(() => {
+    const a = editableAdvance(id);
+    db.remove('advances', id, ctx.username);
+    db.audit(ctx.username, 'advance-delete', 'advances', id, { staffId: a.staffId, by: ctx.name, amount: a.amount, date: a.date });
+    return { deleted: id };
+  });
+}
+
 // Payslip for the staff member's own screen.
 function payslip(staffId, month) {
   const view = getRun(month);
@@ -626,5 +662,5 @@ function rangeView(fromMonth, toMonth) {
 module.exports = {
   rangeView, salaryHistory, wageOn, dayRate,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
-  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, payslip, isLocked, getRun, monthInfo,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, deleteAdvance, payslip, isLocked, getRun, monthInfo,
 };

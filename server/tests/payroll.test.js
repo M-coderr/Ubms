@@ -139,6 +139,18 @@ test('missed OUT punch blocks approval until HR fixes it', async () => {
   assert.equal(line(v, monthly).attendance.paidDays, 29.5);
 });
 
+test('advance can be changed or deleted before anything is cut', async () => {
+  const adv = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 900, date: day(5), mode: 'Cash', note: 'typo' })).data;
+  const up = await owner.post('/api/payroll/advances/update', { id: adv.id, staffId: monthly, amount: 700, date: day(6), mode: 'UPI', note: 'fixed' });
+  assert.equal(up.status, 200, JSON.stringify(up.data));
+  assert.equal(db.get('advances', adv.id).amount, 700);
+  assert.equal(db.get('advances', adv.id).staffId, monthly);
+  assert.equal((await owner.post('/api/payroll/advances/update', { id: adv.id, amount: 0 })).status, 400);
+  assert.equal((await owner.post('/api/payroll/advances/delete', { id: adv.id })).status, 200);
+  assert.equal(db.get('advances', adv.id), null);
+  assert.equal((await owner.post('/api/payroll/advances/delete', { id: adv.id })).status, 404);
+});
+
 test('advance cut in full; loan EMI capped at 50% of pay', async () => {
   const adv = await owner.post('/api/payroll/advances', { staffId: monthly, amount: 2000, date: day(12), mode: 'Cash' });
   assert.equal(adv.status, 200);
@@ -177,6 +189,9 @@ test('approve locks the month; pay recovers advance and loan; accounts updated',
   assert.equal(l.payment.date, '2026-12-01', 'first payment kept');
   assert.equal(db.get('payroll.loans', 'L-T').remainingBalance, 47000);
   assert.equal(db.list('advances').find(a => a.staffId === monthly).status, 'recovered');
+  const cut = db.list('advances').find(a => a.staffId === monthly);
+  assert.equal((await owner.post('/api/payroll/advances/update', { id: cut.id, amount: 1 })).status, 409, 'recovered advance is locked');
+  assert.equal((await owner.post('/api/payroll/advances/delete', { id: cut.id })).status, 409);
   assert.equal(db.get('payroll.loans', 'L-D').remainingBalance, 50000, 'EMI skipped for the daily worker');
   const book = (await owner.get('/api/accounting/cashbook?from=2026-11-01&to=2026-12-31')).data;
   assert.ok(book.cash.entries.some(e => e.source === 'Salary' && e.amount === l.net && e.date === '2026-12-01'), 'paid in cash on its own date');

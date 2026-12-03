@@ -355,6 +355,8 @@ window.uBMS = window.uBMS || {};
         case 'payroll-approve': return `${d.month} net ${inr(d.net, 0)}`;
         case 'payroll-paid': return `${d.month}: ${d.people} ${d.people === 1 ? 'person' : 'people'} by ${d.mode} on ${d.date}`;
         case 'advance': return `${inr(d.amount, 0)} on ${fmtDate(d.date)}`;
+        case 'advance-edit': return `${d.before} → ${d.after}`;
+        case 'advance-delete': return `${inr(d.amount, 0)} given on ${fmtDate(d.date)}`;
         case 'settlement': return `last day ${fmtDate(d.lastDay)}, net ${inr(d.net, 0)}`;
         case 'sync': return `${e.ref}: ${(d.changed || []).join(', ')}`;
         default: return [d.type, d.from && `${fmtDate(d.from)}${d.to && d.to !== d.from ? ` – ${fmtDate(d.to)}` : ''}`, d.date && fmtDate(d.date), d.days && `${d.days} day(s)`, d.changed && d.changed.join(', '), d.note].filter(Boolean).join(' • ');

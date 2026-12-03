@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.9  
+**Version**: 4.10  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.10 — December 3, 2026
+- Salary advances can be **edited** (person, amount, date, mode, reason) or **deleted** until part of them has been cut from salary, or while an approved-but-unpaid month already counts them (reopen that month first). Both are in Change History.
+- Staff are picked by **typing a name** (search list with role) instead of a long dropdown, in New salary advance, Change advance and New staff loan.
 
 ### Version 4.9 — December 3, 2026
 - Piece work (handwork) removed from attendance payroll: no longer added to gross pay, payslips, reports, CSV or full & final. Handwork entries still record pieces and labour cost for costing.
