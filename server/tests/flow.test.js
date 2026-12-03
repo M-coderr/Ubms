@@ -240,7 +240,7 @@ test('costing register: paper + labour from crew salary', async () => {
   assert.equal((await operator.get('/api/production/costing')).status, 403);
 });
 
-test('handwork entries complete the batch and pay the karigar', async () => {
+test('handwork entries complete the batch; piece work is not part of attendance payroll', async () => {
   const id = `HW-${orderId}-1`;
   const part = await owner.post('/api/handwork/entry', { batchId: id, karigarId: 'USR-LAB-01', pieces: 600 });
   assert.equal(part.status, 200, JSON.stringify(part.data));
@@ -251,8 +251,9 @@ test('handwork entries complete the batch and pay the karigar', async () => {
   assert.equal(o.stage, 'ready_dispatch');
   assert.equal(o.status, 'ready_dispatch');
   const slip = await karigar.get(`/api/me/payslip?month=${pay.localDate().slice(0, 7)}`);
-  assert.equal(slip.data.earnings.pieces, 1000);
-  assert.ok(slip.data.earnings.pieceRate > 0);
+  assert.equal(slip.status, 200);
+  assert.equal(slip.data.earnings.pieceRate, undefined, 'handwork is paid separately');
+  assert.equal(slip.data.earnings.gross, slip.data.earnings.base + slip.data.earnings.overtime + slip.data.earnings.bonus);
   const cost = await owner.get('/api/handwork/costing');
   assert.equal(cost.data.batches.find(b => b.id === id).completedQty, 1000);
 });

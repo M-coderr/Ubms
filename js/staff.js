@@ -158,7 +158,6 @@
         h('table', {}, h('tbody', {},
           row(`Basic (${inr(p.perDay)} × ${a.paidDays} days)`, inr(p.earnings.base)),
           row('Overtime', inr(p.earnings.overtime)),
-          row(`Piece work (${p.earnings.pieces} pcs)`, inr(p.earnings.pieceRate)),
           p.earnings.bonus ? row('Bonus', inr(p.earnings.bonus)) : null,
           row('Late / early cut', `− ${inr(p.deductions.lateCut + p.deductions.earlyCut)}`),
           row('Advance', `− ${inr(p.deductions.advance)}`),

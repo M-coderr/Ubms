@@ -316,9 +316,7 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const perDay = dayRate(curEntry, month);
   const hourly = p.shift.standardHours ? perDay / p.shift.standardHours : 0;
   const pWage = { wageType: curEntry.wageType, monthlySalary: Number(curEntry.monthlySalary) || 0, dailyWage: Number(curEntry.dailyWage) || 0 };
-  const pieceRows = db.find('payroll.pieceRateLedger', x => x.staffId === staffId && String(x.date || '').slice(0, 7) === month);
-  const pieces = pieceRows.reduce((a, x) => a + (Number(x.piecesCompleted) || 0), 0);
-  const pieceRate = round2(pieceRows.reduce((a, x) => a + (Number(x.earnedAmount) || 0), 0));
+  // handwork piece work is paid separately (Handwork), not through attendance payroll
   const lateCut = r.lateRule !== 'minutes' ? 0 : round2(lateCutRaw);
   const earlyCut = r.earlyLeaveRule !== 'minutes' ? 0 : round2(earlyCutRaw);
   const otRate = Number(r.otMultiplier) || 1;
@@ -326,7 +324,7 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const adj = adjustments[staffId] || {};
   const bonus = round2(Number(adj.bonus) || 0);
   const otherDeduction = round2(Number(adj.deduction) || 0);
-  const gross = round2(base + pieceRate + overtime + bonus);
+  const gross = round2(base + overtime + bonus);
   let available = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
 
   // salary advances: recovered in full (what does not fit waits for next month)
@@ -355,7 +353,7 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
       lateMinutes, lateDays: days.filter(d => d.lateMinutes > 0).length, earlyMinutes,
       otMinutes, otApprovedMinutes: otApproved, otPendingMinutes: otPending,
     },
-    earnings: { base, pieceRate, pieces, overtime, bonus, gross },
+    earnings: { base, overtime, bonus, gross },
     deductions: {
       lateCut, earlyCut, advance, advanceDue, emi, emiDue, emiCapped: emi < emiDue, skipEmi: !!adj.skipEmi,
       other: otherDeduction, otherNote: adj.note || '', total: round2(lateCut + earlyCut + advance + emi + otherDeduction),
@@ -617,7 +615,7 @@ function rangeView(fromMonth, toMonth) {
       p.months[month] = {
         status: v.status, paidDays: l.attendance.paidDays, absent: l.attendance.absent, lateMinutes: l.attendance.lateMinutes,
         earlyMinutes: l.attendance.earlyMinutes, otMinutes: l.attendance.otApprovedMinutes, gross: l.earnings.gross,
-        overtime: l.earnings.overtime, pieceRate: l.earnings.pieceRate, deductions: l.deductions.total, net: l.net, paid: !!l.payment,
+        overtime: l.earnings.overtime, deductions: l.deductions.total, net: l.net, paid: !!l.payment,
       };
       people.set(l.staffId, p);
     }

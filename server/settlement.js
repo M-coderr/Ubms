@@ -54,7 +54,6 @@ function compute(staffId, lastDay, opts = {}) {
     month: months[lines.indexOf(l)], paidDays: l.attendance.paidDays, gross: l.earnings.gross,
     cuts: round2(l.deductions.lateCut + l.deductions.earlyCut + l.deductions.other),
     earned: round2(l.earnings.gross - l.deductions.lateCut - l.deductions.earlyCut - l.deductions.other),
-    pieceRate: l.earnings.pieceRate,
   }));
   const wages = round2(monthRows.reduce((a, r) => a + r.earned, 0));
 

@@ -270,7 +270,6 @@ window.uBMS = window.uBMS || {};
           <tbody className="divide-y divide-slate-100">
             <tr><td className="py-1">Basic ({inr(p.perDay)} / day × {num(a.paidDays, 1)})</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.base)}</td></tr>
             <tr><td className="py-1">Overtime</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.overtime)}</td></tr>
-            <tr><td className="py-1">Piece work ({num(p.earnings.pieces)} pcs)</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.pieceRate)}</td></tr>
             {p.earnings.bonus ? <tr><td className="py-1">Bonus</td><td className="py-1 text-right tabular-nums">{inr(p.earnings.bonus)}</td></tr> : null}
             <tr><td className="py-1">Late / early cut</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.lateCut + p.deductions.earlyCut)}</td></tr>
             <tr><td className="py-1">Advance recovered</td><td className="py-1 text-right tabular-nums">− {inr(p.deductions.advance)}</td></tr>

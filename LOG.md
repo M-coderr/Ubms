@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-03] — v4.9: no piece work in payroll, auto-save, advance owed shown
+
+- `server/payrollEngine.js`: handwork piece work (`payroll.pieceRateLedger`) is no longer added to payroll; `earnings` is now `{ base, overtime, bonus, gross }`. Removed the Piece work row from the person's month, payslip print, staff phone payslip, My Payslip, Payroll Reports and the CSV; `settlement.js` no longer copies it. Handwork entries still write the ledger and labour cost.
+- Auto-save (`useAutoSave` in `PayrollModule.js`): the person's month adjustments, Payroll Rules and Holidays save about a second after the last change (and straight away if the window is closed first). Save buttons removed.
+- Why an advance seemed missing: an advance is cut only as far as that month's pay allows; the rest waits for later months. In a month that is still running (pay so far ₹0) nothing could be cut, and the table showed "—". The Advance and EMI columns now show "of ₹X owed / due" when not all of it can be cut.
+- Test updated: handwork entries no longer appear on the payslip.
+
+---
+
 ## [2026-12-03] — v4.8: Attendance & Payroll pages cleaned up
 
 - Every Attendance & Payroll page checked. Titles shortened and made plain (Daily Attendance, Shifts, Staff loans, New staff loan, Loan history, Recognition report, One employee); long descriptions cut to one line.

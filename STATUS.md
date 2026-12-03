@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.8  
+**Version**: 4.9  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -46,7 +46,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Karigar assignment | ✅ Complete | Handwork appears once all pcs are punched; manager assigns one karigar per item; only that karigar enters tags made; billing and handwork costing use that number |
 | | Per-item dispatch & bill alert | ✅ Complete | Each finished item can be dispatched alone; bill qty = tags made; draft bill flagged when above order + wastage |
 | | Costing Register | ✅ Complete | Paper + material + labour (hours × crew hourly cost from salary) per job and per order; CSV export |
-| **Handwork (v4.0)** | Auto batches & entries | ✅ Complete | Batch per item with dori/plastic once its cards are punched; pieces per karigar; piece wages to payroll |
+| **Handwork (v4.0)** | Auto batches & entries | ✅ Complete | Batch per item with dori/plastic once its cards are punched; pieces per karigar; piece wages kept in Handwork, not in attendance payroll (4.9) |
 | | Handwork Costing | ✅ Complete | Separate from production; labour + material vs. charged to customer |
 | **Dispatch & Billing (v4.0)** | Dispatch queue | ✅ Complete | Carrier, LR no., packages, quantity sent; mark delivered |
 | | Auto bill on dispatch | ✅ Complete | Draft invoice with item images and dispatched qty; review & finalize; customers see only final bills |
@@ -114,6 +114,11 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.9 — December 3, 2026
+- Piece work (handwork) removed from attendance payroll: no longer added to gross pay, payslips, reports, CSV or full & final. Handwork entries still record pieces and labour cost for costing.
+- Changes save by themselves: bonus, other deduction, reason and skip-EMI in a person's month; Payroll Rules; Holidays. A small "Saving… / Saved" note replaces the Save buttons.
+- Advances and EMIs that could not be cut yet are shown: Monthly Payroll shows "of ₹50,000 owed" under the advance cut, and the person's month says how much is left for next month.
 
 ### Version 4.8 — December 3, 2026
 - Attendance & Payroll pages cleaned up: every page has a plain title and a one-line description; emojis and symbol icons removed (buttons say Save, Cancel, Edit, Remove).

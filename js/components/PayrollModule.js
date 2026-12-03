@@ -16,6 +16,39 @@ window.uBMS = window.uBMS || {};
     missed_out: ['Missed OUT', 'red'], in_progress: ['At work', 'blue'], future: ['—', 'slate'], not_employed: ['Not employed', 'slate'],
   };
 
+  // Saves a value by itself shortly after the user stops changing it (no Save button).
+  // The first value seen is the starting point and is not saved; a change still
+  // waiting when the screen closes is saved straight away.
+  function useAutoSave(value, save, delay = 800) {
+    const [state, setState] = React.useState('');
+    const base = React.useRef(null);
+    const pending = React.useRef(null);
+    const saveRef = React.useRef(save);
+    saveRef.current = save;
+    const key = value == null ? null : JSON.stringify(value);
+    const run = async (v) => {
+      pending.current = null;
+      setState('saving');
+      try { await saveRef.current(v); setState('saved'); } catch (e) { setState('error'); }
+    };
+    React.useEffect(() => {
+      if (key === null) return;
+      if (base.current === null) { base.current = key; return; }
+      if (key === base.current) return;
+      base.current = key;
+      pending.current = value;
+      setState('waiting');
+      const t = setTimeout(() => run(value), delay);
+      return () => clearTimeout(t);
+    }, [key]);
+    React.useEffect(() => () => { if (pending.current) saveRef.current(pending.current).catch(() => {}); }, []);
+    return state;
+  }
+  function SaveState({ state }) {
+    const text = { waiting: 'Saving…', saving: 'Saving…', saved: 'Saved', error: 'Not saved — check the values' }[state];
+    return text ? <span className={`text-[11px] ${state === 'error' ? 'text-rose-600' : 'text-slate-500'}`}>{text}</span> : null;
+  }
+
   function MonthPicker({ month, setMonth }) {
     return (
       <div className="flex items-end gap-2">
@@ -70,6 +103,7 @@ window.uBMS = window.uBMS || {};
   function StaffMonthModal({ line, month, locked, canEdit, onClose, showToast, onChanged }) {
     const [fix, setFix] = React.useState(null);
     const [adj, setAdj] = React.useState({ bonus: line.earnings.bonus || '', deduction: line.deductions.other || '', note: line.deductions.otherNote || '', skipEmi: line.deductions.skipEmi });
+    const adjState = useAutoSave(canEdit && !locked ? adj : null, async (v) => { await post('/api/payroll/adjust', { month, staffId: line.staffId, ...v }, showToast); onChanged(); });
     const printSlip = () => {
       const w = window.open('', '_blank', 'width=700,height=900');
       if (!w) return;
@@ -85,7 +119,7 @@ window.uBMS = window.uBMS || {};
       body.innerHTML = `<h1>Payslip — ${esc(monthName(month))}</h1><p class="m">${esc(line.name)} • ${esc(line.role || '')} • ${esc(line.wageType)}</p>
         <table>${row('Paid days', line.attendance.paidDays)}${row('Present / half / absent', `${line.attendance.present} / ${line.attendance.half} / ${line.attendance.absent}`)}
         ${row('Late (minutes)', line.attendance.lateMinutes)}${row('Overtime approved', hm(line.attendance.otApprovedMinutes))}</table><br>
-        <table>${row('Basic pay', inr(line.earnings.base))}${row('Overtime', inr(line.earnings.overtime))}${row('Piece work', inr(line.earnings.pieceRate))}${row('Bonus', inr(line.earnings.bonus))}
+        <table>${row('Basic pay', inr(line.earnings.base))}${row('Overtime', inr(line.earnings.overtime))}${row('Bonus', inr(line.earnings.bonus))}
         ${row('<b>Gross</b>', `<b>${inr(line.earnings.gross)}</b>`)}${row('Late cut', '− ' + inr(line.deductions.lateCut))}${row('Early leaving cut', '− ' + inr(line.deductions.earlyCut))}
         ${row('Advance recovered', '− ' + inr(line.deductions.advance))}${row('Loan EMI', '− ' + inr(line.deductions.emi))}${row('Other deduction', '− ' + inr(line.deductions.other))}
         ${row('<b>Net pay</b>', `<b>${inr(line.net)}</b>`)}</table>
@@ -127,10 +161,9 @@ window.uBMS = window.uBMS || {};
             <tbody className="divide-y divide-slate-100">
               <tr><td className="py-1">Basic ({inr(line.perDay)} / day × {num(line.attendance.paidDays, 1)})</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.base)}</td></tr>
               <tr><td className="py-1">Overtime ({inr(line.hourly)} / h)</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.overtime)}</td></tr>
-              <tr><td className="py-1">Piece work ({num(line.earnings.pieces)} pcs)</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.pieceRate)}</td></tr>
               <tr><td className="py-1">Bonus</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.bonus)}</td></tr>
               <tr><td className="py-1">Late + early cut</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.lateCut + line.deductions.earlyCut)}</td></tr>
-              <tr><td className="py-1">Advance recovered{line.deductions.advanceDue > line.deductions.advance ? ` (${inr(line.deductions.advanceDue - line.deductions.advance)} carried to next month)` : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.advance)}</td></tr>
+              <tr><td className="py-1">Advance recovered{line.deductions.advanceDue > line.deductions.advance ? ` (${inr(line.deductions.advanceDue, 0)} owed; ${inr(line.deductions.advanceDue - line.deductions.advance)} left for next month)` : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.advance)}</td></tr>
               <tr><td className="py-1">Loan EMI{line.deductions.skipEmi ? ' (skipped this month)' : line.deductions.emiCapped ? ' (limited to 50% of pay)' : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.emi)}</td></tr>
               <tr><td className="py-1">Other deduction {line.deductions.otherNote && `(${line.deductions.otherNote})`}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.other)}</td></tr>
               <tr className="font-bold"><td className="py-1.5">Net pay</td><td className="py-1.5 text-right tabular-nums">{inr(line.net)}</td></tr>
@@ -144,7 +177,7 @@ window.uBMS = window.uBMS || {};
               </div>
               <Input label="Reason" value={adj.note} onChange={e => setAdj(a => ({ ...a, note: e.target.value }))} />
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adj.skipEmi} onChange={e => setAdj(a => ({ ...a, skipEmi: e.target.checked }))} /> Skip loan EMI this month</label>
-              <Btn onClick={async () => { await post('/api/payroll/adjust', { month, staffId: line.staffId, ...adj }, showToast, 'Saved'); onChanged(); }}>Save adjustments</Btn>
+              <div className="h-4"><SaveState state={adjState} /></div>
             </div>
           ) : <p className="text-xs text-slate-500">{locked ? 'This month is approved and locked.' : ''}</p>}
         </div>
@@ -173,9 +206,9 @@ window.uBMS = window.uBMS || {};
     const lines = v.lines.filter(l => !q || l.name.toLowerCase().includes(q.toLowerCase()));
     const openLine = open && v.lines.find(l => l.staffId === open);
     const exportCsv = () => window.uBMS.downloadCsv(`payroll-${month}.csv`, [
-      ['Name', 'Wage type', 'Paid days', 'Present', 'Half', 'Absent', 'Late min', 'Early min', 'OT approved h', 'Basic', 'OT pay', 'Piece', 'Bonus', 'Gross', 'Late+early cut', 'Advance', 'EMI', 'Other', 'Net', 'Paid'],
+      ['Name', 'Wage type', 'Paid days', 'Present', 'Half', 'Absent', 'Late min', 'Early min', 'OT approved h', 'Basic', 'OT pay', 'Bonus', 'Gross', 'Late+early cut', 'Advance', 'EMI', 'Other', 'Net', 'Paid'],
       ...v.lines.map(l => [l.name, l.wageType, l.attendance.paidDays, l.attendance.present, l.attendance.half, l.attendance.absent, l.attendance.lateMinutes, l.attendance.earlyMinutes,
-        (l.attendance.otApprovedMinutes / 60).toFixed(2), l.earnings.base, l.earnings.overtime, l.earnings.pieceRate, l.earnings.bonus, l.earnings.gross,
+        (l.attendance.otApprovedMinutes / 60).toFixed(2), l.earnings.base, l.earnings.overtime, l.earnings.bonus, l.earnings.gross,
         l.deductions.lateCut + l.deductions.earlyCut, l.deductions.advance, l.deductions.emi, l.deductions.other, l.net, l.payment ? l.payment.date : ''])
     ]);
     return (
@@ -226,8 +259,8 @@ window.uBMS = window.uBMS || {};
                 <td className="py-2 pr-3 text-right tabular-nums">{l.attendance.lateMinutes + l.attendance.earlyMinutes ? `${l.attendance.lateMinutes + l.attendance.earlyMinutes} min` : '—'}<div className="text-slate-500">{l.deductions.lateCut + l.deductions.earlyCut ? `− ${inr(l.deductions.lateCut + l.deductions.earlyCut)}` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{hm(l.attendance.otApprovedMinutes)}<div className="text-slate-500">{l.attendance.otPendingMinutes ? `${hm(l.attendance.otPendingMinutes)} pending` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earnings.gross)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.advance ? inr(l.deductions.advance) : '—'}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.emi ? inr(l.deductions.emi) : '—'}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.advanceDue ? inr(l.deductions.advance) : '—'}{l.deductions.advanceDue > l.deductions.advance ? <div className="text-amber-700">of {inr(l.deductions.advanceDue, 0)} owed</div> : null}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.emiDue ? inr(l.deductions.emi) : '—'}{l.deductions.emiDue > l.deductions.emi ? <div className="text-amber-700">of {inr(l.deductions.emiDue, 0)} due</div> : null}</td>
                 <td className="py-2 pr-3 text-right tabular-nums font-bold">{inr(l.net)}</td>
                 <td className="py-2 pr-3">{l.payment ? <Badge tone="green">paid {l.payment.date.slice(5)}</Badge> : locked ? <Badge tone="amber">to pay</Badge> : <Badge>open</Badge>}</td>
                 <td className="py-2 pr-3 text-right">{canEdit && locked && !l.payment && l.net > 0 && (
@@ -343,13 +376,17 @@ window.uBMS = window.uBMS || {};
     const [r, setR] = React.useState(null);
     const [hol, setHol] = React.useState(null);
     const [newHol, setNewHol] = React.useState({ date: '', name: '' });
-    React.useEffect(() => { if (data) { setR(data.payroll_rules); setHol(data.holidays.list || []); } }, [data]);
-    if (loading || error || !r) return <Loading error={error} />;
+    // filled once from the server; after that the screen is the source and saves itself
+    React.useEffect(() => { if (data && !r) { setR(data.payroll_rules); setHol(data.holidays.list || []); } }, [data]);
     const isOwner = can(me, 'settings.manage');
+    const rulesState = useAutoSave(isOwner ? r : null, (v) => post('/api/settings/payroll_rules', v, showToast));
+    const canHol = can(me, 'payroll.manage') || isOwner;
+    const holState = useAutoSave(canHol ? hol : null, (v) => post('/api/settings/holidays', { list: v }, showToast), 300);
+    if (loading || error || !r) return <Loading error={error} />;
     const set = (k, v) => setR(x => ({ ...x, [k]: v }));
     return (
       <div>
-        <PageHeader title="Payroll Rules & Holidays" subtitle="These rules decide everyone's pay. Changes apply to months that are not yet approved." />
+        <PageHeader title="Payroll Rules & Holidays" subtitle="These rules decide everyone's pay. Changes save by themselves and apply to months that are not yet approved." />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <Card title="Rules">
             {!isOwner && <p className="text-xs text-slate-500 mb-2">Only the owner can change the rules.</p>}
@@ -380,7 +417,7 @@ window.uBMS = window.uBMS || {};
               <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday (or holiday) is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
               {r.sandwichRule && <label className="flex items-center gap-2 text-xs ml-5"><input type="checkbox" disabled={!isOwner} checked={r.sandwichHolidays !== false} onChange={e => set('sandwichHolidays', e.target.checked)} /> Also for holidays</label>}
               <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift times, break and grace time are set in Setup, Shifts.</p>
-              {isOwner && <Btn onClick={async () => { await post('/api/settings/payroll_rules', r, showToast, 'Rules saved'); reload(true); }}>Save rules</Btn>}
+              {isOwner && <div className="h-4"><SaveState state={rulesState} /></div>}
             </div>
           </Card>
           <Card title="Holidays (paid)">
@@ -393,7 +430,7 @@ window.uBMS = window.uBMS || {};
               {hol.map(h => <div key={h.date} className="flex justify-between py-1.5"><span>{fmtDate(h.date)} — {h.name}</span><button className="text-rose-600" onClick={() => setHol(l => l.filter(x => x.date !== h.date))}>Remove</button></div>)}
               {!hol.length && <Empty>No holidays added.</Empty>}
             </div>
-            <Btn onClick={async () => { await post('/api/settings/holidays', { list: hol }, showToast, 'Holidays saved'); reload(true); }}>Save holidays</Btn>
+            {canHol && <div className="h-4"><SaveState state={holState} /></div>}
           </Card>
         </div>
       </div>
