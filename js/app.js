@@ -440,7 +440,7 @@ function App() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono font-bold text-[11px]">
-              v4.0
+              v4.3
             </span>
             <span className="text-stone-500 text-[11px]">
               &bull; Signed in as {me.name} ({me.roleLabel})
