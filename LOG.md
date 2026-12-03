@@ -16,6 +16,7 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ### 🧵 Handwork, dispatch, billing
 - Handwork batch appears once **all pcs** of an item are punched; the manager **assigns one karigar** per item; only that karigar enters **tags made** (phone). Piece wages, handwork costing and the bill use that number.
+- Items **without dori/plastic** skip handwork; their tags made = sheets punched × ups (the lowest pc), e.g. 5,150 from a 5,200 run, and that is the dispatch and bill quantity.
 - **Per-item dispatch**: a finished item can be sent before the rest of its order; the order shows Dispatched when every item has gone.
 - Draft bill quantity = tags made; the bill is flagged (`qtyAlert`) and shown in red when tags made exceed order + wastage (e.g. more than 5,200 for 5,000).
 

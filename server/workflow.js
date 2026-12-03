@@ -337,9 +337,15 @@ function readyItemIndexes(order) {
 }
 
 // Tags made for an item (from its completed handwork batch), or null.
+// Tags made for an item: the karigar's count when it went through handwork,
+// otherwise what punching produced (sheets punched x ups; the lowest pc wins,
+// since every pc is needed for one tag). null = not known.
 function madeQtyFor(order, idx) {
   const b = db.get('handwork', `HW-${order.id}-${idx + 1}`);
-  return b && b.status === 'completed' ? Number(b.completedQty) || 0 : null;
+  if (b) return b.status === 'completed' ? Number(b.completedQty) || 0 : null;
+  const pcs = liveJobs(order.id).filter(j => j.itemIndex === idx);
+  if (!pcs.length || pcs.some(j => !j.punching || j.punching.status !== 'completed')) return null;
+  return Math.min(...pcs.map(j => (Number(j.punching.goodSheetsPunched) || 0) * (Number(j.ups) || 1)));
 }
 
 // ---------------------------------------------------------------------------

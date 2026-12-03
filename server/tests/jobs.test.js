@@ -162,13 +162,13 @@ test('cutting is one tap; printing needs start, helpers and end', async () => {
   assert.equal(ok(await helper.get('/api/me/work'), 'w').running.length, 0, 'gone from helper phone');
 });
 
-const runPunch = async (jobId) => {
+const runPunch = async (jobId, goodQty = 840) => {
   ok(await puncher.post('/api/production/start', { jobId, helperIds: ['USR-HLP-02'] }), `start punch ${jobId}`);
-  ok(await puncher.post('/api/production/end', { jobId, goodQty: 840 }), `end punch ${jobId}`);
+  ok(await puncher.post('/api/production/end', { jobId, goodQty }), `end punch ${jobId}`);
 };
-const runPrint = async (jobId) => {
+const runPrint = async (jobId, goodQty = 650) => {
   ok(await printer.post('/api/production/start', { jobId, helperIds: ['USR-HLP-01', 'USR-HLP-02'] }), `start print ${jobId}`);
-  ok(await printer.post('/api/production/end', { jobId, goodQty: 650 }), `end print ${jobId}`);
+  ok(await printer.post('/api/production/end', { jobId, goodQty }), `end print ${jobId}`);
 };
 
 test('handwork appears only once ALL pcs of the item are punched', async () => {
@@ -233,14 +233,18 @@ test('a finished item is dispatched on its own; bill uses tags made and flags th
   assert.equal(d.invoice.qtyAlert, true);
   assert.equal(db.get('orders', orderId).stage, 'cutting', 'stage follows the remaining item');
 
-  // finish item 2 (no dori/plastic -> straight to dispatch)
+  // finish item 2 (no dori/plastic -> straight to dispatch). 3,000 + 200 at
+  // 20 ups = 160 sheets; 159 punched -> 3,180 tags counted from punching.
   ok(await cutter.post('/api/production/cut', { jobId: 'JO-0003-P1' }), 'cut');
-  await runPrint('JO-0003-P1');
-  await runPunch('JO-0003-P1');
+  await runPrint('JO-0003-P1', 160);
+  await runPunch('JO-0003-P1', 159);
   assert.equal(db.get('orders', orderId).status, 'ready_dispatch');
+  const row2 = ok(await owner.get('/api/dispatch/queue'), 'queue').readyItems.find(r => r.orderId === orderId && r.itemIndex === 1);
+  assert.equal(row2.madeQty, 3180);
+  assert.equal(row2.qty, 3180);
   const d2 = ok(await owner.post('/api/dispatch', { orderId, carrier: 'DTDC' }), 'dispatch rest');
   assert.equal(d2.order.status, 'shipped');
-  assert.equal(d2.invoice.items[0].quantity, 3000);
+  assert.equal(d2.invoice.items[0].quantity, 3180, 'billed at tags made from punching');
   assert.equal(d2.invoice.qtyAlert, false);
 });
 

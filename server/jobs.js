@@ -358,8 +358,7 @@ function readyItems() {
   for (const o of db.find('orders', x => LIVE.includes(x.status))) {
     for (const idx of wf.readyItemIndexes(o)) {
       const item = o.items[idx];
-      const batch = db.get('handwork', `HW-${o.id}-${idx + 1}`);
-      const made = batch && batch.status === 'completed' ? Number(batch.completedQty) || 0 : null;
+      const made = wf.madeQtyFor(o, idx);
       rows.push({
         orderId: o.id, customerOrderId: o.customerOrderId, customerCompany: o.customerCompany, itemIndex: idx,
         name: item.name || item.itemCode, image: item.image || null, orderedQty: Number(item.quantity) || 0,

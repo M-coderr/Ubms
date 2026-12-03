@@ -32,7 +32,7 @@ Customer / sales places order ──▶ Awaiting approval
 
 The server works out every order's stage after each change (`server/workflow.js`). An order with several items shows the stage of its slowest item that has not been dispatched. Each stage change is added to the customer's order timeline.
 
-**Wastage**: 200 tags for every full 5,000, minimum 200 (5,000 / 7,500 → 200; 10,000 → 400; 15,000 → 600), added to each pc. Sheets = (order qty + wastage) ÷ ups, rounded up. Tags made may be less than order + wastage; if a karigar enters more, the bill is flagged for the biller.
+**Wastage**: 200 tags for every full 5,000, minimum 200 (5,000 / 7,500 → 200; 10,000 → 400; 15,000 → 600), added to each pc. Sheets = (order qty + wastage) ÷ ups, rounded up. Tags made may be less than order + wastage; if more, the bill is flagged for the biller. Items with dori/plastic: tags made = the karigar's count. Items without: tags made = sheets punched × ups (lowest pc), e.g. 5,150 from a 5,200 run.
 
 **Time and cost**: printing and punching are started and ended on the operator's phone; the helpers picked at start see the job on their phones while it runs and cannot be picked for another job until it ends. The time between start and end × the hourly cost of everyone in the crew is the labour cost in the Costing Register (`server/jobs.js`).
 

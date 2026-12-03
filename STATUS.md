@@ -119,6 +119,7 @@ Orders move between stages automatically; customers see only the current stage; 
 - Job cards rebuilt on v4.3: one per item, pcs run separately, phone Start/End with helpers, one-tap cutting, karigar assignment and tags made, per-item dispatch, bill alert above order + wastage.
 - Old job-card modal in the order register replaced by a short form (ups + colours per pc). Production floor timer kept in the browser replaced by server-side start/end.
 - Owner-only test user dropdown on every screen. Dummy staff added: Dilip (cutting), Raju and Vikram (helpers), Sunita (karigar).
+- Items without dori/plastic are counted from punching (sheets punched × ups, lowest pc) and billed at that count.
 - `server/tests/jobs.test.js` (11 tests); 47 tests in total.
 
 ### Version 4.3 — December 3, 2026
