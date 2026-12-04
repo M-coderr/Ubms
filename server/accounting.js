@@ -137,6 +137,11 @@ function salaryPayments() {
       out.push({ date: l.payment.date, amount: l.net, mode: l.payment.mode, name: l.name, staffId: l.staffId, month: run.month,
         earnedExPiece: r2(earned - (l.earnings.pieceRate || 0)) });
     }
+    // the 1–15 payments
+    for (const h of Object.values(run.half1 || {})) {
+      if (!h.payment) continue;
+      out.push({ date: h.payment.date, amount: h.net, mode: h.payment.mode, name: `${h.name} (1–15)`, staffId: h.staffId, month: run.month, earnedExPiece: r2(h.earned) });
+    }
   }
   for (const st of db.list('settlements')) {
     const earned = r2(st.wages + st.encash + st.additions.reduce((a, x) => a + x.amount, 0) - st.deductions.reduce((a, x) => a + x.amount, 0));

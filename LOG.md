@@ -4,6 +4,18 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-04] — v4.14: salary paid in two parts (1–15 and month end)
+
+- Periods: `YYYY-MM-A` = days 1–15, `YYYY-MM-B` = 16 to month end. `payroll_runs[month].half1[staffId]` holds the paid 1–15 line (frozen, with `earned` and `payment`).
+- `staffMonth(..., { half: true })` counts days 1–15 only, no bonus / other deduction / EMI. Full-month mode subtracts `firstHalf.earned` before advances and EMI, and returns `firstHalf`; `net` is the month-end amount. The EMI cap is still 50% of the whole month's pay.
+- Advances: `fromPeriod` (stored on create; old `fromMonth` = that month's B). Default: the previous period if the advance was given within 7 days after it ended and it is still unpaid, else the advance's own period. `advancePeriod(a)` moves past closed periods (month approved, or 1–15 already paid for that person). `GET /api/advances` adds `cutFrom`.
+- `GET /api/payroll/half`, `POST /api/payroll/half/pay` (from the 16th, month not approved; recovers advances with `recoveries[].period = 'A'`; missed punch in 1–15 blocks that person), `POST /api/payroll/half/undo` (puts the advance cuts back).
+- Cash book: 1–15 payments are Salary entries "(1–15)". Full & final settlement subtracts what was paid for 1–15.
+- UI: Monthly Payroll switch (opens on the 1–15 payment after the 15th, else last month's month end), "Paid 1–15" column, payslips / staff phone / Payroll Reports show "Paid for 1–15"; advances "Cut from salary payment" lists periods ("16–30 Nov 2026").
+- Tests: 1–15 amount, advance cut there, no EMI, month end = full − first half, undo; default advance period.
+
+---
+
 ## [2026-12-03] — v4.13: warn when the server needs a restart
 
 - The owner's "Cut from salary of" choice did not stick: the page files were new but the server process was the one started before the update, so it ignored `fromMonth`. (Checked on the current server: an advance dated 3 Dec set to November is cut in November.)

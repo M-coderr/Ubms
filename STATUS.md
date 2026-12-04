@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.13  
+**Version**: 4.14  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.14 — December 4, 2026
+- Salary in two parts. Monthly Payroll has a switch: **1–15 payment** (exact pay for days 1–15, paid from the 16th, one person or all, with Undo) and **Month-end payment** (whole month less what was paid for 1–15). Loan EMI, bonus and other deductions are only at month end.
+- Advances are cut from the next payment after they are given (an advance on 3 Dec comes off the 16–30 Nov payment; one on 10 Dec off the 1–15 Dec payment), or from the payment chosen in "Cut from salary payment".
 
 ### Version 4.13 — December 3, 2026
 - Restart warning: if uBMS was updated but the old server program is still running (screens new, server old, so new fields such as "Cut from salary of" are not saved), a red note asks to close the black uBMS window and double-click start-ubms.bat. The footer version now comes from the running server.

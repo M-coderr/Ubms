@@ -53,7 +53,8 @@ function compute(staffId, lastDay, opts = {}) {
   const monthRows = lines.map(l => ({
     month: months[lines.indexOf(l)], paidDays: l.attendance.paidDays, gross: l.earnings.gross,
     cuts: round2(l.deductions.lateCut + l.deductions.earlyCut + l.deductions.other),
-    earned: round2(l.earnings.gross - l.deductions.lateCut - l.deductions.earlyCut - l.deductions.other),
+    firstHalf: l.firstHalf ? l.firstHalf.earned : 0,
+    earned: round2(l.earnings.gross - l.deductions.lateCut - l.deductions.earlyCut - l.deductions.other - (l.firstHalf ? l.firstHalf.earned : 0)),
   }));
   const wages = round2(monthRows.reduce((a, r) => a + r.earned, 0));
 

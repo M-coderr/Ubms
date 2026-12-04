@@ -494,6 +494,9 @@ route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
   send(res, 200, engine.monthView(body.month));
 });
 route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
+route('GET', '/api/payroll/half', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.halfView(monthParam(url))); });
+route('POST', '/api/payroll/half/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.payHalf(ctx, String(body.month || ''), body)); });
+route('POST', '/api/payroll/half/undo', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.undoHalf(ctx, String(body.month || ''), body.staffId)); });
 route('POST', '/api/payroll/advances', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.giveAdvance(ctx, body)); });
 route('POST', '/api/payroll/advances/update', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.updateAdvance(ctx, body)); });
 route('POST', '/api/payroll/advances/delete', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.deleteAdvance(ctx, body.id)); });
@@ -594,6 +597,10 @@ route('GET', '/api/:name', async (req, res, { ctx, params }) => {
   const data = access.readLegacy(ctx, params.name);
   if (data === undefined) throw httpError(404, 'Unknown collection');
   if (data === null) throw httpError(403, 'Your role cannot see this');
+  // advances: which salary payment each one is (or will be) cut from
+  if (params.name === 'advances' && Array.isArray(data)) {
+    return send(res, 200, data.map(a => ({ ...a, cutFrom: Number(a.amount) - (Number(a.recovered) || 0) > 0 ? engine.advancePeriod(a) : (a.fromPeriod || null) })));
+  }
   send(res, 200, data);
 });
 

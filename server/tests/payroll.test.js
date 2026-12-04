@@ -154,12 +154,18 @@ test('advance can be changed or deleted before anything is cut', async () => {
   const [y, m] = MONTH.split('-').map(Number);
   const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
   const early = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 300, date: `${next}-03`, fromMonth: MONTH })).data;
-  assert.equal(early.fromMonth, MONTH);
+  assert.equal(early.fromPeriod, `${MONTH}-B`);
   assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 300, 'counted in the chosen month');
   assert.equal(engine.staffMonth(daily, next).deductions.advanceDue, 0, 'not counted twice');
+  // nothing chosen: given on the 3rd, before last month was paid -> last month's month-end payment
   const plain = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 200, date: `${next}-03` })).data;
-  assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 300, 'no month chosen: its own month');
-  assert.equal(engine.staffMonth(daily, next).deductions.advanceDue, 200);
+  assert.equal(plain.fromPeriod, `${MONTH}-B`);
+  assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 500, 'next payment after it');
+  // given on the 10th -> that month's 1–15 payment
+  const later = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 100, date: `${next}-10` })).data;
+  assert.equal(later.fromPeriod, `${next}-A`);
+  assert.equal(engine.staffMonth(daily, next, {}, { half: true }).deductions.advanceDue, 100);
+  await owner.post('/api/payroll/advances/delete', { id: later.id });
   assert.equal((await owner.post('/api/payroll/advances', { staffId: daily, amount: 1, fromMonth: 'nov' })).status, 400);
   await owner.post('/api/payroll/advances/delete', { id: early.id });
   await owner.post('/api/payroll/advances/delete', { id: plain.id });
@@ -178,6 +184,36 @@ test('advance cut in full; loan EMI capped at 50% of pay', async () => {
   assert.equal(d.deductions.emiCapped, true);
   await owner.post('/api/payroll/adjust', { month: MONTH, staffId: daily, skipEmi: true, note: 'festival' });
   assert.equal(engine.staffMonth(daily, MONTH, engine.getRun(MONTH).adjustments).deductions.emi, 0);
+});
+
+test('1–15 payment: exact days 1–15, advance cut, month end pays the rest', async () => {
+  const fullBefore = engine.staffMonth(monthly, MONTH, engine.getRun(MONTH).adjustments);
+  const hv = (await owner.get(`/api/payroll/half?month=${MONTH}`)).data;
+  assert.equal(hv.canPay, true);
+  const h = hv.lines.find(x => x.staffId === monthly);
+  const onlyFirst = h.days === undefined && h.attendance;
+  assert.ok(onlyFirst);
+  assert.ok(h.earned > 0 && h.earned < fullBefore.earnings.gross, 'only days 1–15 counted');
+  assert.equal(h.deductions.advance, 2000, 'advance given on the 12th is cut from the 1–15 payment');
+  assert.equal(h.deductions.emi, 0, 'loan EMI only at month end');
+  assert.equal(h.net, h.earned - 2000);
+  const paid = await owner.post('/api/payroll/half/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash', date: '2026-11-16' });
+  assert.equal(paid.status, 200, JSON.stringify(paid.data));
+  assert.equal((await owner.post('/api/payroll/half/pay', { month: MONTH, staffIds: [monthly] })).status, 409, 'cannot pay twice');
+  assert.equal(db.list('advances').find(a => a.staffId === monthly).status, 'recovered');
+  // month end = whole month less what was paid for 1–15; the advance is not cut again
+  const end = engine.staffMonth(monthly, MONTH, engine.getRun(MONTH).adjustments);
+  assert.equal(end.firstHalf.earned, h.earned);
+  assert.equal(end.deductions.advance, 0);
+  assert.equal(end.net + end.deductions.emi + h.earned, fullBefore.net + fullBefore.deductions.emi + fullBefore.deductions.advance);
+  // undo puts the advance back, pay again
+  assert.equal((await owner.post('/api/payroll/half/undo', { month: MONTH, staffId: monthly })).status, 200);
+  assert.equal(db.list('advances').find(a => a.staffId === monthly).recovered, 0);
+  assert.equal((await owner.post('/api/payroll/half/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash', date: '2026-11-16' })).status, 200);
+  const book = (await owner.get('/api/accounting/cashbook?from=2026-11-01&to=2026-11-30')).data;
+  assert.ok(book.cash.entries.some(e => e.source === 'Salary' && e.amount === h.net && e.date === '2026-11-16'));
+  // an advance cannot be put on a payment already made
+  assert.equal((await owner.post('/api/payroll/advances', { staffId: monthly, amount: 10, fromPeriod: `${MONTH}-A` })).status, 409);
 });
 
 test('approve locks the month; pay recovers advance and loan; accounts updated', async () => {

@@ -160,10 +160,11 @@
           row('Overtime', inr(p.earnings.overtime)),
           p.earnings.bonus ? row('Bonus', inr(p.earnings.bonus)) : null,
           row('Late / early cut', `− ${inr(p.deductions.lateCut + p.deductions.earlyCut)}`),
+          p.firstHalf ? row(`Paid for 1–15 (${p.firstHalf.payment.date})`, `− ${inr(p.firstHalf.earned)}`) : null,
           row('Advance', `− ${inr(p.deductions.advance)}`),
           row('Loan EMI', `− ${inr(p.deductions.emi)}`),
           p.deductions.other ? row(`Other (${p.deductions.otherNote})`, `− ${inr(p.deductions.other)}`) : null,
-          row('Net pay', inr(p.net), true)
+          row(p.firstHalf ? 'Month-end pay' : 'Net pay', inr(p.net), true)
         ))),
       h('div', { class: 'card' }, h('h2', {}, 'Days'),
         days.length ? h('table', {}, h('tbody', {}, days.map(d => h('tr', {},

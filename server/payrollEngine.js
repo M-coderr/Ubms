@@ -259,7 +259,8 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const today = opts.today || localDate();
   const rows = new Map(db.find('payroll.dailyAttendance', x => x.staffId === staffId && x.date >= info.from && x.date <= info.to).map(x => [x.date, x]));
   const days = [];
-  for (let d = 1; d <= info.days; d++) {
+  const lastDay = opts.half ? HALF_DAY : info.days; // the 1–15 payment counts days 1–15 only
+  for (let d = 1; d <= lastDay; d++) {
     const date = `${month}-${pad(d)}`;
     days.push(evaluateDay(p, date, rows.get(date), today));
   }
@@ -322,16 +323,21 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const earlyCut = r.earlyLeaveRule !== 'minutes' ? 0 : round2(earlyCutRaw);
   const otRate = Number(r.otMultiplier) || 1;
   const overtime = round2(otPayRaw * otRate);
-  const adj = adjustments[staffId] || {};
+  // bonus and other deductions belong to the month-end payment
+  const adj = opts.half ? {} : (adjustments[staffId] || {});
   const bonus = round2(Number(adj.bonus) || 0);
   const otherDeduction = round2(Number(adj.deduction) || 0);
   const gross = round2(base + overtime + bonus);
-  let available = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
+  const earnedAll = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
+  // month end: what was already paid for 1–15 is not paid again
+  const firstHalf = opts.half || opts.noFirstHalf ? null : firstHalfPaid(staffId, month);
+  let available = Math.max(0, round2(earnedAll - (firstHalf ? firstHalf.earned : 0)));
 
-  // salary advances: cut in full from the salary chosen on the advance (its
-  // "cut from" month) or, once that month is approved, the next open month;
-  // what does not fit waits for the month after
-  const openAdvances = db.find('advances', a => a.staffId === staffId && round2(a.amount - (a.recovered || 0)) > 0 && advanceMonth(a) === month);
+  // salary advances: cut in full from the payment the advance belongs to (the
+  // next payment after it was given, or the one chosen); if that payment is
+  // already made, the next one. What does not fit waits for the next payment.
+  const periods = opts.half ? [`${month}-A`] : firstHalf ? [`${month}-B`] : [`${month}-A`, `${month}-B`];
+  const openAdvances = db.find('advances', a => a.staffId === staffId && round2(a.amount - (a.recovered || 0)) > 0 && periods.includes(advancePeriod(a)));
   const inApproved = round2(db.list('payroll_runs').filter(r => r.status === 'approved' && r.month < month)
     .reduce((x, r) => x + (((r.lines || []).find(l => l.staffId === staffId && !l.payment) || {}).deductions || {}).advance || 0, 0));
   const advanceDue = Math.max(0, round2(openAdvances.reduce((a, x) => a + x.amount - (x.recovered || 0), 0) - inApproved));
@@ -340,14 +346,16 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
 
   // loan EMIs, capped at a share of pay
   const loans = db.find('payroll.loans', l => l.staffId === staffId && String(l.status || 'Active') === 'Active' && Number(l.remainingBalance) > 0 && String(l.disbursedDate || '') <= info.to);
-  const emiDue = adj.skipEmi || opts.noRecoveries ? 0 : round2(loans.reduce((a, l) => a + Math.min(Number(l.monthlyEmi) || 0, Number(l.remainingBalance) || 0), 0));
-  const cap = round2(Math.max(0, gross - lateCut - earlyCut - otherDeduction) * (Number(r.emiMaxPercent ?? 50) / 100));
+  const emiDue = adj.skipEmi || opts.noRecoveries || opts.half ? 0 : round2(loans.reduce((a, l) => a + Math.min(Number(l.monthlyEmi) || 0, Number(l.remainingBalance) || 0), 0));
+  const cap = round2(earnedAll * (Number(r.emiMaxPercent ?? 50) / 100));
   const emi = round2(Math.min(emiDue, cap, available));
   const net = round2(available - emi);
 
   const issues = days.filter(d => d.kind === 'missed_out').map(d => ({ type: 'missed_out', date: d.date, text: d.issue }));
   return {
     staffId, name: p.name, role: p.role, department: p.department, wageType: pWage.wageType,
+    period: opts.half ? `${month}-A` : month, earned: opts.half ? earnedAll : undefined,
+    firstHalf: firstHalf || undefined,
     monthlySalary: pWage.monthlySalary, dailyWage: pWage.dailyWage, shift: p.shift.name,
     perDay: round2(perDay), hourly: round2(hourly),
     rates: [...ratesUsed.values()], salaryChangedInMonth: ratesUsed.size > 1,
@@ -388,18 +396,48 @@ function staffIdsFor(month) {
   });
 }
 
-// The payroll month an advance is cut from: its chosen month, or the first
-// month after it that is not yet approved.
-function advanceMonth(a) {
-  let m = a.fromMonth || String(a.date).slice(0, 7);
-  for (let i = 0; i < 120 && isLocked(m); i++) m = shiftMonth(m, 1);
-  return m;
+// ---------------------------------------------------------------------------
+// Two payments a month: "A" = days 1–15 (paid from the 16th), "B" = the rest of
+// the month (paid after the month ends). A period is written "2026-11-A".
+// ---------------------------------------------------------------------------
+const HALF_DAY = 15;
+const PAY_WINDOW = 7; // days after a period ends in which its salary is usually paid
+const nextPeriod = (p) => (p.endsWith('-A') ? `${p.slice(0, 7)}-B` : `${shiftMonth(p.slice(0, 7), 1)}-A`);
+const prevPeriod = (p) => (p.endsWith('-B') ? `${p.slice(0, 7)}-A` : `${shiftMonth(p.slice(0, 7), -1)}-B`);
+const periodOf = (date) => `${String(date).slice(0, 7)}-${Number(String(date).slice(8, 10)) <= HALF_DAY ? 'A' : 'B'}`;
+function firstHalfPaid(staffId, month) {
+  const run = getRun(month);
+  return (run && run.half1 && run.half1[staffId]) || null;
 }
-function checkFromMonth(m) {
-  if (m === undefined || m === null || m === '') return undefined;
-  if (!/^\d{4}-\d{2}$/.test(String(m))) throw httpError(400, 'Choose the salary month to cut the advance from');
-  if (isLocked(m)) throw httpError(409, `Payroll for ${m} is already approved; choose a later month`);
-  return m;
+// a payment that can no longer take an advance for this person
+function periodClosed(period, staffId) {
+  const month = period.slice(0, 7);
+  if (isLocked(month)) return true;
+  return period.endsWith('-A') && !!firstHalfPaid(staffId, month);
+}
+// the payment an advance starts in: chosen, or the next payment made after it was given
+function startPeriod(a) {
+  if (a.fromPeriod) return a.fromPeriod;
+  if (a.fromMonth) return `${a.fromMonth}-B`;
+  // given in the first week after a period ended, before that period was paid:
+  // it is cut from that payment (e.g. given on 3 Dec, cut from the 16–30 Nov pay)
+  const own = periodOf(a.date);
+  const day = Number(String(a.date).slice(8, 10));
+  const intoPeriod = own.endsWith('-A') ? day : day - HALF_DAY;
+  const prev = prevPeriod(own);
+  return intoPeriod <= PAY_WINDOW && !periodClosed(prev, a.staffId) ? prev : own;
+}
+function advancePeriod(a) {
+  let p = startPeriod(a);
+  for (let i = 0; i < 240 && periodClosed(p, a.staffId); i++) p = nextPeriod(p);
+  return p;
+}
+function checkFromPeriod(p, staffId) {
+  if (p === undefined || p === null || p === '') return undefined;
+  if (/^\d{4}-\d{2}$/.test(String(p))) p = `${p}-B`;
+  if (!/^\d{4}-\d{2}-[AB]$/.test(String(p))) throw httpError(400, 'Choose the salary payment to cut the advance from');
+  if (periodClosed(p, staffId)) throw httpError(409, 'That salary payment is already made or approved; choose a later one');
+  return p;
 }
 
 function getRun(month) {
@@ -527,6 +565,89 @@ function payMonth(ctx, month, { staffIds, mode, date, ref }) {
 }
 
 // ---------------------------------------------------------------------------
+// The 1–15 payment: exactly what each person earned on days 1–15, less any
+// advance that belongs to this payment. Paid from the 16th; the month-end
+// payment is the full month less what was paid here.
+// ---------------------------------------------------------------------------
+function halfLine(staffId, month) {
+  const run = getRun(month);
+  const paid = run && run.half1 && run.half1[staffId];
+  if (paid) return paid;
+  const { days, ...line } = staffMonth(staffId, month, {}, { half: true });
+  return line;
+}
+function halfView(month) {
+  const info = monthInfo(month);
+  const locked = isLocked(month);
+  const ids = new Set(staffIdsFor(month));
+  const run = getRun(month);
+  for (const id of Object.keys((run && run.half1) || {})) ids.add(id);
+  const lines = [...ids].map(id => halfLine(id, month)).filter(l => l.payment || l.earned > 0 || l.attendance.paidDays > 0);
+  const sum = (f) => round2(lines.reduce((a, l) => a + f(l), 0));
+  return {
+    month, from: info.from, to: `${month}-${pad(HALF_DAY)}`, locked,
+    canPay: !locked && localDate() > `${month}-${pad(HALF_DAY)}`,
+    totals: { earned: sum(l => l.earned), advance: sum(l => l.deductions.advance), net: sum(l => l.net), paid: sum(l => (l.payment ? l.net : 0)) },
+    lines,
+  };
+}
+
+function payHalf(ctx, month, { staffIds, mode, date, ref } = {}) {
+  monthInfo(month);
+  return db.tx(() => {
+    if (isLocked(month)) throw httpError(409, 'This month is already approved; pay the full month from the month-end payment');
+    if (localDate() <= `${month}-${pad(HALF_DAY)}`) throw httpError(409, 'The 1–15 payment can be made from the 16th');
+    if (staffIds !== undefined && (!Array.isArray(staffIds) || !staffIds.length)) throw httpError(400, 'Choose who to pay');
+    const run = getRun(month) || { id: month, month, status: 'draft', adjustments: {} };
+    const half1 = { ...(run.half1 || {}) };
+    const ids = staffIds || staffIdsFor(month);
+    const payDate = date || localDate();
+    let count = 0;
+    for (const id of ids) {
+      if (half1[id]) continue;
+      const line = halfLine(id, month);
+      if (!(line.earned > 0)) continue;
+      const issue = (line.issues || [])[0];
+      if (issue) throw httpError(409, `${line.name} has a missed punch on ${issue.date}. Fix it first`);
+      let left = line.deductions.advance;
+      for (const a of db.find('advances', a => a.staffId === id && round2(a.amount - (a.recovered || 0)) > 0).sort((x, y) => x.date.localeCompare(y.date))) {
+        if (left <= 0) break;
+        const take = Math.min(left, round2(a.amount - (a.recovered || 0)));
+        left = round2(left - take);
+        const recovered = round2((a.recovered || 0) + take);
+        db.put('advances', { ...a, recovered, recoveries: [...(a.recoveries || []), { month, period: 'A', amount: take }], status: recovered >= a.amount ? 'recovered' : 'part-recovered' }, ctx.username);
+      }
+      half1[id] = { ...line, payment: { date: payDate, mode: mode || 'Bank Transfer', ref: ref || '', by: ctx.name } };
+      count++;
+    }
+    if (!count) throw httpError(409, staffIds ? 'Already paid for 1–15, or nothing earned' : 'Nobody is left to pay for 1–15');
+    db.put('payroll_runs', { ...run, half1 }, ctx.username);
+    db.audit(ctx.username, 'payroll-half-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: payDate, people: count });
+    return halfView(month);
+  });
+}
+
+// Take back a 1–15 payment entered by mistake (only while the month is open).
+function undoHalf(ctx, month, staffId) {
+  return db.tx(() => {
+    if (isLocked(month)) throw httpError(409, 'This month is approved; reopen it first');
+    const run = getRun(month);
+    const line = run && run.half1 && run.half1[staffId];
+    if (!line) throw httpError(404, 'No 1–15 payment found');
+    for (const a of db.find('advances', a => a.staffId === staffId && (a.recoveries || []).some(r => r.month === month && r.period === 'A'))) {
+      const back = round2(a.recoveries.filter(r => r.month === month && r.period === 'A').reduce((x, r) => x + r.amount, 0));
+      const recovered = round2((a.recovered || 0) - back);
+      db.put('advances', { ...a, recovered, recoveries: a.recoveries.filter(r => !(r.month === month && r.period === 'A')), status: recovered <= 0 ? 'open' : 'part-recovered' }, ctx.username);
+    }
+    const half1 = { ...run.half1 };
+    delete half1[staffId];
+    db.put('payroll_runs', { ...run, half1 }, ctx.username);
+    db.audit(ctx.username, 'payroll-half-undo', 'payroll_runs', month, { staffId, by: ctx.name, month, amount: line.net });
+    return halfView(month);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // HR corrections and OT approval
 // ---------------------------------------------------------------------------
 const HR_STATUSES = ['present', 'half', 'absent', 'paid_leave', 'unpaid_leave', 'off', 'holiday'];
@@ -582,7 +703,7 @@ function decideOt(ctx, { staffId, date, decision, minutes }) {
 // ---------------------------------------------------------------------------
 // Salary advances
 // ---------------------------------------------------------------------------
-function giveAdvance(ctx, { staffId, amount, date, mode, note, fromMonth }) {
+function giveAdvance(ctx, { staffId, amount, date, mode, note, fromMonth, fromPeriod }) {
   const amt = round2(Number(amount));
   if (!(amt > 0)) throw httpError(400, 'Enter an amount');
   const p = profile(staffId);
@@ -591,8 +712,7 @@ function giveAdvance(ctx, { staffId, amount, date, mode, note, fromMonth }) {
     id: `ADV-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, staffId, name: p.name, amount: amt,
     date: date || localDate(), mode: mode || 'Cash', note: note || '', recovered: 0, status: 'open', givenBy: ctx.name,
   };
-  const fm = checkFromMonth(fromMonth);
-  if (fm) rec.fromMonth = fm;
+  rec.fromPeriod = checkFromPeriod(fromPeriod || fromMonth, staffId) || startPeriod(rec);
   return db.tx(() => {
     db.put('advances', rec, ctx.username);
     db.audit(ctx.username, 'advance', 'advances', rec.id, { staffId, by: ctx.name, amount: amt, date: rec.date });
@@ -606,13 +726,13 @@ function editableAdvance(id) {
   const a = db.get('advances', id);
   if (!a) throw httpError(404, 'Advance not found');
   if ((Number(a.recovered) || 0) > 0) throw httpError(409, 'Part of this advance has already been cut from salary, so it cannot be changed');
-  const run = db.list('payroll_runs').find(r => r.status === 'approved' && r.month >= (a.fromMonth || a.date.slice(0, 7))
+  const run = db.list('payroll_runs').find(r => r.status === 'approved' && r.month >= startPeriod(a).slice(0, 7)
     && (r.lines || []).some(l => l.staffId === a.staffId && !l.payment && (l.deductions.advance || 0) > 0));
   if (run) throw httpError(409, `The approved payroll for ${run.month} already cuts this advance. Reopen that month first`);
   return a;
 }
 
-function updateAdvance(ctx, { id, staffId, amount, date, mode, note, fromMonth }) {
+function updateAdvance(ctx, { id, staffId, amount, date, mode, note, fromMonth, fromPeriod }) {
   return db.tx(() => {
     const a = editableAdvance(id);
     const amt = amount === undefined ? a.amount : round2(Number(amount));
@@ -621,7 +741,12 @@ function updateAdvance(ctx, { id, staffId, amount, date, mode, note, fromMonth }
     if (!db.get('users.team', sid) && !db.get('payroll.staffSummary', sid)) throw httpError(404, 'Staff member not found');
     if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Date is required');
     const next = { ...a, staffId: sid, name: profile(sid).name, amount: amt, date: date || a.date, mode: mode || a.mode, note: note ?? a.note, editedBy: ctx.name };
-    if (fromMonth !== undefined) { const fm = checkFromMonth(fromMonth); if (fm) next.fromMonth = fm; else delete next.fromMonth; }
+    const fp = fromPeriod !== undefined ? fromPeriod : fromMonth;
+    if (fp !== undefined) {
+      delete next.fromMonth;
+      const chosen = checkFromPeriod(fp, sid);
+      if (chosen) next.fromPeriod = chosen; else { delete next.fromPeriod; next.fromPeriod = startPeriod(next); }
+    }
     db.put('advances', next, ctx.username);
     db.audit(ctx.username, 'advance-edit', 'advances', id, { staffId: sid, by: ctx.name, before: `${a.name} ${a.amount} on ${a.date}`, after: `${next.name} ${amt} on ${next.date}` });
     return next;
@@ -684,5 +809,5 @@ function rangeView(fromMonth, toMonth) {
 module.exports = {
   rangeView, salaryHistory, wageOn, dayRate,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
-  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advanceMonth, deleteAdvance, payslip, isLocked, getRun, monthInfo,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advancePeriod, halfView, payHalf, undoHalf, deleteAdvance, payslip, isLocked, getRun, monthInfo,
 };

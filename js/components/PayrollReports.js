@@ -119,9 +119,9 @@ window.uBMS = window.uBMS || {};
       ['Overtime approved / pending', `${hm(a.otApprovedMinutes)} / ${hm(a.otPendingMinutes)}`],
       ['Basic pay', inr(e.base)], ['Overtime pay', inr(e.overtime)], ['Bonus', inr(e.bonus)],
       { total: true, cells: ['Gross', inr(e.gross)] },
-      ['Late + early cut', `− ${inr(dd.lateCut + dd.earlyCut)}`], ['Advance recovered' + (dd.advanceDue > dd.advance ? ` (${inr(dd.advanceDue - dd.advance)} left for next month)` : ''), `− ${inr(dd.advance)}`], ['Loan EMI', `− ${inr(dd.emi)}`],
+      ['Late + early cut', `− ${inr(dd.lateCut + dd.earlyCut)}`], ...(line.firstHalf ? [[`Paid for 1–15 (${line.firstHalf.payment.date})`, `− ${inr(line.firstHalf.earned)}`]] : []), ['Advance recovered' + (dd.advanceDue > dd.advance ? ` (${inr(dd.advanceDue - dd.advance)} left for next month)` : ''), `− ${inr(dd.advance)}`], ['Loan EMI', `− ${inr(dd.emi)}`],
       ['Other deduction' + (dd.otherNote ? ` (${dd.otherNote})` : ''), `− ${inr(dd.other)}`],
-      { total: true, cells: ['Net pay', inr(line.net)] },
+      { total: true, cells: [line.firstHalf ? 'Month-end pay' : 'Net pay', inr(line.net)] },
       ['Payment', line.payment ? `${line.payment.date} • ${line.payment.mode}` : statusText(data.status)],
     ];
     const team = (users && users.team) || [];
