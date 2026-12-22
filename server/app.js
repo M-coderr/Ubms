@@ -26,7 +26,7 @@ const MAX_BODY = 30 * 1024 * 1024; // artwork images are sent inline
 // Static files: only the app's own folders are served (never data/ or the db)
 // ---------------------------------------------------------------------------
 const STATIC_ROOTS = ['css', 'js', 'lib', 'icons'];
-const STATIC_FILES = ['index.html', 'staff.html', 'kiosk.html', 'manifest.webmanifest', 'sw.js'];
+const STATIC_FILES = ['index.html', 'staff.html', 'kiosk.html', 'face-register.html', 'manifest.webmanifest', 'sw.js'];
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
@@ -38,6 +38,7 @@ function serveStatic(req, res, urlPath) {
   if (rel === '') rel = 'index.html';
   if (rel === 'staff' || rel === 'app') rel = 'staff.html';
   if (rel === 'kiosk') rel = 'kiosk.html';
+  if (rel === 'face-register') rel = 'face-register.html';
   const top = rel.split('/')[0];
   if (!(STATIC_FILES.includes(rel) || (STATIC_ROOTS.includes(top) && rel.includes('/')))) return false;
   const file = path.normalize(path.join(db.ROOT, rel));

@@ -18,3 +18,13 @@ scratch/
 # uBMS database, backups and first-run passwords (never commit)
 server-data/
 node_modules/
+
+# Android build output, local SDK path and the signing key (never commit the key)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore/
+android/keystore.properties
+android/tools/
+apk/

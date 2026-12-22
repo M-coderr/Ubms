@@ -3,8 +3,8 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.15  
-**Last Updated**: December 3, 2026  
+**Version**: 4.16  
+**Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
@@ -66,6 +66,10 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Sandwich rule (v4.3) | ✅ Complete | Setting, off by default |
 | | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
 | | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
+| **Android apps (v4.16)** | uBMS app | ✅ Built | APK `com.ubms.app`: role-based screens from the server, shop-floor roles get phone screens; print/PDF, CSV to Downloads, file picker, camera |
+| | uBMS Face app | ✅ Built | APK `com.ubms.face`: gate login → face punch kiosk; HR/manager login → face registration; keeps screen on, full screen, settings PIN |
+| | Office https + trust | ✅ Complete | Server makes its own certificate (`server-data/tls`, port 8443); apps trust it by check code; office address first, outside https second |
+| | Build | ✅ Complete | `build-apk.bat` (JDK 21 + Android SDK 35), signing key made once in `android/keystore` (back up) |
 | **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; today's punches; my pay (this & last month); production and handwork entries |
 | | QR punch (gate screen, printed QR, phone scan) | 🗑️ Removed (v4.6) | Punching is by face kiosk; HR adds missing times |
 | **Customer Portal** | Production Order Studio | ✅ Complete | Bespoke garment accessory order workshop: Specification Sheet + Visual Proof Canvas & Job Ticket |
@@ -114,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.16 — December 22, 2026
+- Two Android apps instead of web pages: **uBMS** (everyone, screens follow the role) and **uBMS Face** (gate punch, or face registration with an HR / manager login). Built with `build-apk.bat` into `apk/`.
+- The server also serves https on port 8443 with its own certificate, so the camera works on the office Wi-Fi; the apps trust it after checking the code shown in the server window.
 
 ### Version 4.15 — December 22, 2026
 - The server restarts itself if it stops unexpectedly, and writes why to server-data\server-log.txt (it had closed on the owner's PC with only "Press any key to continue" showing). If it stops more than 5 times in 2 minutes it gives up and says so.

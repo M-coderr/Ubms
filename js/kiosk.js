@@ -28,7 +28,7 @@
     const form = document.createElement('form');
     const h = document.createElement('h2'); h.textContent = 'Gate tablet sign-in';
     const p = document.createElement('p'); p.className = 'hint';
-    p.textContent = 'Use the gate tablet login created in uBMS → Attendance & Payroll → Setup → Face Punch. This tablet stays signed in.';
+    p.textContent = 'Gate tablet: use the gate tablet login (uBMS → Attendance & Payroll → Setup → Face Punch). To register faces, sign in with an HR or manager login. This tablet stays signed in.';
     form.append(h, p);
     if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
     const u = document.createElement('input'); u.autocomplete = 'username'; u.placeholder = 'Username'; u.setAttribute('aria-label', 'Username');
@@ -39,7 +39,11 @@
       e.preventDefault();
       try {
         const r = await api('POST', '/api/auth/login', { username: u.value.trim(), password: pw.value });
-        if (!r.me.permissions.includes('kiosk.use')) { await api('POST', '/api/auth/logout', {}); return showLogin('This login is not a gate tablet login. Create one in Attendance & Payroll → Setup → Face Punch.'); }
+        if (!r.me.permissions.includes('kiosk.use')) {
+          if (r.me.permissions.includes('face.enroll')) { location.href = '/face-register'; return; }
+          await api('POST', '/api/auth/logout', {});
+          return showLogin('This login cannot run the gate kiosk or register faces. Use the gate tablet login, or an HR / manager login to register faces.');
+        }
         start();
       } catch (err) { showLogin(err.message); }
     });
@@ -204,10 +208,22 @@
   }
 
   $('fs').addEventListener('click', () => { (document.documentElement.requestFullscreen || function () {}).call(document.documentElement); });
+  // In the uBMS Face app: already full screen; hold the clock 3 seconds for the
+  // app settings (server address, sign out of this tablet).
+  if (window.uBMSNative) {
+    $('fs').classList.add('hidden');
+    let hold = null;
+    const clock = $('clock').parentElement;
+    clock.addEventListener('pointerdown', () => { hold = setTimeout(() => window.uBMSNative.openSettings(), 3000); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) clock.addEventListener(ev, () => clearTimeout(hold));
+  }
 
   api('GET', '/api/auth/me').then(r => {
     if (!r.me) return showLogin();
-    if (!r.me.permissions.includes('kiosk.use')) return showLogin(`Signed in as ${r.me.name}, which is not a gate tablet login. Sign in with the gate tablet login.`);
+    if (!r.me.permissions.includes('kiosk.use')) {
+      if (r.me.permissions.includes('face.enroll')) { location.href = '/face-register'; return; }
+      return showLogin(`Signed in as ${r.me.name}, which is not a gate tablet login. Sign in with the gate tablet login.`);
+    }
     start();
   }).catch(() => showLogin());
 })();
