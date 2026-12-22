@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-22] — v4.15: server restarts itself after a crash
+
+- Report: on the owner's PC the server printed "uBMS server running", then the window showed "Press any key to continue" (node had exited) with no error, and localhost:8080 could not be reached. v4.14 runs normally here (pages, APIs, first backup), so the cause is local to that PC and is still unknown.
+- `server/index.js` is now a small supervisor: it runs the server as a child (`UBMS_WORKER=1`) and restarts it 3 s after an unexpected exit, logging the exit code (also in hex, for Windows crash codes like 0xC0000005) to `server-data/server-log.txt`. It gives up after more than 5 exits in 2 minutes. Exit 0 (Ctrl+C) and exit 3 (port in use, Node too old) are not restarted. `UBMS_NO_SUPERVISOR=1` runs the server directly.
+- The worker writes uncaught errors (with stack) and each start (version, Node version) to the same log.
+- `start-ubms.bat`: when stopping an old server on the port, also stops its supervisor.
+
+---
+
 ## [2026-12-04] — v4.14: salary paid in two parts (1–15 and month end)
 
 - Periods: `YYYY-MM-A` = days 1–15, `YYYY-MM-B` = 16 to month end. `payroll_runs[month].half1[staffId]` holds the paid 1–15 line (frozen, with `earned` and `payment`).

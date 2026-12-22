@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.14  
+**Version**: 4.15  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.15 — December 22, 2026
+- The server restarts itself if it stops unexpectedly, and writes why to server-data\server-log.txt (it had closed on the owner's PC with only "Press any key to continue" showing). If it stops more than 5 times in 2 minutes it gives up and says so.
 
 ### Version 4.14 — December 4, 2026
 - Salary in two parts. Monthly Payroll has a switch: **1–15 payment** (exact pay for days 1–15, paid from the 16th, one person or all, with Undo) and **Month-end payment** (whole month less what was paid for 1–15). Loan EMI, bonus and other deductions are only at month end.
