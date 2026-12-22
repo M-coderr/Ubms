@@ -95,15 +95,40 @@ Run **`start-tunnel.bat`** after the server is started. It uses [Cloudflare Tunn
 
 The PC must stay on while people use uBMS. Moving to a cloud server later is a copy of the folder plus `server-data/`, then `node server/index.js` there.
 
-### Phones
+### Android apps (v4.16)
 
-Each person opens `/staff` on their phone once, signs in, and adds it to the home screen. The app shows their punches for today, their pay, leave and work entries. Punching itself is done at the face kiosk (below); the QR punch was removed in v4.6. Anyone who could not punch is added by HR in **Attendance & Payroll → Daily Attendance → + Add Custom Punch**, or asks HR from the phone with "tell HR the time".
+Two installed apps instead of browser pages. Both show the screens from the uBMS server, so **updating the server updates the apps**; a new APK is only needed when the app itself changes.
+
+| App | File | For | Opens |
+|---|---|---|---|
+| **uBMS** | `apk/uBMS-<version>.apk` | Everyone: owner, office, supervisors, operators, karigars, customers | Screens for the person's role. Shop-floor roles (only punches, pay and floor entries) get the simple phone screens. |
+| **uBMS Face** | `apk/uBMS-Face-<version>.apk` | Gate tablet and the face-registration tablet | Sign in with the **gate tablet login** → face punch IN/OUT. Sign in with an **HR / manager login** (can register faces) → Face Registration: register, register again, delete. |
+
+**Server addresses.** On first start the app asks for:
+- **Office Wi-Fi address**: the "Android apps" line in the server window, e.g. `https://192.168.1.5:8443`. Typing just `192.168.1.5` is enough. The server makes its own certificate on first start (`server-data/tls/`). The app shows a **check code** once; it must match the "App check code" in the server window. Then press *It matches*.
+- **Outside address** (optional): your fixed https address (named Cloudflare tunnel on your own domain). The app tries the office address first, then the outside one.
+- On the face tablet, an optional **Settings PIN**. Settings open from the "Can't reach uBMS" screen, or on the kiosk by **holding the clock for 3 seconds**; *Sign this tablet out* there switches a tablet between gate and registration mode.
+
+The camera only works over **https**, which is why the server now also listens on port **8443** (`HTTPS_PORT`, `0` = off). The office https address and the outside address keep separate logins, so a phone that uses both signs in once on each.
+
+**In the apps:** printing (invoices, payslips, letters, reports) opens Android's print / *Save as PDF*; CSV exports are saved to *Downloads/uBMS*; outside links (WhatsApp, maps) open in their own apps; Back goes back a screen. The face app keeps the screen on, hides the system bars, and ignores Back. To lock a tablet to the app, use Android's *App pinning* (Settings → Security), or set the app as device owner kiosk with your MDM.
+
+**Building the APKs** (one-time setup, already done on the development PC):
+1. `winget install Microsoft.OpenJDK.21`
+2. Android SDK command-line tools in `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest`, then `android sdk install platforms/android-35 build-tools/35.0.0` (the `android` tool in that folder; it replaced `sdkmanager`).
+3. Double-click **`build-apk.bat`**. The APKs land in `apk/`. Copy them to the phones (WhatsApp / USB / Drive) and open them; Android asks once to allow installing from that source.
+
+The first build makes the **signing key** `android/keystore/ubms-release.jks` with its password in `android/keystore.properties` (both kept out of git). **Back both up.** Android only installs an update over the old app when it is signed with the same key; without it everyone has to uninstall and sign in again.
+
+### Phones in a browser
+
+Without the Android app, each person can still open `/staff` in the phone's browser, sign in, and add it to the home screen. The app shows their punches for today, their pay, leave and work entries. Punching itself is done at the face kiosk (below); the QR punch was removed in v4.6. Anyone who could not punch is added by HR in **Attendance & Payroll → Daily Attendance → + Add Custom Punch**, or asks HR from the phone with "tell HR the time".
 
 ### Face punch at the gate
 
 1. **Attendance & Payroll → Setup ▾ → Face Punch → Create gate tablet login.** Note the username and password. This login can only run the kiosk; it can't see orders, pay or accounts.
-2. On the gate tablet, open the https tunnel address followed by **`/kiosk`**, sign in with that login, and tap **Full screen**. The first start takes about a minute while the recognition models load.
-3. **Register each person** (Face Punch → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
+2. On the gate tablet, install **uBMS Face** and sign in with that login (or, in a browser, open the https address followed by **`/kiosk`** and tap **Full screen**). The first start takes about a minute while the recognition models load.
+3. **Register each person**: in the uBMS Face app signed in with an HR / manager login, or on the office Face Punch page (Face Punch → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
 4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, HR adds the time in Daily Attendance.
 5. During the first week, check the **Recognition report** at the bottom of the Face Punch page (first-try %, confidence per person). Register again anyone with low confidence.
 
@@ -193,11 +218,21 @@ Ubms/
 ├── start-ubms.bat / server.ps1     Start the server (Windows); start-ubms.bat updates first
 ├── update-ubms.bat                 Get the latest uBMS (git pull, skipped if local edits)
 ├── start-tunnel.bat                https address for phones and customers
+├── build-apk.bat                   Build the two Android apps into apk/
+├── android/                        Android apps (one Java project, flavours ubms + face)
+│   └── app/src/main/java/com/ubms/shell/
+│       ├── MainActivity.java       Full-screen server view, camera, file picker, back
+│       ├── SettingsActivity.java   Server addresses, trust office certificate, sign out
+│       ├── NativeBridge.java       window.uBMSNative: print, save file, settings
+│       ├── Pinning.java            Office certificate trusted by fingerprint
+│       └── ServerConfig.java       Saved addresses, office first then outside
 ├── server/                         Node.js server (see Architecture)
 │   └── tests/flow.test.js          End-to-end test of the whole flow
 ├── index.html                      Main app (staff and customers)
 ├── staff.html, js/staff.js         Phone app for staff
 ├── kiosk.html, js/kiosk.js         Gate face-punch kiosk
+├── face-register.html, js/faceRegister.js  Face registration screen (uBMS Face app, HR login)
+├── js/native.js                    Print / downloads / popups inside the Android apps
 ├── js/faceEngine.js                Face recognition on the device (uses lib/face)
 ├── js/
 │   ├── app.js                      Sign-in, role-based shell, live refresh

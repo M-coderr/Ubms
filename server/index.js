@@ -65,6 +65,7 @@ process.on('unhandledRejection', (err) => {
 });
 
 const http = require('node:http');
+const https = require('node:https');
 const os = require('node:os');
 const app = require('./app');
 const db = require('./db');
@@ -76,6 +77,8 @@ if (major < 22 || (major === 22 && minor < 13)) {
 }
 
 const PORT = Number(process.env.PORT) || 8080;
+// Office https for the Android apps (camera needs https). HTTPS_PORT=0 turns it off.
+const HTTPS_PORT = process.env.HTTPS_PORT === undefined ? 8443 : Number(process.env.HTTPS_PORT);
 const { imported, seeded } = app.init();
 
 const server = http.createServer(app.handle);
@@ -91,13 +94,33 @@ server.on('error', (err) => {
   }
   throw err;
 });
+const lan = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+let tlsInfo = null;
+if (HTTPS_PORT) {
+  try {
+    tlsInfo = require('./tls').load(db.DATA_DIR, lan);
+    const secure = https.createServer({ cert: tlsInfo.cert, key: tlsInfo.key }, app.handle);
+    secure.on('error', (err) => {
+      console.error(`  Office https could not start on port ${HTTPS_PORT} (${err.code || err.message}). The apps can still use the outside address.`);
+      logLine(`https not started: ${err.code || err.message}`);
+    });
+    secure.listen(HTTPS_PORT);
+  } catch (e) {
+    console.error('  Office https could not start:', e.message);
+    logLine(`https not started: ${e.message}`);
+  }
+}
 server.listen(PORT, () => {
-  const lan = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log('==========================================================');
   logLine(`Server started (v${require('../package.json').version}, Node ${process.version})`);
   console.log('  uBMS server running');
   console.log(`  This computer : http://localhost:${PORT}/`);
   for (const ip of lan) console.log(`  Office Wi-Fi  : http://${ip}:${PORT}/`);
+  if (tlsInfo) {
+    for (const ip of lan) console.log(`  Android apps  : https://${ip}:${HTTPS_PORT}/`);
+    console.log(`  App check code: ${tlsInfo.fingerprint.replace(/:/g, '').slice(0, 16).match(/.{4}/g).join(' ')}`);
+    if (tlsInfo.made) console.log('  (New office certificate made in server-data\\tls. The apps ask once to trust it.)');
+  }
   console.log(`  Data          : ${db.DATA_DIR}`);
   if (imported) console.log('  Imported existing data from data/*.json (first run).');
   if (seeded) {

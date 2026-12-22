@@ -4,7 +4,7 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
-## [2026-12-22] — v4.16: part payments, hold, arrears / recovery, bank sheet
+## [2026-12-22] — v4.17: part payments, hold, arrears / recovery, bank sheet
 
 - Compared with Zoho Payroll, greytHR, RazorpayX Payroll: owner picked "payments & corrections" first (no PF / ESI / PT used; pays by cash and bank).
 - Salary lines (month end `run.lines[]` and 1–15 `run.half1[id]`) get `payments[]` parts `{id, date, amount, mode, ref, by, at}`; `payment` is set only when fully paid (mode joined, e.g. "Cash + Bank Transfer"). Older records with only `payment` count as one part of the full net (`paymentsOf`). Views add `paid`, `due`, `payments`, `hold`.
@@ -16,6 +16,20 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 - Cash book: one Salary entry per part; the first part also carries the advance / EMI so wage cost = earned.
 - UI: row "Pay" / "Payments" opens a payment panel (paid parts, amount / mode / date / reference, take back last, hold / release); status shows "₹X of ₹Y" / "on hold"; "Bank sheet" button; closed-month person window has "Arrears / Recovery — add to next salary"; payslips show arrears / recovery.
 - Tests: undo returns EMI; hold blocks and is skipped by pay all; part payment limits; cash + bank parts in the cash book; bank sheet amount; arrears / recovery land in the next month and survive a bonus change.
+
+---
+
+## [2026-12-22] — v4.16: Android apps (uBMS and uBMS Face)
+
+- Owner asked for installed apps, not web apps: one uBMS app showing role-based screens, and one face app only for punch IN/OUT and managing face registration. Decisions: native Android shell loading the screens from the server (updates reach phones on server restart), built on this PC, office Wi-Fi + fixed outside https, registration on a separate tablet with the same face app.
+- `android/`: one Java project (no libraries), flavours `ubms` (`com.ubms.app`, opens `/`) and `face` (`com.ubms.face`, opens `/kiosk`); minSdk 29, target 35; version from `package.json` (4.16.0 → versionCode 41600). WebView with camera grant only for our own origin, file chooser, external links to other apps, cookies flushed on pause. Face flavour: screen kept on, system bars hidden, Back ignored, lock task if the device allows it.
+- Server addresses: office then outside, the last one that worked first; probed at `/api/auth/me` before loading. `Pinning.java` trusts a self-signed certificate only by the SHA-256 fingerprint the person confirmed; the same pin is used for WebView SSL errors.
+- `server/tls.js`: builds a self-signed RSA-2048 certificate (20 years, SAN localhost + LAN IPs) with Node crypto only (hand-written DER, no openssl). `server/index.js` serves https on `HTTPS_PORT` (default 8443, 0 = off) and prints the app check code (first 16 hex digits of the fingerprint).
+- `js/native.js` (loaded by index, staff, kiosk, face-register; inert in browsers): `window.print` → Android print; `window.open('')` popups → hidden iframe printed through `uBMSNative.printHtml`; blob/data downloads → `saveFile` into Downloads/uBMS; other-origin `window.open` → outside app.
+- `face-register.html` + `js/faceRegister.js`: tablet screen for `face.enroll` logins — to register / registered / all, search, consent, 5 guided samples, look-alike warning with "Save anyway", delete; asks a temporary password to be changed first. `kiosk.js` sends `face.enroll` logins there; on the app, holding the clock 3 s opens app settings (optional PIN).
+- `js/app.js`: inside the uBMS app, staff whose permissions are only self/production/handwork entries are sent to `/staff`.
+- `build-apk.bat`: finds JDK 21 and the SDK, makes the signing key once (`android/keystore/`, gitignored), builds both release APKs (R8) into `apk/`.
+- Tests: `server/tests/tls.test.js` (certificate valid, kept between starts, serves https with the same fingerprint, `/face-register` and `/js/native.js` served). Checked in a browser: kiosk login → registration, password change, consent, camera step, and the bridge (print, popup print, CSV save, outside link) with a stand-in `uBMSNative`. Not yet tried on a real phone.
 
 ---
 

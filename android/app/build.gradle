@@ -1,0 +1,74 @@
+// Two apps from one code base:
+//   ubms  → "uBMS"       everyone's app, screens follow the person's role
+//   face  → "uBMS Face"  gate tablet: face punch IN/OUT, or face registration for HR
+// The version follows package.json, so the apps and the server move together.
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+}
+
+def pkg = new JsonSlurper().parse(file('../../package.json'))
+def parts = pkg.version.tokenize('.').collect { it as int }
+def code = parts[0] * 10000 + parts[1] * 100 + (parts.size() > 2 ? parts[2] : 0)
+
+def signing = new Properties()
+def signingFile = rootProject.file('keystore.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.ubms.shell'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 29
+        targetSdk 35
+        versionCode code
+        versionName pkg.version
+    }
+
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile rootProject.file(signing['storeFile'])
+                storePassword signing['storePassword']
+                keyAlias signing['keyAlias']
+                keyPassword signing['keyPassword']
+            }
+        }
+    }
+
+    flavorDimensions = ['app']
+    productFlavors {
+        ubms {
+            dimension 'app'
+            applicationId 'com.ubms.app'
+            buildConfigField 'String', 'APP_KIND', '"ubms"'
+            buildConfigField 'String', 'START_PATH', '"/"'
+        }
+        face {
+            dimension 'app'
+            applicationId 'com.ubms.face'
+            buildConfigField 'String', 'APP_KIND', '"face"'
+            buildConfigField 'String', 'START_PATH', '"/kiosk"'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

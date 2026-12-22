@@ -76,6 +76,14 @@ function App() {
     }, type === 'warning' ? 7000 : 4000);
   };
 
+  // In the uBMS Android app, shop-floor roles (only punches, pay and floor
+  // entries) get the simpler phone screens instead of the office screens.
+  React.useEffect(() => {
+    if (!window.uBMSApp || !me || me.kind !== 'staff' || me.mustChange) return;
+    const PHONE_ONLY = ['self.punch', 'self.payroll', 'production.view', 'production.update', 'handwork.view', 'handwork.update'];
+    if ((me.permissions || []).every(p => PHONE_ONLY.includes(p))) location.replace('/staff');
+  }, [me && me.accountId, me && me.mustChange]);
+
   // Who is signed in?
   React.useEffect(() => {
     window.uBMS.api('GET', '/api/auth/me')

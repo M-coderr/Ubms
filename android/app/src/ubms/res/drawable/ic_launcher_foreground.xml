@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tag body: rectangle with a cut top -->
+    <path android:fillColor="#F4F2EC"
+        android:pathData="M42,36 L54,28 L66,36 L66,78 Q66,80 64,80 L44,80 Q42,80 42,78 Z" />
+    <!-- punched hole -->
+    <path android:fillColor="#0F172A"
+        android:pathData="M54,36 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <!-- string -->
+    <path android:strokeColor="#10B981" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M54,36 C48,26 40,24 34,28" />
+    <!-- print lines -->
+    <path android:strokeColor="#0F172A" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M48,52 L60,52 M48,60 L60,60 M48,68 L56,68" />
+</vector>
