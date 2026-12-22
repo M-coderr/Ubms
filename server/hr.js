@@ -344,7 +344,7 @@ function requestsView(staffId) {
 // ---------------------------------------------------------------------------
 const ACTION_TEXT = {
   'attendance-fix': 'Attendance changed', 'payroll-approve': 'Payroll month approved', 'payroll-reopen': 'Payroll month reopened',
-  'payroll-paid': 'Salaries marked paid', 'payroll-adjust': 'Bonus / deduction changed', 'ot-decision': 'Overtime decided',
+  'payroll-paid': 'Salaries marked paid', 'payroll-payment-undo': 'Salary payment taken back', 'payroll-hold': 'Salary put on hold', 'payroll-release': 'Salary hold released', 'payroll-arrears': 'Arrears added', 'payroll-recovery': 'Recovery added', 'payroll-correction-delete': 'Arrears / recovery removed', 'payroll-half-paid': '1–15 salary paid', 'payroll-half-undo': '1–15 payment taken back', 'payroll-adjust': 'Bonus / deduction changed', 'ot-decision': 'Overtime decided',
   'advance': 'Salary advance given', 'advance-edit': 'Salary advance changed', 'advance-delete': 'Salary advance deleted', 'employee-profile': 'Employee details changed', 'salary-change': 'Salary changed',
   'salary-change-removed': 'Salary change removed', 'leave-request': 'Leave requested', 'leave-approved': 'Leave approved',
   'leave-rejected': 'Leave rejected', 'leave-cancelled': 'Leave cancelled', 'correction-request': 'Correction requested',

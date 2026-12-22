@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.15  
+**Version**: 4.16  
 **Last Updated**: December 3, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -114,6 +114,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.16 — December 22, 2026
+- Salary payments like payroll software: pay one person in parts (e.g. cash now, the rest by bank), each part in the cash / bank book; take back a wrong payment; hold a salary (Pay all skips it); arrears or recovery for a closed month go into the next open month's pay; bank sheet (account, IFSC, amount) for bulk transfer. Unpaid part of a 1–15 payment carries into the month-end payment.
 
 ### Version 4.15 — December 22, 2026
 - The server restarts itself if it stops unexpectedly, and writes why to server-data\server-log.txt (it had closed on the owner's PC with only "Press any key to continue" showing). If it stops more than 5 times in 2 minutes it gives up and says so.

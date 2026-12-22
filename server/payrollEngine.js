@@ -327,11 +327,17 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
   const adj = opts.half ? {} : (adjustments[staffId] || {});
   const bonus = round2(Number(adj.bonus) || 0);
   const otherDeduction = round2(Number(adj.deduction) || 0);
-  const gross = round2(base + overtime + bonus);
-  const earnedAll = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction));
-  // month end: what was already paid for 1–15 is not paid again
-  const firstHalf = opts.half || opts.noFirstHalf ? null : firstHalfPaid(staffId, month);
-  let available = Math.max(0, round2(earnedAll - (firstHalf ? firstHalf.earned : 0)));
+  // corrections for months already closed: arrears (+) are paid, recoveries (−) cut, in this month
+  const corrections = (adj.corrections || []).map(c => ({ ...c, amount: round2(Number(c.amount) || 0) }));
+  const arrears = round2(corrections.filter(c => c.amount > 0).reduce((a, c) => a + c.amount, 0));
+  const recovery = round2(-corrections.filter(c => c.amount < 0).reduce((a, c) => a + c.amount, 0));
+  const gross = round2(base + overtime + bonus + arrears);
+  const earnedAll = Math.max(0, round2(gross - lateCut - earlyCut - otherDeduction - recovery));
+  // month end: what was earned for 1–15 is not paid again, but any part of the
+  // 1–15 payment still unpaid is added here
+  const h1 = opts.half || opts.noFirstHalf ? null : firstHalfPaid(staffId, month);
+  const firstHalf = h1 ? { earned: h1.earned, net: h1.net, paid: paidOf(h1), left: dueOf(h1), payments: paymentsOf(h1), payment: h1.payment || null } : null;
+  let available = Math.max(0, round2(earnedAll - (firstHalf ? firstHalf.earned - firstHalf.left : 0)));
 
   // salary advances: cut in full from the payment the advance belongs to (the
   // next payment after it was given, or the one chosen); if that payment is
@@ -366,10 +372,11 @@ function staffMonth(staffId, month, adjustments = {}, opts = {}) {
       lateMinutes, lateDays: days.filter(d => d.lateMinutes > 0).length, earlyMinutes,
       otMinutes, otApprovedMinutes: otApproved, otPendingMinutes: otPending,
     },
-    earnings: { base, overtime, bonus, gross },
+    earnings: { base, overtime, bonus, arrears, gross },
+    corrections,
     deductions: {
       lateCut, earlyCut, advance, advanceDue, emi, emiDue, emiCapped: emi < emiDue, skipEmi: !!adj.skipEmi,
-      other: otherDeduction, otherNote: adj.note || '', total: round2(lateCut + earlyCut + advance + emi + otherDeduction),
+      other: otherDeduction, otherNote: adj.note || '', recovery, total: round2(lateCut + earlyCut + advance + emi + otherDeduction + recovery),
     },
     net,
     issues,
@@ -405,6 +412,26 @@ const PAY_WINDOW = 7; // days after a period ends in which its salary is usually
 const nextPeriod = (p) => (p.endsWith('-A') ? `${p.slice(0, 7)}-B` : `${shiftMonth(p.slice(0, 7), 1)}-A`);
 const prevPeriod = (p) => (p.endsWith('-B') ? `${p.slice(0, 7)}-A` : `${shiftMonth(p.slice(0, 7), -1)}-B`);
 const periodOf = (date) => `${String(date).slice(0, 7)}-${Number(String(date).slice(8, 10)) <= HALF_DAY ? 'A' : 'B'}`;
+// A salary line can be paid in parts. `payments` holds the parts; `payment`
+// is set once it is fully paid (older records only have `payment`).
+const paymentsOf = (l) => l.payments || (l.payment ? [{ ...l.payment, amount: l.net }] : []);
+const paidOf = (l) => round2(paymentsOf(l).reduce((a, x) => a + (Number(x.amount) || 0), 0));
+const dueOf = (l) => Math.max(0, round2(l.net - paidOf(l)));
+const holdOf = (run, staffId) => (run && run.holds && run.holds[staffId]) || null;
+const PAY_MODES = ['Cash', 'Bank Transfer', 'UPI', 'Cheque'];
+function payPart(ctx, line, { amount, mode, date, ref }) {
+  const due = dueOf(line);
+  const amt = amount === undefined || amount === null || amount === '' ? due : round2(Number(amount));
+  if (!(amt > 0)) throw httpError(400, 'Enter the amount paid');
+  if (amt > due + 0.005) throw httpError(400, `Only ${due} is left to pay to ${line.name}`);
+  if (date !== undefined && date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Choose the payment date');
+  const m = PAY_MODES.includes(mode) ? mode : 'Bank Transfer';
+  const part = { id: `SP-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, date: date || localDate(), amount: amt, mode: m, ref: ref || '', by: ctx.name, at: new Date().toISOString() };
+  const payments = [...paymentsOf(line), part];
+  const next = { ...line, payments, paid: round2(payments.reduce((a, x) => a + x.amount, 0)) };
+  if (dueOf(next) <= 0) next.payment = { date: part.date, mode: [...new Set(payments.map(x => x.mode))].join(' + '), ref: part.ref, by: ctx.name };
+  return { next, part, first: paymentsOf(line).length === 0 };
+}
 function firstHalfPaid(staffId, month) {
   const run = getRun(month);
   return (run && run.half1 && run.half1[staffId]) || null;
@@ -472,8 +499,8 @@ function monthView(month, { withDays = true } = {}) {
     canApprove: month < localDate().slice(0, 7),
     rules: rules(),
     issues, pendingOt,
-    totals: { gross: sum(l => l.earnings.gross), deductions: sum(l => l.deductions.total), net: sum(l => l.net), paid: sum(l => (l.payment ? l.net : 0)) },
-    lines: withDays ? lines : lines.map(({ days, ...rest }) => rest),
+    totals: { gross: sum(l => l.earnings.gross), deductions: sum(l => l.deductions.total), net: sum(l => l.net), paid: sum(l => paidOf(l)) },
+    lines: lines.map(({ days, ...rest }) => ({ ...rest, ...(withDays ? { days } : {}), paid: paidOf(rest), due: dueOf(rest), payments: paymentsOf(rest), hold: holdOf(run, rest.staffId) })),
   };
 }
 
@@ -481,7 +508,8 @@ function setAdjustment(ctx, month, staffId, { bonus, deduction, note, skipEmi })
   if (isLocked(month)) throw httpError(409, 'This month is approved and locked');
   return db.tx(() => {
     const run = getRun(month) || { id: month, month, status: 'draft', adjustments: {} };
-    run.adjustments = { ...(run.adjustments || {}), [staffId]: { bonus: Number(bonus) || 0, deduction: Number(deduction) || 0, note: note || '', skipEmi: !!skipEmi, by: ctx.name } };
+    const cur = (run.adjustments || {})[staffId] || {};
+    run.adjustments = { ...(run.adjustments || {}), [staffId]: { ...cur, bonus: Number(bonus) || 0, deduction: Number(deduction) || 0, note: note || '', skipEmi: !!skipEmi, by: ctx.name } };
     db.put('payroll_runs', run, ctx.username);
     db.audit(ctx.username, 'payroll-adjust', 'payroll', staffId, { staffId, by: ctx.name, month, bonus: Number(bonus) || 0, deduction: Number(deduction) || 0, note, skipEmi: !!skipEmi });
     return run.adjustments[staffId];
@@ -508,7 +536,7 @@ function reopenMonth(ctx, month) {
   return db.tx(() => {
     const run = getRun(month);
     if (!run || run.status === 'open' || run.status === 'draft') throw httpError(409, 'Month is not approved');
-    if (run.lines.some(l => l.payment)) throw httpError(409, 'Salaries of this month are already paid; it cannot be reopened');
+    if (run.lines.some(l => paidOf(l) > 0)) throw httpError(409, 'Salaries of this month are already paid; it cannot be reopened');
     const next = { ...run, status: 'draft', lines: undefined, reopenedBy: ctx.name, reopenedAt: new Date().toISOString() };
     delete next.lines;
     db.put('payroll_runs', next, ctx.username);
@@ -517,51 +545,166 @@ function reopenMonth(ctx, month) {
   });
 }
 
-// Mark salaries paid. Recovers advances and loan EMIs at the same time.
-function payMonth(ctx, month, { staffIds, mode, date, ref }) {
+// Record a salary payment for the month end. One person can be paid in parts
+// (e.g. some cash now, the rest by bank); "pay all" pays what is left to everyone
+// not on hold. Advances and loan EMIs are recovered with the first part.
+function recoverAdvancesAndLoans(ctx, staffId, month, line, payDate, period) {
+  let left = line.deductions.advance;
+  for (const a of db.find('advances', a => a.staffId === staffId && round2(a.amount - (a.recovered || 0)) > 0).sort((x, y) => x.date.localeCompare(y.date))) {
+    if (left <= 0) break;
+    const take = Math.min(left, round2(a.amount - (a.recovered || 0)));
+    left = round2(left - take);
+    const recovered = round2((a.recovered || 0) + take);
+    db.put('advances', { ...a, recovered, recoveries: [...(a.recoveries || []), period ? { month, period, amount: take } : { month, amount: take }], status: recovered >= a.amount ? 'recovered' : 'part-recovered' }, ctx.username);
+  }
+  if (period) return;
+  let emiLeft = line.deductions.emi;
+  for (const loan of db.find('payroll.loans', x => x.staffId === staffId && String(x.status || 'Active') === 'Active' && Number(x.remainingBalance) > 0)) {
+    if (emiLeft <= 0) break;
+    const take = round2(Math.min(emiLeft, Number(loan.monthlyEmi) || 0, Number(loan.remainingBalance) || 0));
+    if (take <= 0) continue;
+    emiLeft = round2(emiLeft - take);
+    const remaining = round2(Number(loan.remainingBalance) - take);
+    const history = loan.repaymentHistory || [];
+    db.put('payroll.loans', {
+      ...loan,
+      totalRepaid: round2((Number(loan.totalRepaid) || 0) + take), remainingBalance: remaining, status: remaining <= 0 ? 'Closed' : 'Active',
+      repaymentHistory: [...history, { emiNo: history.length + 1, date: payDate, amount: take, method: 'Salary deduction', note: `${month} salary` }],
+    }, ctx.username);
+  }
+}
+// undo of the above, when every part of a payment is taken back
+function returnAdvancesAndLoans(ctx, staffId, month, period) {
+  const mine = (r) => r.month === month && (period ? r.period === period : !r.period);
+  for (const a of db.find('advances', a => a.staffId === staffId && (a.recoveries || []).some(mine))) {
+    const back = round2(a.recoveries.filter(mine).reduce((x, r) => x + r.amount, 0));
+    const recovered = round2((a.recovered || 0) - back);
+    db.put('advances', { ...a, recovered, recoveries: a.recoveries.filter(r => !mine(r)), status: recovered <= 0 ? 'open' : 'part-recovered' }, ctx.username);
+  }
+  if (period) return;
+  for (const loan of db.find('payroll.loans', x => x.staffId === staffId && (x.repaymentHistory || []).some(h => h.method === 'Salary deduction' && h.note === `${month} salary`))) {
+    const back = round2(loan.repaymentHistory.filter(h => h.method === 'Salary deduction' && h.note === `${month} salary`).reduce((x, h) => x + Number(h.amount), 0));
+    const remaining = round2(Number(loan.remainingBalance) + back);
+    db.put('payroll.loans', {
+      ...loan, totalRepaid: round2((Number(loan.totalRepaid) || 0) - back), remainingBalance: remaining, status: 'Active',
+      repaymentHistory: loan.repaymentHistory.filter(h => !(h.method === 'Salary deduction' && h.note === `${month} salary`)),
+    }, ctx.username);
+  }
+}
+
+function payMonth(ctx, month, { staffIds, mode, date, ref, amount }) {
   return db.tx(() => {
     const run = getRun(month);
     if (!run || run.status === 'draft') throw httpError(409, 'Approve the month before paying');
-    const payDate = date || localDate();
     if (staffIds !== undefined && (!Array.isArray(staffIds) || !staffIds.length)) throw httpError(400, 'Choose who to pay');
+    if (amount !== undefined && amount !== null && amount !== '' && !(staffIds && staffIds.length === 1)) throw httpError(400, 'A part payment is for one person at a time');
     if (staffIds) {
-      const unpaid = staffIds.filter(id => { const l = run.lines.find(x => x.staffId === id); return l && !l.payment; });
-      if (!unpaid.length) throw httpError(409, 'Already paid for this month');
+      for (const id of staffIds) if (holdOf(run, id)) throw httpError(409, `${(run.lines.find(l => l.staffId === id) || {}).name || 'This person'}'s salary is on hold. Release the hold first`);
+      const open = staffIds.filter(id => { const l = run.lines.find(x => x.staffId === id); return l && dueOf(l) > 0; });
+      if (!open.length) throw httpError(409, 'Already paid for this month');
     }
+    let people = 0;
     const lines = run.lines.map(l => {
-      if (l.payment || (staffIds && !staffIds.includes(l.staffId))) return l;
-      // advances: oldest first
-      let left = l.deductions.advance;
-      for (const a of db.find('advances', a => a.staffId === l.staffId && round2(a.amount - (a.recovered || 0)) > 0).sort((x, y) => x.date.localeCompare(y.date))) {
-        if (left <= 0) break;
-        const take = Math.min(left, round2(a.amount - (a.recovered || 0)));
-        left = round2(left - take);
-        const recovered = round2((a.recovered || 0) + take);
-        db.put('advances', { ...a, recovered, recoveries: [...(a.recoveries || []), { month, amount: take }], status: recovered >= a.amount ? 'recovered' : 'part-recovered' }, ctx.username);
-      }
-      // loans
-      let emiLeft = l.deductions.emi;
-      for (const loan of db.find('payroll.loans', x => x.staffId === l.staffId && String(x.status || 'Active') === 'Active' && Number(x.remainingBalance) > 0)) {
-        if (emiLeft <= 0) break;
-        const take = round2(Math.min(emiLeft, Number(loan.monthlyEmi) || 0, Number(loan.remainingBalance) || 0));
-        if (take <= 0) continue;
-        emiLeft = round2(emiLeft - take);
-        const remaining = round2(Number(loan.remainingBalance) - take);
-        const history = loan.repaymentHistory || [];
-        db.put('payroll.loans', {
-          ...loan,
-          totalRepaid: round2((Number(loan.totalRepaid) || 0) + take), remainingBalance: remaining, status: remaining <= 0 ? 'Closed' : 'Active',
-          repaymentHistory: [...history, { emiNo: history.length + 1, date: payDate, amount: take, method: 'Salary deduction', note: `${month} salary` }],
-        }, ctx.username);
-      }
-      return { ...l, payment: { date: payDate, mode: mode || 'Bank Transfer', ref: ref || '', by: ctx.name } };
+      if (dueOf(l) <= 0 || holdOf(run, l.staffId) || (staffIds && !staffIds.includes(l.staffId))) return l;
+      const { next, part, first } = payPart(ctx, l, { amount: staffIds ? amount : undefined, mode, date, ref });
+      if (first) recoverAdvancesAndLoans(ctx, l.staffId, month, l, part.date);
+      people++;
+      return next;
     });
-    const allPaid = lines.every(l => l.payment || l.net === 0);
+    if (!people) throw httpError(409, 'Nobody is left to pay (paid already, or on hold)');
+    const allPaid = lines.every(l => dueOf(l) <= 0);
     const next = { ...run, lines, status: allPaid ? 'paid' : 'approved' };
     db.put('payroll_runs', next, ctx.username);
-    db.audit(ctx.username, 'payroll-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: payDate, people: lines.filter(l => l.payment && l.payment.date === payDate).length });
+    db.audit(ctx.username, 'payroll-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: date || localDate(), people, amount: staffIds && amount ? Number(amount) : undefined });
     return next;
   });
+}
+
+// Take back the last payment part of one person (entered by mistake).
+function undoPayment(ctx, month, staffId) {
+  return db.tx(() => {
+    const run = getRun(month);
+    const i = run && run.lines ? run.lines.findIndex(l => l.staffId === staffId) : -1;
+    if (i < 0) throw httpError(404, 'No salary line found');
+    const l = run.lines[i];
+    const parts = paymentsOf(l);
+    if (!parts.length) throw httpError(409, 'Nothing has been paid yet');
+    const last = parts[parts.length - 1];
+    const payments = parts.slice(0, -1);
+    const line = { ...l, payments, paid: round2(payments.reduce((a, x) => a + x.amount, 0)) };
+    delete line.payment;
+    if (!payments.length) returnAdvancesAndLoans(ctx, staffId, month);
+    const lines = run.lines.slice(); lines[i] = line;
+    db.put('payroll_runs', { ...run, lines, status: 'approved' }, ctx.username);
+    db.audit(ctx.username, 'payroll-payment-undo', 'payroll_runs', month, { staffId, by: ctx.name, month, amount: last.amount, date: last.date, mode: last.mode });
+    return monthView(month);
+  });
+}
+
+// Hold a person's salary for a month (both payments): "pay all" skips them.
+function setHold(ctx, month, staffId, { hold, note }) {
+  monthInfo(month);
+  return db.tx(() => {
+    const run = getRun(month) || { id: month, month, status: 'draft', adjustments: {} };
+    const holds = { ...(run.holds || {}) };
+    if (hold) {
+      if (!String(note || '').trim()) throw httpError(400, 'Write why the salary is held');
+      holds[staffId] = { note: String(note).trim().slice(0, 200), by: ctx.name, at: new Date().toISOString() };
+    } else delete holds[staffId];
+    db.put('payroll_runs', { ...run, holds }, ctx.username);
+    db.audit(ctx.username, hold ? 'payroll-hold' : 'payroll-release', 'payroll', staffId, { staffId, by: ctx.name, month, note: note || '' });
+    return { month, staffId, hold: holds[staffId] || null };
+  });
+}
+
+// Arrears (+) or recovery (−) for a month that is already closed, added to the
+// pay of the first month after it that is still open (or the month chosen).
+function addCorrection(ctx, { staffId, forMonth, month, amount, note }) {
+  monthInfo(forMonth);
+  const amt = round2(Number(amount));
+  if (!amt) throw httpError(400, 'Enter the amount (minus for a recovery)');
+  if (!String(note || '').trim()) throw httpError(400, 'Write the reason');
+  if (!db.get('users.team', staffId) && !db.get('payroll.staffSummary', staffId)) throw httpError(404, 'Staff member not found');
+  let target = month;
+  if (target) { monthInfo(target); if (isLocked(target)) throw httpError(409, `${target} is already approved; choose a later month`); }
+  else { target = shiftMonth(forMonth, 1); for (let i = 0; i < 24 && isLocked(target); i++) target = shiftMonth(target, 1); }
+  return db.tx(() => {
+    const run = getRun(target) || { id: target, month: target, status: 'draft', adjustments: {} };
+    const cur = (run.adjustments || {})[staffId] || {};
+    const rec = { id: `COR-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, forMonth, amount: amt, note: String(note).trim().slice(0, 200), by: ctx.name, at: new Date().toISOString() };
+    run.adjustments = { ...(run.adjustments || {}), [staffId]: { ...cur, corrections: [...(cur.corrections || []), rec] } };
+    db.put('payroll_runs', run, ctx.username);
+    db.audit(ctx.username, amt > 0 ? 'payroll-arrears' : 'payroll-recovery', 'payroll', staffId, { staffId, by: ctx.name, month: target, forMonth, amount: amt, note: rec.note });
+    return { ...rec, month: target };
+  });
+}
+function removeCorrection(ctx, { month, staffId, id }) {
+  if (isLocked(month)) throw httpError(409, 'This month is approved and locked');
+  return db.tx(() => {
+    const run = getRun(month);
+    const cur = run && run.adjustments && run.adjustments[staffId];
+    const c = cur && (cur.corrections || []).find(x => x.id === id);
+    if (!c) throw httpError(404, 'Correction not found');
+    run.adjustments = { ...run.adjustments, [staffId]: { ...cur, corrections: cur.corrections.filter(x => x.id !== id) } };
+    db.put('payroll_runs', run, ctx.username);
+    db.audit(ctx.username, 'payroll-correction-delete', 'payroll', staffId, { staffId, by: ctx.name, month, amount: c.amount, note: c.note });
+    return { deleted: id };
+  });
+}
+
+// What is left to pay, with bank details, for a bank upload sheet.
+function bankSheet(month, part) {
+  const run = getRun(month);
+  const lines = part === 'half' ? halfView(month).lines : (run && run.lines ? run.lines : []);
+  const rows = [];
+  for (const l of lines) {
+    const due = dueOf(l);
+    if (due <= 0 || holdOf(run, l.staffId)) continue;
+    const s = db.get('payroll.staffSummary', l.staffId) || {};
+    const bank = s.bank || {};
+    rows.push({ staffId: l.staffId, name: l.name, amount: due, accountName: bank.accountName || l.name, accountNo: bank.accountNo || '', ifsc: bank.ifsc || '', bankName: bank.bankName || '', upi: s.upi || '' });
+  }
+  return { month, part: part === 'half' ? 'half' : 'end', rows };
 }
 
 // ---------------------------------------------------------------------------
@@ -582,67 +725,69 @@ function halfView(month) {
   const ids = new Set(staffIdsFor(month));
   const run = getRun(month);
   for (const id of Object.keys((run && run.half1) || {})) ids.add(id);
-  const lines = [...ids].map(id => halfLine(id, month)).filter(l => l.payment || l.earned > 0 || l.attendance.paidDays > 0);
+  const lines = [...ids].map(id => halfLine(id, month)).filter(l => paidOf(l) > 0 || l.earned > 0 || l.attendance.paidDays > 0)
+    .map(l => ({ ...l, paid: paidOf(l), due: dueOf(l), payments: paymentsOf(l), hold: holdOf(run, l.staffId) }));
   const sum = (f) => round2(lines.reduce((a, l) => a + f(l), 0));
   return {
     month, from: info.from, to: `${month}-${pad(HALF_DAY)}`, locked,
     canPay: !locked && localDate() > `${month}-${pad(HALF_DAY)}`,
-    totals: { earned: sum(l => l.earned), advance: sum(l => l.deductions.advance), net: sum(l => l.net), paid: sum(l => (l.payment ? l.net : 0)) },
+    totals: { earned: sum(l => l.earned), advance: sum(l => l.deductions.advance), net: sum(l => l.net), paid: sum(l => l.paid) },
     lines,
   };
 }
 
-function payHalf(ctx, month, { staffIds, mode, date, ref } = {}) {
+// Pay the 1–15 salary: everyone (what is left), or one person (in parts if wanted).
+function payHalf(ctx, month, { staffIds, mode, date, ref, amount } = {}) {
   monthInfo(month);
   return db.tx(() => {
-    if (isLocked(month)) throw httpError(409, 'This month is already approved; pay the full month from the month-end payment');
+    if (isLocked(month)) throw httpError(409, 'This month is already approved; pay the rest with the month-end payment');
     if (localDate() <= `${month}-${pad(HALF_DAY)}`) throw httpError(409, 'The 1–15 payment can be made from the 16th');
     if (staffIds !== undefined && (!Array.isArray(staffIds) || !staffIds.length)) throw httpError(400, 'Choose who to pay');
+    const one = amount !== undefined && amount !== null && amount !== '';
+    if (one && !(staffIds && staffIds.length === 1)) throw httpError(400, 'A part payment is for one person at a time');
     const run = getRun(month) || { id: month, month, status: 'draft', adjustments: {} };
     const half1 = { ...(run.half1 || {}) };
     const ids = staffIds || staffIdsFor(month);
-    const payDate = date || localDate();
     let count = 0;
     for (const id of ids) {
-      if (half1[id]) continue;
-      const line = halfLine(id, month);
-      if (!(line.earned > 0)) continue;
+      const line = half1[id] || halfLine(id, month);
+      if (!(line.earned > 0) || dueOf(line) <= 0) continue;
+      if (holdOf(run, id)) { if (staffIds) throw httpError(409, `${line.name}'s salary is on hold. Release the hold first`); continue; }
       const issue = (line.issues || [])[0];
-      if (issue) throw httpError(409, `${line.name} has a missed punch on ${issue.date}. Fix it first`);
-      let left = line.deductions.advance;
-      for (const a of db.find('advances', a => a.staffId === id && round2(a.amount - (a.recovered || 0)) > 0).sort((x, y) => x.date.localeCompare(y.date))) {
-        if (left <= 0) break;
-        const take = Math.min(left, round2(a.amount - (a.recovered || 0)));
-        left = round2(left - take);
-        const recovered = round2((a.recovered || 0) + take);
-        db.put('advances', { ...a, recovered, recoveries: [...(a.recoveries || []), { month, period: 'A', amount: take }], status: recovered >= a.amount ? 'recovered' : 'part-recovered' }, ctx.username);
-      }
-      half1[id] = { ...line, payment: { date: payDate, mode: mode || 'Bank Transfer', ref: ref || '', by: ctx.name } };
+      if (issue && !half1[id]) throw httpError(409, `${line.name} has a missed punch on ${issue.date}. Fix it first`);
+      const { next, first } = payPart(ctx, line, { amount: one ? amount : undefined, mode, date, ref });
+      if (first) recoverAdvancesAndLoans(ctx, id, month, line, next.payments[0].date, 'A');
+      half1[id] = next;
       count++;
     }
-    if (!count) throw httpError(409, staffIds ? 'Already paid for 1–15, or nothing earned' : 'Nobody is left to pay for 1–15');
+    if (!count) throw httpError(409, staffIds ? 'Already paid for 1–15, on hold, or nothing earned' : 'Nobody is left to pay for 1–15');
     db.put('payroll_runs', { ...run, half1 }, ctx.username);
-    db.audit(ctx.username, 'payroll-half-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: payDate, people: count });
+    db.audit(ctx.username, 'payroll-half-paid', 'payroll_runs', month, { by: ctx.name, month, mode: mode || 'Bank Transfer', date: date || localDate(), people: count, amount: one ? Number(amount) : undefined });
     return halfView(month);
   });
 }
 
-// Take back a 1–15 payment entered by mistake (only while the month is open).
+// Take back the last 1–15 payment part of one person (only while the month is open).
 function undoHalf(ctx, month, staffId) {
   return db.tx(() => {
     if (isLocked(month)) throw httpError(409, 'This month is approved; reopen it first');
     const run = getRun(month);
     const line = run && run.half1 && run.half1[staffId];
     if (!line) throw httpError(404, 'No 1–15 payment found');
-    for (const a of db.find('advances', a => a.staffId === staffId && (a.recoveries || []).some(r => r.month === month && r.period === 'A'))) {
-      const back = round2(a.recoveries.filter(r => r.month === month && r.period === 'A').reduce((x, r) => x + r.amount, 0));
-      const recovered = round2((a.recovered || 0) - back);
-      db.put('advances', { ...a, recovered, recoveries: a.recoveries.filter(r => !(r.month === month && r.period === 'A')), status: recovered <= 0 ? 'open' : 'part-recovered' }, ctx.username);
-    }
+    const parts = paymentsOf(line);
+    const last = parts[parts.length - 1];
     const half1 = { ...run.half1 };
-    delete half1[staffId];
+    if (parts.length <= 1) {
+      returnAdvancesAndLoans(ctx, staffId, month, 'A');
+      delete half1[staffId];
+    } else {
+      const payments = parts.slice(0, -1);
+      const next = { ...line, payments, paid: round2(payments.reduce((a, x) => a + x.amount, 0)) };
+      delete next.payment;
+      half1[staffId] = next;
+    }
     db.put('payroll_runs', { ...run, half1 }, ctx.username);
-    db.audit(ctx.username, 'payroll-half-undo', 'payroll_runs', month, { staffId, by: ctx.name, month, amount: line.net });
+    db.audit(ctx.username, 'payroll-half-undo', 'payroll_runs', month, { staffId, by: ctx.name, month, amount: last ? last.amount : line.net });
     return halfView(month);
   });
 }
@@ -772,7 +917,7 @@ function payslip(staffId, month) {
   return {
     ...line,
     month,
-    status: line.payment ? `Paid on ${line.payment.date}` : view && view.status === 'approved' ? 'Approved, payment pending' : isCurrent ? 'Running (month not closed)' : 'Not yet approved',
+    status: line.payment ? `Paid on ${line.payment.date}` : paidOf(line) > 0 ? `Part paid: ${paidOf(line)} of ${line.net}` : view && view.status === 'approved' ? 'Approved, payment pending' : isCurrent ? 'Running (month not closed)' : 'Not yet approved',
   };
 }
 
@@ -809,5 +954,5 @@ function rangeView(fromMonth, toMonth) {
 module.exports = {
   rangeView, salaryHistory, wageOn, dayRate,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
-  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advancePeriod, halfView, payHalf, undoHalf, deleteAdvance, payslip, isLocked, getRun, monthInfo,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advancePeriod, halfView, payHalf, undoHalf, undoPayment, setHold, addCorrection, removeCorrection, bankSheet, paidOf, dueOf, paymentsOf, deleteAdvance, payslip, isLocked, getRun, monthInfo,
 };

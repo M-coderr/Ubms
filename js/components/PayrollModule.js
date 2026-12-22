@@ -107,6 +107,30 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // One person's month (days + adjustments + printable payslip)
   // -------------------------------------------------------------------------
+  // A closed month was wrong: pay the difference (arrears) or cut it (recovery)
+  // in the next month that is still open.
+  function CorrectionForm({ line, month, showToast }) {
+    const [f, setF] = React.useState({ kind: 'arrears', amount: '', note: '' });
+    const [done, setDone] = React.useState(null);
+    const save = async () => {
+      const amt = Math.abs(Number(f.amount)) * (f.kind === 'arrears' ? 1 : -1);
+      const r = await post('/api/payroll/correction', { staffId: line.staffId, forMonth: month, amount: amt, note: f.note }, showToast);
+      setDone(r); setF({ kind: f.kind, amount: '', note: '' });
+    };
+    return (
+      <div className="space-y-2">
+        <p className="text-xs text-slate-600">This month is closed. If its pay was wrong, add the difference to a later salary.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Select label="Type" value={f.kind} onChange={e => setF(x => ({ ...x, kind: e.target.value }))}><option value="arrears">Arrears (pay more)</option><option value="recovery">Recovery (cut)</option></Select>
+          <Input label="Amount ₹" type="number" value={f.amount} onChange={e => setF(x => ({ ...x, amount: e.target.value }))} />
+        </div>
+        <Input label="Reason" value={f.note} onChange={e => setF(x => ({ ...x, note: e.target.value }))} placeholder="e.g. 12th marked absent by mistake" />
+        <Btn disabled={!(Number(f.amount) > 0) || !f.note.trim()} onClick={() => save().catch(() => {})}>Add to next salary</Btn>
+        {done && <p className="text-xs text-emerald-700">Added to the {monthName(done.month)} salary.</p>}
+      </div>
+    );
+  }
+
   function StaffMonthModal({ line, month, locked, canEdit, onClose, showToast, onChanged }) {
     const [fix, setFix] = React.useState(null);
     const [adj, setAdj] = React.useState({ bonus: line.earnings.bonus || '', deduction: line.deductions.other || '', note: line.deductions.otherNote || '', skipEmi: line.deductions.skipEmi });
@@ -128,7 +152,7 @@ window.uBMS = window.uBMS || {};
         ${row('Late (minutes)', line.attendance.lateMinutes)}${row('Overtime approved', hm(line.attendance.otApprovedMinutes))}</table><br>
         <table>${row('Basic pay', inr(line.earnings.base))}${row('Overtime', inr(line.earnings.overtime))}${row('Bonus', inr(line.earnings.bonus))}
         ${row('<b>Gross</b>', `<b>${inr(line.earnings.gross)}</b>`)}${row('Late cut', '− ' + inr(line.deductions.lateCut))}${row('Early leaving cut', '− ' + inr(line.deductions.earlyCut))}
-        ${line.firstHalf ? row('Already paid for 1–15', '− ' + inr(line.firstHalf.earned)) : ''}${row('Advance recovered', '− ' + inr(line.deductions.advance))}${row('Loan EMI', '− ' + inr(line.deductions.emi))}${row('Other deduction', '− ' + inr(line.deductions.other))}
+        ${line.firstHalf ? row('Already paid for 1–15', '− ' + inr(line.firstHalf.earned - line.firstHalf.left)) : ''}${(line.corrections || []).map(c => row(`${c.amount > 0 ? 'Arrears' : 'Recovery'} for ${esc(monthName(c.forMonth))}: ${esc(c.note)}`, (c.amount > 0 ? '+ ' : '− ') + inr(Math.abs(c.amount)))).join('')}${row('Advance recovered', '− ' + inr(line.deductions.advance))}${row('Loan EMI', '− ' + inr(line.deductions.emi))}${row('Other deduction', '− ' + inr(line.deductions.other))}
         ${row(line.firstHalf ? '<b>Net pay (16th to month end)</b>' : '<b>Net pay</b>', `<b>${inr(line.net)}</b>`)}</table>
         <p class="m">${line.payment ? `Paid on ${esc(line.payment.date)} by ${esc(line.payment.mode)}` : 'Not yet paid'}</p>`;
       doc.body.appendChild(body);
@@ -140,7 +164,7 @@ window.uBMS = window.uBMS || {};
           <Stat label="Paid days" value={num(line.attendance.paidDays, 1)} sub={`${line.attendance.present} present • ${line.attendance.half} half • ${line.attendance.absent} absent`} />
           <Stat label="Late / early" value={`${line.attendance.lateMinutes} / ${line.attendance.earlyMinutes} min`} sub={`Cut ${inr(line.deductions.lateCut + line.deductions.earlyCut)}`} tone={line.attendance.lateMinutes ? 'warn' : undefined} />
           <Stat label="Overtime" value={hm(line.attendance.otApprovedMinutes)} sub={line.attendance.otPendingMinutes ? `${hm(line.attendance.otPendingMinutes)} waiting approval` : `Pay ${inr(line.earnings.overtime)}`} />
-          <Stat label={line.firstHalf ? 'Month-end pay' : 'Net pay'} value={inr(line.net)} tone="good" sub={line.firstHalf ? `1–15 paid ${inr(line.firstHalf.net)}` : `Gross ${inr(line.earnings.gross)}`} />
+          <Stat label={line.firstHalf ? 'Month-end pay' : 'Net pay'} value={inr(line.net)} tone="good" sub={line.firstHalf ? `1–15 paid ${inr(line.firstHalf.paid)}` : `Gross ${inr(line.earnings.gross)}`} />
         </div>
         <div className="max-h-[45vh] overflow-y-auto border border-slate-200 rounded-xl">
           <table className="w-full text-xs">
@@ -170,7 +194,12 @@ window.uBMS = window.uBMS || {};
               <tr><td className="py-1">Overtime ({inr(line.hourly)} / h)</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.overtime)}</td></tr>
               <tr><td className="py-1">Bonus</td><td className="py-1 text-right tabular-nums">{inr(line.earnings.bonus)}</td></tr>
               <tr><td className="py-1">Late + early cut</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.lateCut + line.deductions.earlyCut)}</td></tr>
-              {line.firstHalf && <tr><td className="py-1">Already paid for 1–15 ({fmtDate(line.firstHalf.payment.date)})</td><td className="py-1 text-right tabular-nums">− {inr(line.firstHalf.earned)}</td></tr>}
+              {line.firstHalf && <tr><td className="py-1">Already paid for 1–15{line.firstHalf.left > 0 ? ` (${inr(line.firstHalf.left)} of it still unpaid, added here)` : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.firstHalf.earned - line.firstHalf.left)}</td></tr>}
+              {(line.corrections || []).map(c => (
+                <tr key={c.id}><td className="py-1">{c.amount > 0 ? 'Arrears' : 'Recovery'} for {monthName(c.forMonth)}: {c.note}
+                  {canEdit && !locked && <button className="ml-2 text-rose-600 underline" onClick={async () => { if (!confirm('Remove this?')) return; await post('/api/payroll/correction/delete', { month, staffId: line.staffId, id: c.id }, showToast, 'Removed'); onChanged(); }}>remove</button>}</td>
+                  <td className="py-1 text-right tabular-nums">{c.amount > 0 ? '+ ' : '− '}{inr(Math.abs(c.amount))}</td></tr>
+              ))}
               <tr><td className="py-1">Advance recovered{line.deductions.advanceDue > line.deductions.advance ? ` (${inr(line.deductions.advanceDue, 0)} owed; ${inr(line.deductions.advanceDue - line.deductions.advance)} left for next month)` : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.advance)}</td></tr>
               <tr><td className="py-1">Loan EMI{line.deductions.skipEmi ? ' (skipped this month)' : line.deductions.emiCapped ? ' (limited to 50% of pay)' : ''}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.emi)}</td></tr>
               <tr><td className="py-1">Other deduction {line.deductions.otherNote && `(${line.deductions.otherNote})`}</td><td className="py-1 text-right tabular-nums">− {inr(line.deductions.other)}</td></tr>
@@ -187,7 +216,7 @@ window.uBMS = window.uBMS || {};
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adj.skipEmi} onChange={e => setAdj(a => ({ ...a, skipEmi: e.target.checked }))} /> Skip loan EMI this month</label>
               <div className="h-4"><SaveState state={adjState} /></div>
             </div>
-          ) : <p className="text-xs text-slate-500">{locked ? 'This month is approved and locked.' : ''}</p>}
+          ) : locked && canEdit ? <CorrectionForm line={line} month={month} showToast={showToast} /> : <p className="text-xs text-slate-500">{locked ? 'This month is approved and locked.' : ''}</p>}
         </div>
         <div className="flex justify-end gap-2 mt-4">
           <Btn kind="secondary" onClick={printSlip}>Print payslip</Btn>
@@ -229,23 +258,95 @@ window.uBMS = window.uBMS || {};
     );
   }
 
+  // Status of one person's salary payment in a table row.
+  function PayStatus({ l, open }) {
+    if (l.hold) return <span title={`Held by ${l.hold.by}: ${l.hold.note}`}><Badge tone="red">on hold</Badge></span>;
+    if (l.payment) return <Badge tone="green">paid {l.payment.date.slice(5)}</Badge>;
+    if (l.paid > 0) return <Badge tone="amber">{inr(l.paid, 0)} of {inr(l.net, 0)}</Badge>;
+    return open ? <Badge tone="amber">to pay</Badge> : <Badge>open</Badge>;
+  }
+
+  // One person's payment: parts paid so far, pay (all or part), take back the
+  // last part, hold / release.
+  function PersonPay({ line, month, kind, canPay, onClose, onChanged, showToast }) {
+    const half = kind === 'half';
+    const [f, setF] = React.useState({ amount: line.due, mode: 'Bank Transfer', date: today(), ref: '' });
+    const [holdNote, setHoldNote] = React.useState('');
+    const parts = line.payments || [];
+    const done = async (fn) => { try { await fn(); onChanged(); onClose(); } catch (e) { /* toast shown */ } };
+    const pay = () => done(() => post(half ? '/api/payroll/half/pay' : '/api/payroll/pay', { month, staffIds: [line.staffId], amount: Number(f.amount), mode: f.mode, date: f.date, ref: f.ref }, showToast,
+      Number(f.amount) < line.due ? `Part payment of ${inr(Number(f.amount))} recorded` : `${line.name} paid`));
+    const undo = () => { const last = parts[parts.length - 1]; if (confirm(`Take back ${inr(last.amount)} paid on ${fmtDate(last.date)} (${last.mode})?${parts.length === 1 ? ' Advance / EMI cut with it becomes due again.' : ''}`)) done(() => post(half ? '/api/payroll/half/undo' : '/api/payroll/pay/undo', { month, staffId: line.staffId }, showToast, 'Payment taken back')); };
+    const hold = (on) => done(() => post('/api/payroll/hold', { month, staffId: line.staffId, hold: on, note: holdNote }, showToast, on ? 'Salary put on hold' : 'Hold released'));
+    return (
+      <Modal title={`${line.name} — ${half ? '1–15' : 'month-end'} payment, ${monthName(month)}`} onClose={onClose}>
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          <Stat label="Salary" value={inr(line.net)} />
+          <Stat label="Paid" value={inr(line.paid || 0)} />
+          <Stat label="Left to pay" value={inr(line.due)} tone={line.due > 0 ? 'warn' : 'good'} />
+        </div>
+        {parts.length > 0 && (
+          <table className="w-full text-xs mb-3"><tbody className="divide-y divide-slate-100">
+            {parts.map((x, i) => <tr key={x.id || i}><td className="py-1.5">{fmtDate(x.date)}</td><td className="py-1.5">{x.mode}{x.ref ? ` • ${x.ref}` : ''}</td><td className="py-1.5 text-slate-500">{x.by}</td><td className="py-1.5 text-right tabular-nums font-semibold">{inr(x.amount)}</td></tr>)}
+          </tbody></table>
+        )}
+        {line.hold ? (
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-900 mb-3">
+            <b>On hold</b> — {line.hold.note} <span className="text-rose-700">({line.hold.by}, {fmtDate(line.hold.at.slice(0, 10))})</span>
+            <div className="mt-2"><Btn kind="secondary" onClick={() => hold(false)}>Release hold</Btn></div>
+          </div>
+        ) : line.due > 0 && canPay && (
+          <div className="space-y-2 mb-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Input label="Amount ₹" type="number" value={f.amount} onChange={e => setF(x => ({ ...x, amount: e.target.value }))} />
+              <Select label="Paid by" value={f.mode} onChange={e => setF(x => ({ ...x, mode: e.target.value }))}><option>Bank Transfer</option><option>Cash</option><option>UPI</option><option>Cheque</option></Select>
+              <Input label="Date" type="date" value={f.date} onChange={e => setF(x => ({ ...x, date: e.target.value }))} />
+              <Input label="Reference" value={f.ref} onChange={e => setF(x => ({ ...x, ref: e.target.value }))} />
+            </div>
+            <p className="text-[11px] text-slate-500">Pay less than {inr(line.due)} to pay in parts (e.g. some cash now, the rest by bank). Each part goes into the cash / bank book.</p>
+            <Btn kind="good" disabled={!(Number(f.amount) > 0) || Number(f.amount) > line.due + 0.005} onClick={pay}>{Number(f.amount) < line.due ? `Pay ${inr(Number(f.amount) || 0)} now` : `Pay ${inr(line.due)}`}</Btn>
+          </div>
+        )}
+        {line.due > 0 && !canPay && !line.hold && <p className="text-xs text-slate-500 mb-3">{half ? 'The 1–15 payment can be made from the 16th, while the month is open.' : 'Approve the month first, then pay.'}</p>}
+        <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+          {parts.length > 0 && !(half && !canPay) && <Btn kind="secondary" onClick={undo}>Take back last payment</Btn>}
+          {!line.hold && line.due > 0 && <>
+            <div className="flex-1 min-w-[160px]"><Input label="Hold reason" value={holdNote} onChange={e => setHoldNote(e.target.value)} placeholder="e.g. documents pending" /></div>
+            <Btn kind="danger" disabled={!holdNote.trim()} onClick={() => hold(true)}>Hold salary</Btn>
+          </>}
+        </div>
+      </Modal>
+    );
+  }
+
+  // Bank upload sheet: what is left to pay to each person, with account / IFSC.
+  async function downloadBankSheet(month, part, showToast) {
+    try {
+      const d = await window.uBMS.api('GET', `/api/payroll/bank-sheet?month=${month}&part=${part}`);
+      if (!d.rows.length) { showToast('Nothing left to pay', 'warning'); return; }
+      const missing = d.rows.filter(x => !x.accountNo && !x.upi);
+      window.uBMS.downloadCsv(`bank-transfer-${part === 'half' ? '1-15-' : ''}${month}.csv`, [
+        ['Name', 'Account name', 'Account number', 'IFSC', 'Bank', 'UPI', 'Amount', 'Narration'],
+        ...d.rows.map(x => [x.name, x.accountName, x.accountNo ? `'${x.accountNo}` : '', x.ifsc, x.bankName, x.upi, x.amount, `Salary ${part === 'half' ? '1-15 ' : ''}${month}`])]);
+      if (missing.length) showToast(`No bank account or UPI for: ${missing.map(x => x.name).join(', ')}. Add them in Employees.`, 'warning');
+    } catch (e) { showToast(e.message, 'warning'); }
+  }
+
   function HalfPayroll({ me, showToast, month, setMonth, switcher }) {
     const { data, error, loading, reload } = useApi(`/api/payroll/half?month=${month}`);
     const [payForm, setPayForm] = React.useState(null);
+    const [person, setPerson] = React.useState(null);
     const [q, setQ] = React.useState('');
     const header = <PageHeader title={`1–15 Payment — ${monthName(month)}`} subtitle="Exactly what each person earned on days 1 to 15, less any advance due in this payment. Loan EMI, bonus and other deductions are taken at month end." actions={<MonthPicker month={month} setMonth={setMonth} />} />;
     if (loading || error) return <div>{header}{switcher}<Loading error={error} /></div>;
     const v = data;
     const canEdit = can(me, 'payroll.manage');
     const lines = v.lines.filter(l => !q || l.name.toLowerCase().includes(q.toLowerCase()));
-    const unpaid = v.lines.filter(l => !l.payment && l.net > 0);
-    const undo = async (l) => {
-      if (!confirm(`Take back the 1–15 payment of ${inr(l.net)} to ${l.name}? Any advance cut in it becomes due again.`)) return;
-      await post('/api/payroll/half/undo', { month, staffId: l.staffId }, showToast, 'Payment taken back'); reload(true);
-    };
+    const unpaid = v.lines.filter(l => l.due > 0 && !l.hold);
+    const personLine = person && v.lines.find(l => l.staffId === person);
     const exportCsv = () => window.uBMS.downloadCsv(`salary-1-15-${month}.csv`, [
-      ['Name', 'Paid days', 'Late+early cut', 'OT pay', 'Earned', 'Advance', 'Net', 'Paid on'],
-      ...v.lines.map(l => [l.name, l.attendance.paidDays, l.deductions.lateCut + l.deductions.earlyCut, l.earnings.overtime, l.earned, l.deductions.advance, l.net, l.payment ? l.payment.date : ''])]);
+      ['Name', 'Paid days', 'Late+early cut', 'OT pay', 'Earned', 'Advance', 'Net', 'Paid so far', 'Fully paid on'],
+      ...v.lines.map(l => [l.name, l.attendance.paidDays, l.deductions.lateCut + l.deductions.earlyCut, l.earnings.overtime, l.earned, l.deductions.advance, l.net, l.paid, l.payment ? l.payment.date : l.hold ? 'on hold' : ''])]);
     return (
       <div>
         {header}
@@ -258,6 +359,7 @@ window.uBMS = window.uBMS || {};
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name" className="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
           <div className="ml-auto flex flex-wrap gap-2">
             <Btn kind="secondary" onClick={exportCsv}>Export CSV</Btn>
+            {canEdit && v.canPay && unpaid.length > 0 && <Btn kind="secondary" onClick={() => downloadBankSheet(month, 'half', showToast)}>Bank sheet</Btn>}
             {canEdit && v.canPay && unpaid.length > 0 && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Pay all unpaid</Btn>}
           </div>
         </div>
@@ -273,18 +375,18 @@ window.uBMS = window.uBMS || {};
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earned)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.advanceDue ? `− ${inr(l.deductions.advance)}` : '—'}{l.deductions.advanceDue > l.deductions.advance ? <div className="text-amber-700">of {inr(l.deductions.advanceDue, 0)} owed</div> : null}</td>
                 <td className="py-2 pr-3 text-right tabular-nums font-bold">{inr(l.net)}</td>
-                <td className="py-2 pr-3">{l.payment ? <Badge tone="green">paid {l.payment.date.slice(5)}</Badge> : <Badge>{v.canPay ? 'to pay' : 'open'}</Badge>}</td>
-                <td className="py-2 pr-3 text-right whitespace-nowrap">{canEdit && (l.payment
-                  ? !v.locked && <Btn kind="secondary" onClick={() => undo(l)}>Undo</Btn>
-                  : v.canPay && l.earned > 0 && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '', staffId: l.staffId, name: l.name, net: l.net })}>Pay</Btn>)}</td>
+                <td className="py-2 pr-3"><PayStatus l={l} open={v.canPay} /></td>
+                <td className="py-2 pr-3 text-right whitespace-nowrap">{canEdit && (l.paid > 0 || l.hold || (v.canPay && l.earned > 0)) && (
+                  <Btn kind={l.due > 0 && !l.hold && v.canPay ? 'good' : 'secondary'} onClick={() => setPerson(l.staffId)}>{l.due > 0 && !l.hold && v.canPay ? 'Pay' : 'Payments'}</Btn>)}</td>
               </tr>
             ))}
           </Table>
         </Card>
         {payForm && <PayForm payForm={payForm} setPayForm={setPayForm}
-          title={payForm.staffId ? `Pay ${payForm.name} — 1–15 ${monthName(month)}` : `1–15 payment — ${monthName(month)}`}
-          text={<>{payForm.staffId ? <>Pays <b>{payForm.name}</b> <b>{inr(payForm.net)}</b> for 1–15.</> : <>Pays everyone not yet paid for 1–15 ({inr(v.totals.net - v.totals.paid)}).</>} Advances due are recovered and the payment goes into the cash / bank book. The month-end payment will be the full month less this.</>}
-          onConfirm={async () => { const { staffId, name, net, ...form } = payForm; await post('/api/payroll/half/pay', { month, ...form, staffIds: staffId ? [staffId] : undefined }, showToast, staffId ? `${name} paid for 1–15` : '1–15 salaries paid'); setPayForm(null); reload(true); }} />}
+          title={`1–15 payment — ${monthName(month)}`}
+          text={<>Pays what is left for 1–15 to {unpaid.length} {unpaid.length === 1 ? 'person' : 'people'} ({inr(unpaid.reduce((a, l) => a + l.due, 0))}){v.lines.some(l => l.hold) ? '; salaries on hold are skipped' : ''}. Advances due are recovered and the payment goes into the cash / bank book.</>}
+          onConfirm={async () => { await post('/api/payroll/half/pay', { month, ...payForm }, showToast, '1–15 salaries paid'); setPayForm(null); reload(true); }} />}
+        {personLine && <PersonPay line={personLine} month={month} kind="half" canPay={v.canPay} showToast={showToast} onChanged={() => reload(true)} onClose={() => setPerson(null)} />}
       </div>
     );
   }
@@ -293,6 +395,7 @@ window.uBMS = window.uBMS || {};
     const { data, error, loading, reload } = useApi(`/api/payroll/month?month=${month}`);
     const [open, setOpen] = React.useState(null);
     const [payForm, setPayForm] = React.useState(null);
+    const [person, setPerson] = React.useState(null);
     const [q, setQ] = React.useState('');
     if (loading || error) return <div><PageHeader title="Monthly Payroll" actions={<MonthPicker month={month} setMonth={setMonth} />} />{switcher}<Loading error={error} /></div>;
     const v = data;
@@ -300,11 +403,13 @@ window.uBMS = window.uBMS || {};
     const canEdit = can(me, 'payroll.manage');
     const lines = v.lines.filter(l => !q || l.name.toLowerCase().includes(q.toLowerCase()));
     const openLine = open && v.lines.find(l => l.staffId === open);
+    const personLine = person && v.lines.find(l => l.staffId === person);
+    const unpaid = v.lines.filter(l => l.due > 0 && !l.hold);
     const exportCsv = () => window.uBMS.downloadCsv(`payroll-${month}.csv`, [
-      ['Name', 'Wage type', 'Paid days', 'Present', 'Half', 'Absent', 'Late min', 'Early min', 'OT approved h', 'Basic', 'OT pay', 'Bonus', 'Gross', 'Late+early cut', 'Paid for 1-15', 'Advance', 'EMI', 'Other', 'Net', 'Paid'],
+      ['Name', 'Wage type', 'Paid days', 'Present', 'Half', 'Absent', 'Late min', 'Early min', 'OT approved h', 'Basic', 'OT pay', 'Bonus', 'Gross', 'Late+early cut', 'Paid for 1-15', 'Advance', 'EMI', 'Other', 'Net', 'Paid so far', 'Fully paid on'],
       ...v.lines.map(l => [l.name, l.wageType, l.attendance.paidDays, l.attendance.present, l.attendance.half, l.attendance.absent, l.attendance.lateMinutes, l.attendance.earlyMinutes,
         (l.attendance.otApprovedMinutes / 60).toFixed(2), l.earnings.base, l.earnings.overtime, l.earnings.bonus, l.earnings.gross,
-        l.deductions.lateCut + l.deductions.earlyCut, l.firstHalf ? l.firstHalf.earned : 0, l.deductions.advance, l.deductions.emi, l.deductions.other, l.net, l.payment ? l.payment.date : ''])
+        l.deductions.lateCut + l.deductions.earlyCut, l.firstHalf ? l.firstHalf.earned : 0, l.deductions.advance, l.deductions.emi, l.deductions.other, l.net, l.paid, l.payment ? l.payment.date : l.hold ? 'on hold' : ''])
     ]);
     return (
       <div>
@@ -340,12 +445,13 @@ window.uBMS = window.uBMS || {};
               if (!confirm(`Approve and lock payroll for ${monthName(month)}? Attendance for this month can no longer be changed.`)) return;
               await post('/api/payroll/approve', { month }, showToast, 'Payroll approved'); reload(true);
             }}>Approve &amp; lock month</Btn>}
-            {canEdit && v.status === 'approved' && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Pay all unpaid</Btn>}
+            {canEdit && v.status === 'approved' && unpaid.length > 0 && <Btn kind="secondary" onClick={() => downloadBankSheet(month, 'end', showToast)}>Bank sheet</Btn>}
+            {canEdit && v.status === 'approved' && unpaid.length > 0 && <Btn kind="good" onClick={() => setPayForm({ mode: 'Bank Transfer', date: today(), ref: '' })}>Pay all unpaid</Btn>}
             {me.role === 'owner' && v.status === 'approved' && v.totals.paid === 0 && <Btn kind="danger" onClick={async () => { if (!confirm('Reopen this month for changes?')) return; await post('/api/payroll/reopen', { month }, showToast, 'Month reopened'); reload(true); }}>Reopen</Btn>}
           </div>
         </div>
         <Card>
-          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Paid 1–15', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Status', '']}
+          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Paid 1–15', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Payment', '']}
             empty={!lines.length && <Empty>No staff.</Empty>}>
             {lines.map(l => (
               <tr key={l.staffId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(l.staffId)}>
@@ -355,13 +461,13 @@ window.uBMS = window.uBMS || {};
                 <td className="py-2 pr-3 text-right tabular-nums">{l.attendance.lateMinutes + l.attendance.earlyMinutes ? `${l.attendance.lateMinutes + l.attendance.earlyMinutes} min` : '—'}<div className="text-slate-500">{l.deductions.lateCut + l.deductions.earlyCut ? `− ${inr(l.deductions.lateCut + l.deductions.earlyCut)}` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{hm(l.attendance.otApprovedMinutes)}<div className="text-slate-500">{l.attendance.otPendingMinutes ? `${hm(l.attendance.otPendingMinutes)} pending` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earnings.gross)}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{l.firstHalf ? `− ${inr(l.firstHalf.earned)}` : '—'}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{l.firstHalf ? `− ${inr(l.firstHalf.earned - l.firstHalf.left)}` : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.advanceDue ? inr(l.deductions.advance) : '—'}{l.deductions.advanceDue > l.deductions.advance ? <div className="text-amber-700">of {inr(l.deductions.advanceDue, 0)} owed</div> : null}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.emiDue ? inr(l.deductions.emi) : '—'}{l.deductions.emiDue > l.deductions.emi ? <div className="text-amber-700">of {inr(l.deductions.emiDue, 0)} due</div> : null}</td>
                 <td className="py-2 pr-3 text-right tabular-nums font-bold">{inr(l.net)}</td>
-                <td className="py-2 pr-3">{l.payment ? <Badge tone="green">paid {l.payment.date.slice(5)}</Badge> : locked ? <Badge tone="amber">to pay</Badge> : <Badge>open</Badge>}</td>
-                <td className="py-2 pr-3 text-right">{canEdit && locked && !l.payment && l.net > 0 && (
-                  <Btn kind="good" onClick={e => { e.stopPropagation(); setPayForm({ mode: 'Bank Transfer', date: today(), ref: '', staffId: l.staffId, name: l.name, net: l.net }); }}>Pay</Btn>
+                <td className="py-2 pr-3"><PayStatus l={l} open={locked} /></td>
+                <td className="py-2 pr-3 text-right whitespace-nowrap">{canEdit && (l.paid > 0 || l.hold || (locked && l.net > 0)) && (
+                  <Btn kind={l.due > 0 && !l.hold && locked ? 'good' : 'secondary'} onClick={e => { e.stopPropagation(); setPerson(l.staffId); }}>{l.due > 0 && !l.hold && locked ? 'Pay' : 'Payments'}</Btn>
                 )}</td>
               </tr>
             ))}
@@ -369,9 +475,10 @@ window.uBMS = window.uBMS || {};
         </Card>
         {openLine && <StaffMonthModal line={openLine} month={month} locked={locked} canEdit={canEdit} showToast={showToast} onChanged={() => reload(true)} onClose={() => setOpen(null)} />}
         {payForm && <PayForm payForm={payForm} setPayForm={setPayForm}
-          title={payForm.staffId ? `Pay ${payForm.name} — month end ${monthName(month)}` : `Month-end payment — ${monthName(month)}`}
-          text={<>{payForm.staffId ? <>Pays <b>{payForm.name}</b> <b>{inr(payForm.net)}</b>.</> : <>Marks every unpaid person as paid ({inr(v.totals.net - v.totals.paid)}).</>} Advances and loan EMIs are recovered and the payment goes into the cash / bank book.</>}
-          onConfirm={async () => { const { staffId, name, net, ...form } = payForm; await post('/api/payroll/pay', { month, ...form, staffIds: staffId ? [staffId] : undefined }, showToast, staffId ? `${name} paid` : 'Salaries marked paid'); setPayForm(null); reload(true); }} />}
+          title={`Month-end payment — ${monthName(month)}`}
+          text={<>Pays what is left to {unpaid.length} {unpaid.length === 1 ? 'person' : 'people'} ({inr(unpaid.reduce((a, l) => a + l.due, 0))}){v.lines.some(l => l.hold) ? '; salaries on hold are skipped' : ''}. Advances and loan EMIs are recovered and the payment goes into the cash / bank book.</>}
+          onConfirm={async () => { await post('/api/payroll/pay', { month, ...payForm }, showToast, 'Salaries marked paid'); setPayForm(null); reload(true); }} />}
+        {personLine && <PersonPay line={personLine} month={month} kind="end" canPay={v.status === 'approved' || v.status === 'paid'} showToast={showToast} onChanged={() => reload(true)} onClose={() => setPerson(null)} />}
       </div>
     );
   }

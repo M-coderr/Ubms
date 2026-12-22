@@ -4,6 +4,21 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-22] — v4.16: part payments, hold, arrears / recovery, bank sheet
+
+- Compared with Zoho Payroll, greytHR, RazorpayX Payroll: owner picked "payments & corrections" first (no PF / ESI / PT used; pays by cash and bank).
+- Salary lines (month end `run.lines[]` and 1–15 `run.half1[id]`) get `payments[]` parts `{id, date, amount, mode, ref, by, at}`; `payment` is set only when fully paid (mode joined, e.g. "Cash + Bank Transfer"). Older records with only `payment` count as one part of the full net (`paymentsOf`). Views add `paid`, `due`, `payments`, `hold`.
+- `POST /api/payroll/pay` and `/half/pay` take `amount` (one person only; ≤ what is left). Advances / EMIs are recovered with the first part. `POST /api/payroll/pay/undo` and `/half/undo` take back the last part; when none is left, the advance / EMI cuts are returned (`returnAdvancesAndLoans`).
+- Hold: `run.holds[staffId] = {note, by, at}` via `POST /api/payroll/hold` (reason required); blocks paying that person, "pay all" skips them; month stays "approved".
+- Corrections: `POST /api/payroll/correction {staffId, forMonth, amount ±, note, month?}` stored in `adjustments[staffId].corrections` of the first open month after `forMonth`; `earnings.arrears` (+) and `deductions.recovery` (−). `setAdjustment` keeps them. `/correction/delete` while that month is open.
+- 1–15 part-paid: the unpaid part is added to the month-end payment (`firstHalf.left`).
+- `GET /api/payroll/bank-sheet?month=&part=half|end`: what is left, not on hold, with account name / number / IFSC / UPI (CSV made in the browser; missing details listed).
+- Cash book: one Salary entry per part; the first part also carries the advance / EMI so wage cost = earned.
+- UI: row "Pay" / "Payments" opens a payment panel (paid parts, amount / mode / date / reference, take back last, hold / release); status shows "₹X of ₹Y" / "on hold"; "Bank sheet" button; closed-month person window has "Arrears / Recovery — add to next salary"; payslips show arrears / recovery.
+- Tests: undo returns EMI; hold blocks and is skipped by pay all; part payment limits; cash + bank parts in the cash book; bank sheet amount; arrears / recovery land in the next month and survive a bonus change.
+
+---
+
 ## [2026-12-22] — v4.15: server restarts itself after a crash
 
 - Report: on the owner's PC the server printed "uBMS server running", then the window showed "Press any key to continue" (node had exited) with no error, and localhost:8080 could not be reached. v4.14 runs normally here (pages, APIs, first backup), so the cause is local to that PC and is still unknown.

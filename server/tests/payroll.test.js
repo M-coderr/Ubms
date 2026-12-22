@@ -232,7 +232,35 @@ test('approve locks the month; pay recovers advance and loan; accounts updated',
   assert.ok(one.data.lines.some(x => !x.payment && x.net > 0));
   assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash' })).status, 409, 'cannot pay twice');
   assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [] })).status, 400);
+  // taking a payment back returns the advance and EMI cut with it
+  const undo = await owner.post('/api/payroll/pay/undo', { month: MONTH, staffId: monthly });
+  assert.equal(undo.status, 200, JSON.stringify(undo.data));
+  assert.equal(line(undo.data, monthly).paid, 0);
+  assert.equal(db.list('advances').find(a => a.staffId === monthly).recovered, 2000, 'cut in the 1–15 payment, which stays');
+  assert.equal(db.get('payroll.loans', 'L-T').remainingBalance, 50000, 'EMI given back');
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [monthly], mode: 'Cash', date: '2026-12-01' })).status, 200);
+  // hold: pay all skips the person; paying them directly is refused
+  assert.equal((await owner.post('/api/payroll/hold', { month: MONTH, staffId: daily, hold: true })).status, 400, 'reason needed');
+  assert.equal((await owner.post('/api/payroll/hold', { month: MONTH, staffId: daily, hold: true, note: 'documents pending' })).status, 200);
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [daily] })).status, 409);
+  const others = await owner.post('/api/payroll/pay', { month: MONTH, mode: 'Bank Transfer', date: '2026-12-02' });
+  assert.equal(line(others.data, daily).paid || 0, 0, 'pay all skips a held salary');
+  assert.equal(line(others.data, daily).payment, undefined);
+  assert.equal((await owner.post('/api/payroll/hold', { month: MONTH, staffId: daily, hold: false })).status, 200);
+  // part payment: 1000 in cash now, the rest by bank
+  const dNet = line((await owner.get(`/api/payroll/month?month=${MONTH}`)).data, daily).net;
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, amount: 1000 })).status, 400, 'part payment for one person');
+  assert.equal((await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [daily], amount: dNet + 1 })).status, 400, 'more than due');
+  const part = await owner.post('/api/payroll/pay', { month: MONTH, staffIds: [daily], amount: 1000, mode: 'Cash', date: '2026-12-01' });
+  assert.equal(part.status, 200, JSON.stringify(part.data));
+  assert.equal(part.data.status, 'approved');
+  const sheet = (await owner.get(`/api/payroll/bank-sheet?month=${MONTH}`)).data;
+  assert.equal(sheet.rows.find(r => r.staffId === daily).amount, dNet - 1000, 'bank sheet has what is left');
   const paid = await owner.post('/api/payroll/pay', { month: MONTH, mode: 'Bank Transfer', date: '2026-12-02' });
+  const dl = line(paid.data, daily);
+  assert.equal(dl.payments.length, 2);
+  assert.equal(dl.payment.mode, 'Cash + Bank Transfer');
+  assert.equal(dl.due, 0);
   assert.equal(paid.data.status, 'paid');
   const l = line(paid.data, monthly);
   assert.equal(l.net, before.net);
@@ -247,6 +275,22 @@ test('approve locks the month; pay recovers advance and loan; accounts updated',
   assert.ok(book.cash.entries.some(e => e.source === 'Salary' && e.amount === l.net && e.date === '2026-12-01'), 'paid in cash on its own date');
   assert.ok(book.bank.entries.some(e => e.source === 'Salary'), 'the rest by bank');
   assert.ok(book.cash.entries.some(e => e.source === 'Advance' && e.amount === 2000));
+  assert.ok(book.cash.entries.some(e => e.source === 'Salary' && e.amount === 1000 && e.date === '2026-12-01'), 'part paid in cash');
+  assert.ok(book.bank.entries.some(e => e.source === 'Salary' && e.amount === dNet - 1000), 'rest by bank');
+  // arrears / recovery for the closed month go into the next open month
+  assert.equal((await owner.post('/api/payroll/correction', { staffId: daily, forMonth: MONTH, amount: 500 })).status, 400, 'reason needed');
+  const arr = await owner.post('/api/payroll/correction', { staffId: daily, forMonth: MONTH, amount: 500, note: 'Missed day 12' });
+  assert.equal(arr.status, 200, JSON.stringify(arr.data));
+  const rec = (await owner.post('/api/payroll/correction', { staffId: daily, forMonth: MONTH, amount: -200, note: 'Paid twice' })).data;
+  const nextM = arr.data.month;
+  assert.ok(nextM > MONTH);
+  const dec = engine.staffMonth(daily, nextM, engine.getRun(nextM).adjustments);
+  assert.equal(dec.earnings.arrears, 500);
+  assert.equal(dec.deductions.recovery, 200);
+  await owner.post('/api/payroll/adjust', { month: nextM, staffId: daily, bonus: 100 });
+  assert.equal(engine.getRun(nextM).adjustments[daily].corrections.length, 2, 'bonus change keeps the arrears');
+  assert.equal((await owner.post('/api/payroll/correction/delete', { month: nextM, staffId: daily, id: rec.id })).status, 200);
+  assert.equal(engine.staffMonth(daily, nextM, engine.getRun(nextM).adjustments).deductions.recovery, 0);
   const slip = await (await signIn('kanu', 'kanu-new-1')).get(`/api/me/payslip?month=${MONTH}`);
   assert.equal(slip.status, 200);
   assert.equal((await owner.post('/api/payroll/reopen', { month: MONTH })).status, 409, 'paid month cannot be reopened');

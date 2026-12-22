@@ -4,6 +4,7 @@
 
 const crypto = require('node:crypto');
 const db = require('./db');
+const engine = require('./payrollEngine');
 const { httpError } = require('./auth');
 const wf = require('./workflow');
 const ops = require('./operations');
@@ -130,18 +131,16 @@ function deleteRecord(ctx, coll, id) {
 // (piece work is counted from handwork entries).
 function salaryPayments() {
   const out = [];
+  // each part of a salary payment is its own entry; the first part also carries
+  // the advance / EMI recovered, so the wage cost adds up to what was earned
+  const parts = (l, run, label, extra) => {
+    const list = engine.paymentsOf(l);
+    list.forEach((p, i) => out.push({ date: p.date, amount: p.amount, mode: p.mode, name: label, staffId: l.staffId, month: run.month,
+      earnedExPiece: r2(p.amount + (i === 0 ? extra : 0)) }));
+  };
   for (const run of db.list('payroll_runs')) {
-    for (const l of run.lines || []) {
-      if (!l.payment) continue;
-      const earned = r2(l.net + (l.deductions.advance || 0) + (l.deductions.emi || 0));
-      out.push({ date: l.payment.date, amount: l.net, mode: l.payment.mode, name: l.name, staffId: l.staffId, month: run.month,
-        earnedExPiece: r2(earned - (l.earnings.pieceRate || 0)) });
-    }
-    // the 1–15 payments
-    for (const h of Object.values(run.half1 || {})) {
-      if (!h.payment) continue;
-      out.push({ date: h.payment.date, amount: h.net, mode: h.payment.mode, name: `${h.name} (1–15)`, staffId: h.staffId, month: run.month, earnedExPiece: r2(h.earned) });
-    }
+    for (const l of run.lines || []) parts(l, run, l.name, r2((l.deductions.advance || 0) + (l.deductions.emi || 0)));
+    for (const h of Object.values(run.half1 || {})) parts(h, run, `${h.name} (1–15)`, r2(h.deductions.advance || 0));
   }
   for (const st of db.list('settlements')) {
     const earned = r2(st.wages + st.encash + st.additions.reduce((a, x) => a + x.amount, 0) - st.deductions.reduce((a, x) => a + x.amount, 0));

@@ -494,6 +494,11 @@ route('POST', '/api/payroll/reopen', async (req, res, { ctx, body }) => {
   send(res, 200, engine.monthView(body.month));
 });
 route('POST', '/api/payroll/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); engine.payMonth(ctx, body.month, body); send(res, 200, engine.monthView(body.month)); });
+route('POST', '/api/payroll/pay/undo', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.undoPayment(ctx, String(body.month || ''), body.staffId)); });
+route('POST', '/api/payroll/hold', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.setHold(ctx, String(body.month || ''), body.staffId, body)); });
+route('POST', '/api/payroll/correction', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.addCorrection(ctx, body)); });
+route('POST', '/api/payroll/correction/delete', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.removeCorrection(ctx, body)); });
+route('GET', '/api/payroll/bank-sheet', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.bankSheet(monthParam(url), url.searchParams.get('part'))); });
 route('GET', '/api/payroll/half', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.halfView(monthParam(url))); });
 route('POST', '/api/payroll/half/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.payHalf(ctx, String(body.month || ''), body)); });
 route('POST', '/api/payroll/half/undo', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.undoHalf(ctx, String(body.month || ''), body.staffId)); });
