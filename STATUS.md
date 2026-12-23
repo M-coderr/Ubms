@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.26  
+**Version**: 4.27  
 **Last Updated**: December 23, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.27 — December 23, 2026
+- Face Registration (tablet) list redesigned: progress bar, one-line To do / Done / All filter with counts, search icon, a round initial per person (green dot when registered), buttons lined up on the right, Redo + delete icon for registered faces, shorter header button.
 
 ### Version 4.26 — December 23, 2026
 - Order form in A4 landscape, in the style of the factory's own printing forms: the item's pcs side by side (up to 3 per page), each with "NEW/REPEAT BUTTER & NEW/REPEAT DIE" (new in red, repeat in green), paper, large artwork, size, QTY, PRINTING COLOR (how many, and which underneath), PULLING sheets, DATE, and a Cut / Print / Punch strip. Item strip on top (tag qty, pcs with dori / plastic, order date, delivery, job no.), handwork / packing / dispatch / bill along the bottom.

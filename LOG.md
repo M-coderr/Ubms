@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.27: Face Registration list redesign
+
+- Owner asked to improve the tablet Face Registration screen (buttons jumped around, filter pills wrapped onto two lines, long "Back to punching" button).
+- `face-register.html` / `js/faceRegister.js` (cache v5): fixed 3-column rows (avatar initials, name + role or "Registered · date", actions), segmented filter with count badges, progress bar, search icon, sticky header, "‹ Punching" button, empty-state text per filter. Checked at 360 px wide.
+
+---
+
 ## [2026-12-23] — v4.26: landscape order form in the factory's style
 
 - Owner asked for the landscape layout of the forms shared earlier; preview PDFs (A2 Sons 2-pc and a 3-pc example) were made and sent first, then the code changed.
