@@ -4,6 +4,11 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.25: landscape order form in the factory's style
+
+- Owner asked for the landscape layout of the forms shared earlier; preview PDFs (A2 Sons 2-pc and a 3-pc example) were made and sent first, then the code changed.
+- `ProductionModule.js`: `formHtml(f)` builds the page (A4 landscape, 7 mm margin; 3 pcs per page, more pcs continue on the next page with the item strip repeated; finishing boxes on the last page); `printOrderForm` only opens and prints it. Per pc column: P no. · title · ups, butter & die line, paper, artwork (fills the space), size, QTY (red), PRINTING COLOR count + names (blue), PULLING (blue), DATE (green), Cut / Print / Punch strip (sheets · DD-MM when done). Checked in the app: the 3-pc demo order prints as one landscape page.
+
 ## [2026-12-23] — v4.24: ODN line removed from the order form
 
 - Owner: remove the ODN line below the order (job) number. Header now shows only the job number, centred; ODN is no longer printed on the form.
