@@ -333,6 +333,237 @@ window.uBMS = window.uBMS || {};
   }
 
   // -------------------------------------------------------------------------
+  // Printing order form: one page per pc for the printing operator, in the
+  // factory's own layout (die / butter new or repeat, paper, artwork, size,
+  // qty, printing colours, pulling sheets, ODN = order no._date).
+  // -------------------------------------------------------------------------
+  const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // "Paper #17 · Grey Linning 300gsm" -> "17. GREY LINNING"
+  function formPaper(job) {
+    const name = String(job.paperName || '');
+    const m = name.match(/(\d+)\s*·\s*(.+?)(?:\s+\d+\s*gsm)?\s*$/i);
+    return (m ? `${Number(m[1])}. ${m[2]}` : name || 'PAPER NOT SET').toUpperCase();
+  }
+  function formSize(job) {
+    const s = String(job.size || '').trim().toUpperCase().replace(/\s*[×*]\s*/g, 'X');
+    if (!s) return '';
+    return /[A-Z]{2,}|"/.test(s.replace(/X/g, '')) ? s : `${s} INCH`;
+  }
+  // ODN: the order's running number and the job card date, e.g. 63_22-12-2026
+  function formOdn(job) {
+    const m = String(job.orderId || '').match(/^TGRS0*(\d+)/i);
+    const no = m ? m[1] : (job.customerOrderId || job.orderId || '');
+    const d = String(job.date || job.createdAt || '').slice(0, 10).split('-');
+    return d.length === 3 ? `${no}_${d[2]}-${d[1]}-${d[0]}` : String(no);
+  }
+  function formColours(job) {
+    if (job.colourNames) return String(job.colourNames).toUpperCase();
+    const n = Number(job.numPrintingColors) || 0;
+    return n ? `${n} COLOUR${n === 1 ? '' : 'S'}` : '';
+  }
+
+  // Auto-crop: find the separate pieces drawn side by side on a plain
+  // background (the customer's combined artwork) and cut each one out.
+  // Small marks (size labels, text) are ignored; overlapping shapes (an
+  // assembled view with dori) merge into one block. Blocks are read left to
+  // right, top to bottom, and the first `count` are returned. null = not found.
+  function autoCropPieces(src, count) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const W = img.naturalWidth, H = img.naturalHeight;
+        const scale = Math.min(1, 700 / Math.max(W, H));
+        const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); // transparent = background
+        ctx.drawImage(img, 0, 0, w, h);
+        const px = ctx.getImageData(0, 0, w, h).data;
+        // background colour = most common of the four corners
+        const at = (x, y) => { const i = (y * w + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+        const bg = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)].sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]))[3];
+        const ink = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+          const d = Math.abs(px[i * 4] - bg[0]) + Math.abs(px[i * 4 + 1] - bg[1]) + Math.abs(px[i * 4 + 2] - bg[2]);
+          ink[i] = d > 60 ? 1 : 0;
+        }
+        // connected blocks of ink (8-neighbour), as bounding boxes
+        const seen = new Uint8Array(w * h);
+        let boxes = [];
+        const stack = [];
+        for (let i = 0; i < w * h; i++) {
+          if (!ink[i] || seen[i]) continue;
+          let x0 = w, y0 = h, x1 = 0, y1 = 0, n = 0;
+          stack.push(i); seen[i] = 1;
+          while (stack.length) {
+            const k = stack.pop(); const x = k % w, y = (k - x) / w; n++;
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const q = ny * w + nx;
+              if (ink[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+            }
+          }
+          boxes.push({ x0, y0, x1, y1 });
+        }
+        const area = (b) => (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
+        const overlap = (a, b) => a.x0 <= b.x1 + 2 && b.x0 <= a.x1 + 2 && a.y0 <= b.y1 + 2 && b.y0 <= a.y1 + 2;
+        // merge touching / overlapping / nested boxes until stable
+        let merged = true;
+        while (merged) {
+          merged = false;
+          for (let a = 0; a < boxes.length && !merged; a++) for (let b = a + 1; b < boxes.length; b++) {
+            if (overlap(boxes[a], boxes[b])) {
+              const A = boxes[a], B = boxes[b];
+              boxes[a] = { x0: Math.min(A.x0, B.x0), y0: Math.min(A.y0, B.y0), x1: Math.max(A.x1, B.x1), y1: Math.max(A.y1, B.y1) };
+              boxes.splice(b, 1); merged = true; break;
+            }
+          }
+        }
+        const big = Math.max(...boxes.map(area), 0);
+        boxes = boxes.filter(b => area(b) >= big * 0.25 && (b.x1 - b.x0) > w * 0.05 && (b.y1 - b.y0) > h * 0.1);
+        // reading order: rows (by top edge), then left to right
+        boxes.sort((a, b) => (Math.abs(a.y0 - b.y0) > h * 0.25 ? a.y0 - b.y0 : a.x0 - b.x0));
+        if (boxes.length < count) return resolve(null);
+        const out = boxes.slice(0, count).map(b => {
+          const pad = 2;
+          const sx = Math.max(0, Math.floor((b.x0 - pad) / scale)), sy = Math.max(0, Math.floor((b.y0 - pad) / scale));
+          const sw = Math.min(W - sx, Math.ceil((b.x1 - b.x0 + 1 + pad * 2) / scale)), sh = Math.min(H - sy, Math.ceil((b.y1 - b.y0 + 1 + pad * 2) / scale));
+          const o = document.createElement('canvas'); o.width = sw; o.height = sh;
+          const octx = o.getContext('2d'); octx.fillStyle = '#fff'; octx.fillRect(0, 0, sw, sh);
+          octx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          return o.toDataURL('image/png');
+        });
+        resolve(out);
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+  window.uBMS.autoCropPieces = autoCropPieces;
+
+  function printForms(pcs) {
+    const pages = pcs.map(j => `
+      <section class="page">
+        <div class="hdr red">${esc(String(j.butterStatus || 'new').toUpperCase())} BUTTER &amp; ${esc(String(j.dieStatus || 'new').toUpperCase())} DIE</div>
+        <div class="paper blue">${esc(formPaper(j))}</div>
+        <div class="art">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : '<div class="noart">No artwork on this order</div>'}</div>
+        ${formSize(j) ? `<div class="size">${esc(formSize(j))}</div>` : ''}
+        <div class="big red">QTY:- ${esc(j.orderQty)}</div>
+        <div class="big blue">PRINTING COLOR${formColours(j) ? ` ${esc(formColours(j))}` : ''}</div>
+        <div class="big blue">PULLING:- ${esc(j.issuedSheets)} SHEETS</div>
+        <div class="big green">ODN:- ${esc(formOdn(j))}</div>
+        <div class="foot">${esc(j.jobId)} &bull; ${esc(j.ups)} ups &bull; ${esc(j.cardTitle || '')}${j.priority === 'urgent' ? ' &bull; URGENT' : ''}${j.note ? ` &bull; ${esc(j.note)}` : ''}</div>
+      </section>`).join('');
+    const w = window.open('', '_blank');
+    if (!w) return alert('Allow pop-ups for uBMS to print the forms.');
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Printing forms ${esc(pcs[0] && pcs[0].jobNumber)}</title><style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; text-align: center; color: #111; }
+      .page { page-break-after: always; break-after: page; padding: 6mm 0; display: flex; flex-direction: column; align-items: center; gap: 2mm; }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+      .hdr { font-size: 30pt; } .paper { font-size: 20pt; }
+      .big { font-size: 26pt; line-height: 1.15; }
+      .red { color: #d3392b; } .blue { color: #3a2f8f; } .green { color: #5b8c7b; }
+      .art { margin: 3mm 0 1mm; } .art img { max-width: 120mm; max-height: 150mm; object-fit: contain; border: 1px solid #222; }
+      .noart { width: 90mm; height: 120mm; border: 1px dashed #999; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12pt; }
+      .size { font-size: 16pt; margin-bottom: 2mm; }
+      .foot { margin-top: 4mm; font-size: 9pt; font-weight: 400; color: #666; }
+    </style></head><body>${pages}</body></html>`);
+    w.document.close();
+    const imgs = [...w.document.images];
+    Promise.all(imgs.map(i => (i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })))).then(() => w.print());
+  }
+
+  function PrintingFormModal({ group, canEdit, onClose, showToast }) {
+    const [rows, setRows] = React.useState(group.pcs.map(j => ({ jobId: j.jobId, dieStatus: j.dieStatus || 'new', butterStatus: j.butterStatus || 'new', colourNames: j.colourNames || '', formImage: j.formImage || '' })));
+    const [busy, setBusy] = React.useState(false);
+    const [cropFor, setCropFor] = React.useState(null); // pc index being cropped
+    const multi = group.pcs.length > 1;
+    const orderArt = (group.pcs.find(j => j.image) || {}).image;
+    const autoCrop = async () => {
+      const pieces = await autoCropPieces(orderArt, group.pcs.length);
+      if (!pieces) { showToast && showToast(`Could not find ${group.pcs.length} separate pieces in the artwork; crop them one by one`, 'warning'); return; }
+      setRows(r => r.map((x, i) => ({ ...x, formImage: pieces[i] })));
+      showToast && showToast('Pieces cut out left to right as P1, P2… Check each one; re-crop any by hand', 'success');
+    };
+    const upload = (i, file) => {
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = (e) => set(i, 'formImage', e.target.result);
+      r.readAsDataURL(file);
+    };
+    const set = (i, k, v) => setRows(r => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+    const merged = group.pcs.map((j, i) => ({ ...j, ...rows[i] }));
+    const missingArt = multi ? merged.filter(j => !j.formImage).map(j => `P${j.pcNo || 1}`) : [];
+    const go = async () => {
+      setBusy(true);
+      try {
+        if (canEdit) await post('/api/production/print-form', { pcs: rows }, showToast);
+        printForms(merged);
+        onClose(canEdit);
+      } catch (e) { setBusy(false); }
+    };
+    return (
+      <>
+      <Modal title={`Printing order forms — ${group.key}`} onClose={() => onClose(false)} wide>
+        <p className="text-xs text-slate-500 mb-3">One page per pc for the printing operator. Die and butter are filled in from earlier jobs (same size = repeat die, same item code = repeat butter); change them if needed. For a multi-piece tag, crop each pc's own artwork out of the order artwork (or upload it) so every page shows only that piece.</p>
+        {canEdit && multi && orderArt && (
+          <div className="mb-2"><Btn kind="secondary" onClick={autoCrop}>Auto-crop all pcs from order artwork</Btn></div>
+        )}
+        {missingArt.length > 0 && (
+          <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 mb-2">
+            {missingArt.join(', ')} {missingArt.length === 1 ? 'has' : 'have'} no artwork of its own yet; the page will show the full order artwork. Use "Crop from order artwork".
+          </div>
+        )}
+        <div className="space-y-2">
+          {merged.map((j, i) => (
+            <div key={j.jobId} className="grid grid-cols-12 gap-2 items-end border border-slate-200 rounded-xl p-2">
+              <div className="col-span-12 sm:col-span-4 flex items-center gap-2 text-xs min-w-0">
+                {(j.formImage || j.image) ? <img src={j.formImage || j.image} alt="" className="w-12 h-12 rounded-lg object-contain border border-slate-200 shrink-0" /> : <div className="w-12 h-12 rounded-lg bg-slate-100 shrink-0" />}
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900">P{j.pcNo || 1} · {formPaper(j)}</div>
+                  <div className="text-slate-500 truncate">{formSize(j) || 'size not set'} • qty {num(j.orderQty)} • pulling {num(j.issuedSheets)}</div>
+                  {canEdit && (
+                    <div className="flex flex-wrap gap-x-3 mt-0.5">
+                      {j.image && <button type="button" className="underline text-slate-700" onClick={() => setCropFor(i)}>Crop from order artwork</button>}
+                      <label className="underline text-slate-700 cursor-pointer">Upload<input type="file" accept="image/*" className="hidden" onChange={e => upload(i, e.target.files && e.target.files[0])} /></label>
+                      {j.formImage && <button type="button" className="underline text-rose-700" onClick={() => set(i, 'formImage', '')}>Remove</button>}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <Select className="col-span-4 sm:col-span-2" label="Die" value={rows[i].dieStatus} disabled={!canEdit} onChange={e => set(i, 'dieStatus', e.target.value)}>
+                <option value="new">New</option><option value="repeat">Repeat</option>
+              </Select>
+              <Select className="col-span-4 sm:col-span-2" label="Butter" value={rows[i].butterStatus} disabled={!canEdit} onChange={e => set(i, 'butterStatus', e.target.value)}>
+                <option value="new">New</option><option value="repeat">Repeat</option>
+              </Select>
+              <Input className="col-span-12 sm:col-span-4" label="Printing colours" placeholder={formColours({ numPrintingColors: j.numPrintingColors }) || 'e.g. Black and White'} value={rows[i].colourNames} disabled={!canEdit} onChange={e => set(i, 'colourNames', e.target.value)} />
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-end gap-2 mt-4">
+          <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
+          <Btn onClick={go} disabled={busy}>{busy ? 'Saving…' : canEdit ? 'Save & print forms' : 'Print forms'}</Btn>
+        </div>
+      </Modal>
+      {cropFor !== null && (
+        <div className="relative z-[70]">
+          <window.uBMS.ImageCropModal
+            imageSrc={group.pcs[cropFor].image}
+            onSave={(url) => { set(cropFor, 'formImage', url); setCropFor(null); }}
+            onClose={() => setCropFor(null)}
+          />
+        </div>
+      )}
+      </>
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Production floor: job cards grouped by number, pcs underneath
   // -------------------------------------------------------------------------
   function StepPill({ job, step }) {
@@ -463,6 +694,7 @@ window.uBMS = window.uBMS || {};
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 mt-3 text-xs">
+                  <button className="underline font-semibold text-slate-900" onClick={() => setModal({ kind: 'forms', group: g })}>Printing forms</button>
                   <button className="underline text-slate-700" onClick={() => printTicket(g)}>Print ticket</button>
                   {canPlan && g.stage !== 'done' && <button className="underline text-slate-700" onClick={() => hold(g)}>{g.onHold ? 'Resume' : 'Hold'}</button>}
                   {canPlan && g.stage !== 'done' && <button className="underline text-rose-700" onClick={() => cancel(g)}>Cancel</button>}
@@ -500,6 +732,7 @@ window.uBMS = window.uBMS || {};
         {modal && modal.kind === 'start' && <StartModal job={modal.job} board={data} me={me} showToast={showToast} onClose={close} />}
         {modal && modal.kind === 'end' && <EndModal job={modal.job} showToast={showToast} onClose={close} />}
         {modal && modal.kind === 'manual' && <EntryModal job={modal.job} board={data} me={me} showToast={showToast} onClose={close} />}
+        {modal && modal.kind === 'forms' && <PrintingFormModal group={modal.group} canEdit={canPlan} showToast={showToast} onClose={close} />}
       </div>
     );
   }

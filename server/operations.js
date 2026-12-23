@@ -50,7 +50,10 @@ function staffDirectory(ctx) {
 function board(ctx) {
   const logs = db.list('production_logs');
   const showCost = can(ctx, 'production.costing');
-  const jobs = db.list('production').map(j => {
+  const allJobs = db.list('production');
+  const { withPrintForm } = require('./jobs');
+  const jobs = allJobs.map(raw => {
+    const j = withPrintForm(raw, allJobs);
     const stage = wf.jobStage(j);
     const jl = logs.filter(l => l.jobId === j.jobId);
     return {

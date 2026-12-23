@@ -403,6 +403,7 @@ route('POST', '/api/production/materials', async (req, res, { ctx, body }) => { 
 // job cards and the shop floor (server/jobs.js)
 route('GET', '/api/production/plan/:orderId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.plan(params.orderId)); });
 route('POST', '/api/production/jobs', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.createJobCards(ctx, body)); });
+route('POST', '/api/production/print-form', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, { jobs: jobs.setPrintForm(ctx, body) }); });
 route('POST', '/api/production/hold', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.setHold(ctx, body)); });
 route('POST', '/api/production/cancel', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.plan'); send(res, 200, jobs.cancelJob(ctx, body)); });
 route('POST', '/api/production/cut', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, jobs.markCut(ctx, body)); });

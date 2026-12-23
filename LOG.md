@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.20: printing order forms per pc
+
+- Owner showed how orders arrive (one combined artwork with all pcs) and the order forms made for printing operators (one per pc: "NEW BUTTER & REPEAT DIE", paper "17.GREY LINE", artwork, 2.25X3.85 INCH, QTY 10000, PRINTING COLOR, PULLING 946 SHEETS, ODN 63_22-12-2026).
+- `server/jobs.js`: job cards get `dieStatus` / `butterStatus` ('new' | 'repeat') and `colourNames`. Defaults (`printFormDefaults`): die repeat when an earlier job card has the same size (size text normalised: "2.25 x 3.85" = "2.25X3.85 INCH"); butter repeat when an earlier job card has the same item code and pc number. `withPrintForm` fills them for older cards on the board. `setPrintForm` (`POST /api/production/print-form`, production.plan) saves die / butter / colour names and an optional per-pc `formImage` (data:image only, max 12 MB).
+- `js/components/ProductionModule.js`: "Printing forms" dialog per job card: per pc Die / Butter / Printing colours, artwork crop (existing ImageCropModal) / upload / remove, "Auto-crop all pcs from order artwork" (`autoCropPieces`: background from the corners, ink blobs merged when touching, small marks such as size labels dropped, read left→right / top→bottom), warning when a pc of a multi-piece tag has no own artwork. Save & print: one A4 page per pc. ODN = TGRS order running number + "_" + job card date (DD-MM-YYYY); paper "Paper #17 · Grey…" prints as "17. GREY…".
+- Checked auto-crop on the owner's A2 Sons artwork: grey tag, white tag and assembled view found as three pieces, size labels left out. Tests: `server/tests/printform.test.js` (3).
+
 ## [2026-12-23] — v4.19: test punches to try payroll
 
 - Owner asked for dummy data for existing employees from October to now.

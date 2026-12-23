@@ -55,6 +55,55 @@ function pcsFromItem(item) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Printing order form: die and butter (film) new or repeat, colour names.
+// Die: repeat when a tag of the same size was made before (the die is per size).
+// Butter: repeat when this item code's same pc was printed before (artwork).
+// ---------------------------------------------------------------------------
+const FORM_STATUS = ['new', 'repeat'];
+const normSize = (s) => String(s || '').toLowerCase().replace(/inch(es)?|in\b|"|\s/g, '').replace(/[×*]/g, 'x');
+
+function printFormDefaults(job, all) {
+  const earlier = (all || db.list('production')).filter(j => j.jobId !== job.jobId && j.status !== 'cancelled'
+    && String(j.createdAt || j.date || '') < String(job.createdAt || job.date || '9999'));
+  const size = normSize(job.size);
+  return {
+    dieStatus: size && earlier.some(j => normSize(j.size) === size) ? 'repeat' : 'new',
+    butterStatus: job.itemCode && earlier.some(j => j.itemCode === job.itemCode && (j.pcNo || 1) === (job.pcNo || 1)) ? 'repeat' : 'new',
+    colourNames: '',
+  };
+}
+
+// Fill in die / butter / colour names on job cards made before these fields existed.
+function withPrintForm(job, all) {
+  if (job.dieStatus && job.butterStatus) return job;
+  const d = printFormDefaults(job, all);
+  return { ...job, dieStatus: job.dieStatus || d.dieStatus, butterStatus: job.butterStatus || d.butterStatus, colourNames: job.colourNames || '' };
+}
+
+// body: { pcs: [{ jobId, dieStatus, butterStatus, colourNames }] }
+function setPrintForm(ctx, body) {
+  return db.tx(() => {
+    const pcs = Array.isArray(body.pcs) ? body.pcs : [];
+    if (!pcs.length) throw httpError(400, 'Nothing to save');
+    return pcs.map(p => {
+      const job = db.get('production', p.jobId);
+      if (!job) throw httpError(404, `Job card ${p.jobId} not found`);
+      if (!FORM_STATUS.includes(p.dieStatus) || !FORM_STATUS.includes(p.butterStatus)) throw httpError(400, 'Die and butter must be new or repeat');
+      const next = { ...job, dieStatus: p.dieStatus, butterStatus: p.butterStatus, colourNames: String(p.colourNames || '').slice(0, 80) };
+      // this pc's own artwork for the form (cropped from the order artwork or uploaded); '' clears it
+      if (p.formImage !== undefined) {
+        const img = String(p.formImage || '');
+        if (img && !/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/i.test(img)) throw httpError(400, 'Artwork must be an image');
+        if (img.length > 12 * 1024 * 1024) throw httpError(413, 'Artwork image is too large');
+        if (img) next.formImage = img; else delete next.formImage;
+      }
+      db.put('production', next, ctx.username);
+      return next;
+    });
+  });
+}
+
 function jobsOf(jobNumber) {
   return db.find('production', j => j.jobNumber === jobNumber && j.status !== 'cancelled');
 }
@@ -104,6 +153,7 @@ function createJobCards(ctx, body) {
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length) throw httpError(400, 'Choose at least one item');
     const live = wf.liveJobs(order.id);
+    const all = db.list('production');
     const created = [];
     const today = pay.localDate();
 
@@ -152,6 +202,10 @@ function createJobCards(ctx, body) {
           cutting: { status: 'pending' }, printing: { status: 'locked' }, punching: { status: 'locked' },
           history: [{ at: nowIso(), by: ctx.name, text: 'Job card created' }],
         };
+        Object.assign(job, printFormDefaults(job, all));
+        if (FORM_STATUS.includes(g.dieStatus)) job.dieStatus = g.dieStatus;
+        if (FORM_STATUS.includes(g.butterStatus)) job.butterStatus = g.butterStatus;
+        if (g.colourNames) job.colourNames = String(g.colourNames).slice(0, 80);
         db.put('production', job, ctx.username);
         created.push(job);
       });
@@ -371,6 +425,6 @@ function readyItems() {
 }
 
 module.exports = {
-  plan, createJobCards, setHold, cancelJob, markCut, startStep, endStep, myWork, busyStaff,
+  plan, createJobCards, setHold, setPrintForm, withPrintForm, printFormDefaults, cancelJob, markCut, startStep, endStep, myWork, busyStaff,
   assignKarigar, karigarDone, readyItems, pcsFromItem,
 };

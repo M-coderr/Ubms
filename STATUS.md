@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.19  
+**Version**: 4.20  
 **Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.20 — December 23, 2026
+- Printing order forms: "Printing forms" on each job card prints one A4 page per pc for the printing operator in the factory's layout — NEW/REPEAT BUTTER & NEW/REPEAT DIE, paper, the pc's artwork, size in inches, QTY, printing colour, PULLING sheets, ODN (order no._date). Die is worked out as repeat when a tag of the same size was made before; butter as repeat when the same item code's pc was printed before; both can be changed and are saved on the job card. Each pc can get its own artwork: "Auto-crop all pcs" finds the separate tags in the customer's combined artwork (left to right = P1, P2…), or crop / upload one by hand.
 
 ### Version 4.19 — December 23, 2026
 - Test data (owner only, Setup → Payroll Rules & Holidays): fills made-up punches for every employee on days without a punch (late, early, absent, half day, overtime, a forgotten OUT this month), to try payroll; removed again in one click. A backup is made first.
