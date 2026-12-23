@@ -52,32 +52,52 @@
     drawList();
   }
 
+  const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const svg = (d, size = 18) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    n.setAttribute('width', size); n.setAttribute('height', size); n.setAttribute('viewBox', '0 0 24 24');
+    n.setAttribute('fill', 'none'); n.setAttribute('stroke', 'currentColor'); n.setAttribute('stroke-width', '2');
+    n.setAttribute('stroke-linecap', 'round'); n.setAttribute('stroke-linejoin', 'round'); n.setAttribute('aria-hidden', 'true');
+    n.innerHTML = d; // fixed icon paths from this file only
+    return n;
+  };
+  const ICON_SEARCH = '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';
+  const ICON_TRASH = '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>';
+
   function drawList() {
     const done = state.staff.filter(s => s.enrolled).length;
+    const total = state.staff.length;
     const q = state.q.trim().toLowerCase();
     const shown = state.staff
       .filter(s => state.filter === 'all' || (state.filter === 'todo' ? !s.enrolled : s.enrolled))
       .filter(s => !q || s.name.toLowerCase().includes(q) || String(s.role || '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const tab = (key, label) => el('button', { type: 'button', 'aria-pressed': String(state.filter === key), onclick: () => { state.filter = key; drawList(); } }, label);
+    const tab = (key, label, n) => el('button', { type: 'button', 'aria-pressed': String(state.filter === key), onclick: () => { state.filter = key; drawList(); } }, label, el('span', { class: 'n' }, String(n)));
     const search = el('input', { type: 'search', placeholder: 'Search name or role', 'aria-label': 'Search staff', value: state.q });
     search.addEventListener('input', () => { state.q = search.value; drawList(); const s = $('app').querySelector('input[type=search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
-    const rows = shown.map(s => el('div', {},
-      el('div', {},
+    const rows = shown.map(s => el('div', { class: 'person' },
+      el('div', { class: `avatar ${s.enrolled ? 'yes' : ''}`, 'aria-hidden': 'true' }, initials(s.name)),
+      el('div', { style: 'min-width:0' },
         el('div', { class: 'name' }, s.name),
-        el('div', { class: 'muted' }, [s.role || '', s.enrolled ? ` • registered ${fmtDate(s.enrolledAt)}${s.enrolledBy ? ` by ${s.enrolledBy}` : ''}` : ''].join(''))),
-      el('div', { class: 'row' },
-        el('span', { class: `pill ${s.enrolled ? 'yes' : 'no'}` }, s.enrolled ? 'Registered' : 'Not registered'),
-        el('button', { class: `btn ${s.enrolled ? '' : 'primary'}`, type: 'button', onclick: () => consentView(s) }, s.enrolled ? 'Register again' : 'Register'),
-        s.enrolled ? el('button', { class: 'btn danger', type: 'button', onclick: () => removeFace(s) }, 'Delete') : null)));
+        el('div', { class: 'sub' }, s.enrolled
+          ? [el('span', { class: 'ok' }, 'Registered'), s.enrolledAt ? ` · ${new Date(s.enrolledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : '']
+          : (s.role || 'Not registered'))),
+      el('div', { class: 'actions' },
+        s.enrolled
+          ? [el('button', { class: 'btn sm', type: 'button', onclick: () => consentView(s), 'aria-label': `Register ${s.name} again` }, 'Redo'),
+            el('button', { class: 'btn danger icon', type: 'button', onclick: () => removeFace(s), 'aria-label': `Delete ${s.name}'s face data`, title: 'Delete face data' }, svg(ICON_TRASH))]
+          : el('button', { class: 'btn primary sm', type: 'button', onclick: () => consentView(s) }, 'Register'))));
+    const emptyText = q ? `No one matches "${state.q}".` : state.filter === 'todo' ? 'Everyone is registered.' : state.filter === 'done' ? 'No one is registered yet.' : 'No active staff.';
     render(
       state.note ? msg(state.note.kind, state.note.text) : null,
       el('div', { class: 'card' },
-        el('h1', {}, 'Staff faces'),
-        el('div', { class: 'muted' }, `${done} of ${state.staff.length} active staff registered. Register in the same light as the gate.`),
-        el('div', { class: 'tabs' }, tab('todo', `To register (${state.staff.length - done})`), tab('done', `Registered (${done})`), tab('all', 'All')),
-        search),
-      el('div', { class: 'card people' }, rows.length ? rows : el('p', { class: 'muted' }, 'Nobody here.')));
+        el('div', { class: 'sum' }, el('h1', {}, 'Staff faces'), el('div', { class: 'count' }, el('b', {}, String(done)), ` of ${total} registered`)),
+        el('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(done), 'aria-label': 'Registered' },
+          el('span', { style: `width:${total ? Math.round(done / total * 100) : 0}%` })),
+        el('div', { class: 'muted' }, 'Register in the same light as the gate.'),
+        el('div', { class: 'tabs' }, tab('todo', 'To do', total - done), tab('done', 'Done', done), tab('all', 'All', total)),
+        el('div', { class: 'search' }, svg(ICON_SEARCH), search)),
+      el('div', { class: 'card people' }, rows.length ? rows : el('div', { class: 'empty' }, emptyText)));
     state.note = null;
   }
 
@@ -206,7 +226,8 @@
   }
 
   if (kioskAdmin) {
-    $('signOut').textContent = 'Back to punching';
+    $('signOut').textContent = '‹ Punching';
+    $('signOut').setAttribute('aria-label', 'Back to punching');
     $('signOut').addEventListener('click', backToKiosk);
     // back to the kiosk after 3 idle minutes, or when the 15 minutes are up
     let idle;
@@ -225,7 +246,7 @@
   api('GET', '/api/auth/me').then(r => {
     if (!r.me || !r.me.permissions.includes('face.enroll')) { if (kioskAdmin) return backToKiosk(); location.href = '/kiosk'; return; }
     state.me = r.me;
-    $('who').textContent = `${r.me.name} • ${r.me.roleLabel || ''}`;
+    $('who').textContent = `${r.me.name}${r.me.roleLabel ? ` • ${r.me.roleLabel}` : ''}`;
     if (r.me.mustChange) changePasswordView(); else listView();
   }).catch(() => { if (kioskAdmin) backToKiosk(); else location.href = '/kiosk'; });
 })();
