@@ -149,7 +149,7 @@ Set in **Attendance & Payroll → Payroll Rules & Holidays** (owner only):
 | Overtime | counted after 30 minutes extra, in 30-minute steps, at 1× the hourly rate; **paid only after a supervisor approves it**. Work on a Sunday or holiday is all overtime. |
 | Forgotten OUT punch | shown as *Missed OUT*; the month can't be approved until HR enters the time or marks the day |
 | Two payments a month | **1–15 payment** (from the 16th): exactly what was earned on days 1–15. **Month-end payment**: the whole month's pay less what was paid for 1–15, less loan EMI, bonus/deductions |
-| Salary advance | cut in full from the next payment made after it (e.g. given on 3 Dec → the 16–30 Nov payment), or the payment chosen; the rest carries over if pay isn't enough |
+| Salary advance | cut in full from the next payment made after it (given on 3 Dec → the 16–30 Nov payment; given on 23 Dec → the 1–15 Dec payment if not yet paid), or the payment chosen; the rest carries over if pay isn't enough |
 | Loan EMI | cut at the month-end payment, never more than 50% of that month's pay; can be skipped for one month |
 
 Hourly rate = monthly salary ÷ days in the month ÷ shift hours (₹30,000 in a 30-day month with an 8-hour shift = ₹125/hour). The same rate is used for labour in the production costing register.

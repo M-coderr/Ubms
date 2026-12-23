@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.18: advance given after the 15th goes to that month's 1–15 payment
+
+- Report: ₹1,000 advance to Meet on 23 Dec showed "Cut from 16–31 Dec" and ₹0 in the December 1–15 payment, which was not paid yet. The default only looked back one period within 7 days of it ending.
+- `autoPeriod(date, staffId)`: given 16th–end → that month's 1–15 payment unless already paid for the person; given 1st–7th → last month's month-end unless approved; else its own half. No longer stored on the advance: worked out each time (`fromPeriod` only when chosen, with `fromPeriodChosen`).
+- `migrateAdvancePeriods()` (once, meta `advanceAutoPeriod`, run from `app.init`): drops the stored default `fromPeriod` from advances not yet cut. Checked on a copy of data with Meet's case: cut from 2026-12-A, 1–15 net 5,161.29 − 1,000.
+- Edit advance: "Next payment after it" is pre-selected unless a payment was chosen.
+
+---
+
 ## [2026-12-22] — v4.17: part payments, hold, arrears / recovery, bank sheet
 
 - Compared with Zoho Payroll, greytHR, RazorpayX Payroll: owner picked "payments & corrections" first (no PF / ESI / PT used; pays by cash and bank).

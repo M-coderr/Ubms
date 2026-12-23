@@ -159,13 +159,19 @@ test('advance can be changed or deleted before anything is cut', async () => {
   assert.equal(engine.staffMonth(daily, next).deductions.advanceDue, 0, 'not counted twice');
   // nothing chosen: given on the 3rd, before last month was paid -> last month's month-end payment
   const plain = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 200, date: `${next}-03` })).data;
-  assert.equal(plain.fromPeriod, `${MONTH}-B`);
+  assert.equal(engine.advancePeriod(plain), `${MONTH}-B`);
   assert.equal(engine.staffMonth(daily, MONTH).deductions.advanceDue, 500, 'next payment after it');
   // given on the 10th -> that month's 1–15 payment
   const later = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 100, date: `${next}-10` })).data;
-  assert.equal(later.fromPeriod, `${next}-A`);
+  assert.equal(engine.advancePeriod(later), `${next}-A`);
   assert.equal(engine.staffMonth(daily, next, {}, { half: true }).deductions.advanceDue, 100);
   await owner.post('/api/payroll/advances/delete', { id: later.id });
+  // given on the 23rd, before the 1–15 payment of that month is made -> that 1–15 payment
+  const late = (await owner.post('/api/payroll/advances', { staffId: daily, amount: 50, date: `${next}-23` })).data;
+  assert.equal(late.fromPeriod, undefined, 'worked out each time, not stored');
+  assert.equal(engine.advancePeriod(late), `${next}-A`);
+  assert.equal(engine.staffMonth(daily, next, {}, { half: true }).deductions.advanceDue, 50);
+  await owner.post('/api/payroll/advances/delete', { id: late.id });
   assert.equal((await owner.post('/api/payroll/advances', { staffId: daily, amount: 1, fromMonth: 'nov' })).status, 400);
   await owner.post('/api/payroll/advances/delete', { id: early.id });
   await owner.post('/api/payroll/advances/delete', { id: plain.id });

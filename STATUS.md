@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.17  
+**Version**: 4.18  
 **Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.18 — December 23, 2026
+- Fix: an advance given after the 15th (e.g. Meet's ₹1,000 on 23 Dec) is now cut from that month's 1–15 payment while it is still unpaid, instead of waiting for month end. Existing advances not yet cut move automatically on restart.
 
 ### Version 4.17 — December 22, 2026
 - Salary payments like payroll software: pay one person in parts (e.g. cash now, the rest by bank), each part in the cash / bank book; take back a wrong payment; hold a salary (Pay all skips it); arrears or recovery for a closed month go into the next open month's pay; bank sheet (account, IFSC, amount) for bulk transfer. Unpaid part of a 1–15 payment carries into the month-end payment.

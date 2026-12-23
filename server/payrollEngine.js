@@ -446,13 +446,36 @@ function periodClosed(period, staffId) {
 function startPeriod(a) {
   if (a.fromPeriod) return a.fromPeriod;
   if (a.fromMonth) return `${a.fromMonth}-B`;
-  // given in the first week after a period ended, before that period was paid:
-  // it is cut from that payment (e.g. given on 3 Dec, cut from the 16–30 Nov pay)
-  const own = periodOf(a.date);
-  const day = Number(String(a.date).slice(8, 10));
-  const intoPeriod = own.endsWith('-A') ? day : day - HALF_DAY;
+  return autoPeriod(a.date, a.staffId);
+}
+// "Next payment after it": the payment just before the advance's own half if
+// that payment has not been made yet, otherwise its own half.
+//  - given 16th–end: the 1–15 payment of the same month, until it is paid
+//  - given in the first week: last month's month-end payment, until it is approved
+function autoPeriod(date, staffId) {
+  const own = periodOf(date);
   const prev = prevPeriod(own);
-  return intoPeriod <= PAY_WINDOW && !periodClosed(prev, a.staffId) ? prev : own;
+  const day = Number(String(date).slice(8, 10));
+  if (own.endsWith('-B')) return periodClosed(prev, staffId) ? own : prev;
+  return day <= PAY_WINDOW && !periodClosed(prev, staffId) ? prev : own;
+}
+// v4.17 and before stored the default payment on every advance; drop it (once)
+// from advances not yet cut, so the rule above decides.
+function migrateAdvancePeriods() {
+  if (db.getMeta('advanceAutoPeriod', false)) return 0;
+  let n = 0;
+  db.tx(() => {
+    for (const a of db.list('advances')) {
+      if (!a.fromPeriod || a.fromPeriodChosen || (Number(a.recovered) || 0) > 0) continue;
+      const own = periodOf(a.date);
+      if (a.fromPeriod !== own && a.fromPeriod !== prevPeriod(own)) continue;
+      const next = { ...a }; delete next.fromPeriod;
+      db.put('advances', next, 'system');
+      n++;
+    }
+    db.setMeta('advanceAutoPeriod', true);
+  });
+  return n;
 }
 function advancePeriod(a) {
   let p = startPeriod(a);
@@ -857,7 +880,9 @@ function giveAdvance(ctx, { staffId, amount, date, mode, note, fromMonth, fromPe
     id: `ADV-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, staffId, name: p.name, amount: amt,
     date: date || localDate(), mode: mode || 'Cash', note: note || '', recovered: 0, status: 'open', givenBy: ctx.name,
   };
-  rec.fromPeriod = checkFromPeriod(fromPeriod || fromMonth, staffId) || startPeriod(rec);
+  // a chosen payment is kept; otherwise the next payment after it is worked out each time
+  const chosen = checkFromPeriod(fromPeriod || fromMonth, staffId);
+  if (chosen) { rec.fromPeriod = chosen; rec.fromPeriodChosen = true; }
   return db.tx(() => {
     db.put('advances', rec, ctx.username);
     db.audit(ctx.username, 'advance', 'advances', rec.id, { staffId, by: ctx.name, amount: amt, date: rec.date });
@@ -890,7 +915,7 @@ function updateAdvance(ctx, { id, staffId, amount, date, mode, note, fromMonth, 
     if (fp !== undefined) {
       delete next.fromMonth;
       const chosen = checkFromPeriod(fp, sid);
-      if (chosen) next.fromPeriod = chosen; else { delete next.fromPeriod; next.fromPeriod = startPeriod(next); }
+      if (chosen) { next.fromPeriod = chosen; next.fromPeriodChosen = true; } else { delete next.fromPeriod; delete next.fromPeriodChosen; }
     }
     db.put('advances', next, ctx.username);
     db.audit(ctx.username, 'advance-edit', 'advances', id, { staffId: sid, by: ctx.name, before: `${a.name} ${a.amount} on ${a.date}`, after: `${next.name} ${amt} on ${next.date}` });
@@ -954,5 +979,5 @@ function rangeView(fromMonth, toMonth) {
 module.exports = {
   rangeView, salaryHistory, wageOn, dayRate,
   DAY_KINDS, HR_STATUSES, toMinutes, toClock, profile, hourlyRate, evaluateDay, staffMonth, monthView,
-  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advancePeriod, halfView, payHalf, undoHalf, undoPayment, setHold, addCorrection, removeCorrection, bankSheet, paidOf, dueOf, paymentsOf, deleteAdvance, payslip, isLocked, getRun, monthInfo,
+  setAdjustment, approveMonth, reopenMonth, payMonth, fixDay, decideOt, giveAdvance, updateAdvance, advancePeriod, migrateAdvancePeriods, halfView, payHalf, undoHalf, undoPayment, setHold, addCorrection, removeCorrection, bankSheet, paidOf, dueOf, paymentsOf, deleteAdvance, payslip, isLocked, getRun, monthInfo,
 };

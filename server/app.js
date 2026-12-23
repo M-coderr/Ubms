@@ -651,6 +651,7 @@ function init() {
     for (const o of db.list('orders')) wf.reconcileOrder(o.id);
   });
   const seeded = auth.seedAccounts();
+  engine.migrateAdvancePeriods();
   return { imported, seeded };
 }
 

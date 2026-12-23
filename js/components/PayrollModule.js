@@ -575,7 +575,7 @@ window.uBMS = window.uBMS || {};
                   <td className="py-2 pr-3"><Badge tone={a.status === 'recovered' ? 'green' : 'amber'}>{a.status}</Badge></td><td className="py-2 pr-3">{a.note}</td>
                   <td className="py-2 text-right whitespace-nowrap">{canManage && !(a.recovered > 0) && (
                     <span className="inline-flex gap-1.5">
-                      <Btn kind="secondary" onClick={() => setEdit({ id: a.id, staffId: a.staffId, amount: a.amount, date: a.date, mode: a.mode || 'Cash', note: a.note || '', fromPeriod: a.cutFrom || a.fromPeriod || '' })}>Edit</Btn>
+                      <Btn kind="secondary" onClick={() => setEdit({ id: a.id, staffId: a.staffId, amount: a.amount, date: a.date, mode: a.mode || 'Cash', note: a.note || '', fromPeriod: a.fromPeriodChosen ? a.fromPeriod : '' })}>Edit</Btn>
                       <Btn kind="danger" onClick={() => remove(a)}>Delete</Btn>
                     </span>
                   )}</td>
