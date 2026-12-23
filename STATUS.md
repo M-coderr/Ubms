@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.21  
+**Version**: 4.22  
 **Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.22 — December 23, 2026
+- Order form redesigned (modern cards, colour, fits one A4 with up to 3 pcs). Each pc shows: Die new/repeat, Butter / positive new/repeat, Tag qty, Printing colours (how many and which, e.g. 2 COLOURS · RED, BLACK), Pulling (sheets to print), Date — then cutting / printing / punching.
+- The order form dialog asks "Which colours" for each pc.
 
 ### Version 4.21 — December 23, 2026
 - One order form per item replaces the separate printing forms and the old job ticket: "Order form" on each job card prints one A4 page that is the reference for all work till billing — item artwork, party, order, item, qty + wastage, dori / plastic, delivery date, notes; per pc its artwork, paper, size, ups, printing colour, pulling sheets, die / butter new or repeat; then cutting / printing / punching, handwork, packing, dispatch and bill no., filled in where already done and blank to write on otherwise. No prices.

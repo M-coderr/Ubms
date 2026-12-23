@@ -4,6 +4,12 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.22: order form redesign, six facts per pc
+
+- Owner (with a print of v4.21): each item / pc must show Die new/repeat, Butter or positive new/repeat, tag qty, printing colours (number and which, e.g. 2 colours – red and black), pulling (sheets to print), date; the form looked too old style.
+- `printOrderForm` rewritten: dark header (party, job no., ODN), item artwork + fact tiles (item, order, tag qty, pcs with dori / plastic, delivery), note bar, one card per pc (artwork, paper · size · ups, six tiles in one row: Die, Butter / positive, Tag qty, Printing colours, Pulling, Date; cutting / printing / punching strip filled when done), then handwork / packing / dispatch / bill boxes. New = red pill, repeat = green. Colours print (`print-color-adjust: exact`). Checked as an A4 PDF: 3 pcs fit one page.
+- `colourParts` / `formColours`: count from the job card's colours + names typed in the dialog ("Which colours (2 colours)").
+
 ## [2026-12-23] — v4.21: one order form per item (replaces printing forms)
 
 - Owner: the printing forms were only shown as a reference; wanted one single order form as the reference for all further work till billing, one per item (job card), without prices; staff must see the item image (it was missing).

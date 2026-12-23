@@ -338,10 +338,18 @@ window.uBMS = window.uBMS || {};
     const d = String(job.date || job.createdAt || '').slice(0, 10).split('-');
     return d.length === 3 ? `${no}_${d[2]}-${d[1]}-${d[0]}` : String(no);
   }
-  function formColours(job) {
-    if (job.colourNames) return String(job.colourNames).toUpperCase();
+  // Number of colours and which: { count: '2 COLOURS', names: 'RED, BLACK' }
+  function colourParts(job) {
     const n = Number(job.numPrintingColors) || 0;
-    return n ? `${n} COLOUR${n === 1 ? '' : 'S'}` : '';
+    return { count: n ? `${n} COLOUR${n === 1 ? '' : 'S'}` : '', names: String(job.colourNames || '').trim().toUpperCase() };
+  }
+  function formColours(job) {
+    const c = colourParts(job);
+    return [c.count, c.names].filter(Boolean).join(' · ');
+  }
+  function formDate(v) {
+    const d = String(v || '').slice(0, 10).split('-');
+    return d.length === 3 ? `${d[2]}-${d[1]}-${d[0]}` : '';
   }
 
   // Auto-crop: find the separate pieces drawn side by side on a plain
@@ -430,82 +438,104 @@ window.uBMS = window.uBMS || {};
   function printOrderForm(f) {
     const pcs = f.pcs;
     const first = pcs[0] || {};
-    const d = (v) => (v ? fmtDate(v) : '');
-    const blank = '<span class="blank"></span>';
-    const val = (v) => (v === null || v === undefined || v === '' ? blank : esc(v));
-    const stepCell = (st) => (st && st.done ? `${num(st.sheets)} good${st.waste ? ` / ${num(st.waste)} waste` : ''}<br><small>${esc(d(st.at))}${st.by ? ` &bull; ${esc(st.by)}` : ''}</small>` : st && st.running ? 'running' : blank);
-    const multi = pcs.length > 1;
-    const pcRows = pcs.map(j => `
-      <tr>
-        <td class="pcimg">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : ''}</td>
-        <td><b>P${j.pcNo || 1}</b>${j.cardTitle ? `<br>${esc(j.cardTitle)}` : ''}</td>
-        <td><b>${esc(formPaper(j))}</b><br>${esc(formSize(j))}</td>
-        <td class="c">${esc(j.ups)}</td>
-        <td>${esc(formColours(j))}</td>
-        <td class="c big">${num(j.issuedSheets)}</td>
-        <td class="c">${esc(String(j.dieStatus || 'new').toUpperCase())}</td>
-        <td class="c">${esc(String(j.butterStatus || 'new').toUpperCase())}</td>
-      </tr>`).join('');
-    const trail = pcs.map(j => `
-      <tr><td><b>P${j.pcNo || 1}</b> ${esc(formPaper(j))}</td><td>${stepCell(j.cut)}</td><td>${stepCell(j.printed)}</td><td>${stepCell(j.punched)}</td></tr>`).join('');
     const it = f.item, o = f.order, hw = f.handwork, ds = f.dispatch, inv = f.invoice;
-    const fin = [it.dori ? `Dori: <b>${esc(it.dori)}</b>` : '', it.plastic ? `Plastic: <b>${esc(it.plastic)}</b>` : ''].filter(Boolean).join(' &nbsp; ');
+    const d = (v) => (v ? fmtDate(v) : '');
+    const line = '<span class="line"></span>';
+    const tag = (v) => `<span class="pill ${v === 'repeat' ? 'rep' : 'new'}">${v === 'repeat' ? 'REPEAT' : 'NEW'}</span>`;
+    const step = (label, st) => `<div class="step ${st && st.done ? 'done' : ''}"><div class="k">${label}</div>${st && st.done
+      ? `<div class="v">${num(st.sheets)} sheets${st.waste ? ` <small>· ${num(st.waste)} waste</small>` : ''}</div><small>${esc(d(st.at))}${st.by ? ` · ${esc(st.by)}` : ''}</small>`
+      : st && st.running ? '<div class="v">Running</div>' : `<div class="write">Sheets ${line}</div><div class="write">Date ${line}</div>`}</div>`;
+    const fin = [it.dori && !/^\s*none\s*$/i.test(it.dori) ? `Dori: ${esc(it.dori)}` : '', it.plastic && !/^\s*none\s*$/i.test(it.plastic) ? `Plastic: ${esc(it.plastic)}` : ''].filter(Boolean).join(' · ');
+    const cards = pcs.map(j => {
+      const c = colourParts(j);
+      return `
+      <section class="pc">
+        <div class="pchead"><span class="pcno">P${j.pcNo || 1}</span><span class="pctitle">${esc(j.cardTitle || '')}</span><span class="paper">${esc(formPaper(j))}${formSize(j) ? ` · ${esc(formSize(j))}` : ''}</span><span class="ups">${esc(j.ups)} ups</span></div>
+        <div class="pcbody">
+          <div class="pcart">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : '<small>No artwork</small>'}</div>
+          <div class="specs">
+            <div class="spec"><div class="k">Die</div><div class="v">${tag(j.dieStatus)}</div></div>
+            <div class="spec"><div class="k">Butter / positive</div><div class="v">${tag(j.butterStatus)}</div></div>
+            <div class="spec"><div class="k">Tag qty</div><div class="v big">${num(j.orderQty)}</div><small>+ ${num(j.wastageQty)} wastage = ${num(j.productionQty)}</small></div>
+            <div class="spec"><div class="k">Printing colours</div><div class="v">${esc(c.count) || '—'}</div><small class="cn">${c.names ? esc(c.names) : `Which: ${line}`}</small></div>
+            <div class="spec hi"><div class="k">Pulling</div><div class="v big">${num(j.issuedSheets)}</div><small>sheets to print</small></div>
+            <div class="spec"><div class="k">Date</div><div class="v nw">${esc(formDate(j.date || j.createdAt))}</div></div>
+          </div>
+        </div>
+        <div class="steps">${step('Cutting', j.cut)}${step('Printing', j.printed)}${step('Punching', j.punched)}</div>
+      </section>`;
+    }).join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order form ${esc(f.jobNumber)}</title><style>
-      @page { size: A4 portrait; margin: 10mm; }
-      * { box-sizing: border-box; }
-      body { margin: 0; font: 11pt Arial, Helvetica, sans-serif; color: #111; }
-      .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #111; padding-bottom: 3mm; }
-      h1 { margin: 0; font-size: 22pt; } .urgent { color: #c0262d; font-size: 14pt; font-weight: 700; }
-      .job { text-align: right; font-size: 11pt; } .job b { font-size: 20pt; display: block; }
-      .head { display: flex; gap: 5mm; margin-top: 3mm; }
-      .art { width: 62mm; height: 62mm; border: 1px solid #333; display: flex; align-items: center; justify-content: center; flex: none; }
+      @page { size: A4 portrait; margin: 9mm; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0; font: 10pt "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #0f172a; }
+      small { color: #64748b; font-size: 8pt; }
+      .k { font-size: 7.5pt; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .06em; }
+      .v { font-size: 11pt; font-weight: 700; margin-top: 1mm; } .big { font-size: 15pt; line-height: 1.1; }
+      .line { display: inline-block; min-width: 22mm; border-bottom: 1px solid #94a3b8; height: 3.5mm; vertical-align: bottom; }
+      header { display: flex; align-items: stretch; background: #0f172a; color: #fff; border-radius: 4mm; padding: 3mm 5mm; }
+      header .t { flex: 1; } header .t .k { color: #94a3b8; } header h1 { margin: .5mm 0 0; font-size: 18pt; letter-spacing: .02em; }
+      header .job { text-align: right; } header .job .no { font-size: 20pt; font-weight: 800; } header .job small { color: #cbd5e1; }
+      .urgent { display: inline-block; background: #dc2626; color: #fff; font-weight: 800; font-size: 8pt; padding: .8mm 2.5mm; border-radius: 99px; margin-left: 2mm; vertical-align: middle; }
+      .top { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; margin-top: 3mm; }
+      .art { border: 1px solid #e2e8f0; border-radius: 3mm; height: 36mm; display: flex; align-items: center; justify-content: center; padding: 2mm; }
       .art img { width: 100%; height: 100%; object-fit: contain; }
-      .facts { flex: 1; border-collapse: collapse; }
-      .facts td { padding: 1.2mm 2mm; border-bottom: 1px solid #ccc; vertical-align: top; } .facts td:first-child { color: #555; width: 30mm; }
-      .qty { font-size: 16pt; font-weight: 700; }
-      h2 { font-size: 12pt; margin: 4mm 0 1.5mm; text-transform: uppercase; letter-spacing: .5px; }
-      table.grid { width: 100%; border-collapse: collapse; }
-      .grid th, .grid td { border: 1px solid #555; padding: 1.5mm; vertical-align: middle; font-size: 10pt; }
-      .grid th { background: #eee; text-align: left; font-size: 9pt; }
-      .c { text-align: center; } .big { font-size: 14pt; font-weight: 700; }
-      .pcimg { width: ${multi ? 26 : 22}mm; height: ${multi ? 26 : 22}mm; padding: 1mm !important; }
-      .pcimg img { width: 100%; height: ${multi ? 24 : 20}mm; object-fit: contain; display: block; }
-      .blank { display: inline-block; min-width: 25mm; border-bottom: 1px solid #777; height: 4mm; }
-      .trail td { height: 11mm; } small { color: #555; }
-      .note { border: 1px solid #c08a00; background: #fff8e1; padding: 2mm; margin-top: 3mm; }
-      .foot { margin-top: 4mm; font-size: 8pt; color: #777; text-align: right; }
+      .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; align-content: start; }
+      .fact { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 2.5mm; padding: 1.5mm 2.5mm; }
+      .fact.wide { grid-column: span 2; } .fact .v { font-size: 10.5pt; }
+      .note { margin-top: 2.5mm; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 2.5mm; padding: 2mm 3mm; }
+      h2 { break-after: avoid; font-size: 9pt; text-transform: uppercase; letter-spacing: .1em; color: #475569; margin: 3.5mm 0 1.5mm; }
+      .pc { border: 1px solid #cbd5e1; border-radius: 3mm; margin-bottom: 2.5mm; overflow: hidden; break-inside: avoid; }
+      .pchead { display: flex; align-items: center; gap: 2.5mm; background: #f1f5f9; padding: 1.5mm 3mm; border-bottom: 1px solid #e2e8f0; }
+      .pcno { background: #0f172a; color: #fff; font-weight: 800; border-radius: 1.5mm; padding: .5mm 2mm; }
+      .pctitle { font-weight: 600; } .paper { font-weight: 800; flex: 1; text-align: right; } .ups { color: #475569; font-weight: 600; }
+      .pcbody { display: grid; grid-template-columns: 26mm 1fr; gap: 2.5mm; padding: 2.5mm; }
+      .pcart { height: 26mm; display: flex; align-items: center; justify-content: center; border: 1px dashed #e2e8f0; border-radius: 2mm; }
+      .pcart img { width: 100%; height: 100%; object-fit: contain; }
+      .specs { display: grid; grid-template-columns: .8fr 1fr 1.1fr 1.3fr 1fr 1fr; gap: 1.8mm; align-items: stretch; }
+      .spec { border: 1px solid #e2e8f0; border-radius: 2mm; padding: 1.3mm 2.2mm; }
+      .spec.hi { background: #eff6ff; border-color: #93c5fd; } .spec.hi .v { color: #1d4ed8; }
+      .nw { white-space: nowrap; font-size: 10pt; }
+      .cn { display: block; color: #0f172a; font-weight: 600; font-size: 8.5pt; }
+      .pill { display: inline-block; border-radius: 99px; padding: .6mm 3mm; font-size: 9pt; font-weight: 800; }
+      .pill.new { background: #fee2e2; color: #b91c1c; } .pill.rep { background: #dcfce7; color: #15803d; }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #e2e8f0; }
+      .step { padding: 1.5mm 3mm; border-right: 1px solid #e2e8f0; } .step:last-child { border-right: 0; }
+      .step.done { background: #f0fdf4; } .step .v { font-size: 10pt; }
+      .write { margin-top: 1mm; font-size: 8.5pt; color: #475569; }
+      .step .write { display: inline-block; margin-right: 2mm; } .step .line { min-width: 14mm; }
+      .after { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 2.5mm; break-inside: avoid; }
+      .box { border: 1px solid #cbd5e1; border-radius: 2.5mm; padding: 2mm 2.5mm; min-height: 14mm; }
+      .box .write:first-of-type { margin-top: 2mm; }
+      footer { margin-top: 3mm; display: flex; justify-content: space-between; color: #94a3b8; font-size: 7.5pt; }
     </style></head><body>
+      <header>
+        <div class="t"><div class="k">Order form</div><h1>${esc(first.partyName)}${first.priority === 'urgent' ? '<span class="urgent">URGENT</span>' : ''}</h1></div>
+        <div class="job"><div class="no">${esc(f.jobNumber)}</div><small>ODN ${esc(formOdn(first))}</small></div>
+      </header>
       <div class="top">
-        <div><h1>ORDER FORM</h1>${first.priority === 'urgent' ? '<div class="urgent">URGENT</div>' : ''}</div>
-        <div class="job"><b>${esc(f.jobNumber)}</b>ODN: ${esc(formOdn(first))}</div>
-      </div>
-      <div class="head">
         <div class="art">${it.image ? `<img src="${esc(it.image)}" alt="">` : '<small>No artwork</small>'}</div>
-        <table class="facts">
-          <tr><td>Party</td><td><b>${esc(first.partyName)}</b></td></tr>
-          <tr><td>Order</td><td>${esc(o.customerOrderId || o.id)}${o.orderType ? ` &bull; ${esc(o.orderType)}` : ''} &bull; ${esc(d(o.createdAt))}</td></tr>
-          <tr><td>Item</td><td><b>${esc(it.name)}</b>${it.itemCode ? ` &bull; ${esc(it.itemCode)}` : ''}${it.brandName ? ` &bull; ${esc(it.brandName)}` : ''}</td></tr>
-          <tr><td>Quantity</td><td><span class="qty">${num(first.orderQty)}</span> + ${num(first.wastageQty)} wastage = <b>${num(first.productionQty)}</b> tags</td></tr>
-          <tr><td>Pcs</td><td>${pcs.length} pc${multi ? 's' : ''}${fin ? ` &bull; ${fin}` : ''}</td></tr>
-          <tr><td>Delivery by</td><td><b>${esc(d(o.expectedDelivery))}</b></td></tr>
-        </table>
+        <div class="facts">
+          <div class="fact wide"><div class="k">Item</div><div class="v">${esc(it.name)}${it.itemCode && it.itemCode !== it.name ? ` <small>${esc(it.itemCode)}</small>` : ''}${it.brandName ? ` <small>· ${esc(it.brandName)}</small>` : ''}</div></div>
+          <div class="fact"><div class="k">Order</div><div class="v">${esc(o.customerOrderId || o.id)}</div><small>${esc(o.orderType || '')}${o.orderType ? ' · ' : ''}${esc(d(o.createdAt))}</small></div>
+          <div class="fact"><div class="k">Tag qty</div><div class="v big">${num(first.orderQty)}</div><small>make ${num(first.productionQty)} with wastage</small></div>
+          <div class="fact"><div class="k">Pcs</div><div class="v">${pcs.length} pc${pcs.length === 1 ? '' : 's'}</div><small>${fin || 'No dori / plastic'}</small></div>
+          <div class="fact"><div class="k">Delivery by</div><div class="v">${esc(d(o.expectedDelivery)) || '—'}</div></div>
+        </div>
       </div>
-      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} ` : ''}${o.customerNotes ? `<b>Customer:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
-      <h2>Printing</h2>
-      <table class="grid"><tr><th>Artwork</th><th>Pc</th><th>Paper / size</th><th class="c">Ups</th><th>Printing colour</th><th class="c">Pulling sheets</th><th class="c">Die</th><th class="c">Butter</th></tr>${pcRows}</table>
-      <h2>Production</h2>
-      <table class="grid trail"><tr><th>Pc</th><th>Cutting</th><th>Printing</th><th>Punching</th></tr>${trail}</table>
+      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} &nbsp; ` : ''}${o.customerNotes ? `<b>Customer:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
+      <h2>Pcs to print</h2>
+      ${cards}
       <h2>Finishing, dispatch &amp; billing</h2>
-      <table class="grid trail">
-        <tr><th>Handwork${fin ? ` (${fin.replace(/<[^>]+>/g, '')})` : ''}</th><th>Packing</th><th>Dispatch</th><th>Bill</th></tr>
-        <tr>
-          <td>${it.needsHandwork ? `Karigar: ${hw && hw.karigarName ? esc(hw.karigarName) : blank}<br>Tags made: ${hw && hw.completedQty ? num(hw.completedQty) : blank}` : 'Not needed'}</td>
-          <td>Bundles / boxes: ${ds && ds.packages ? esc(ds.packages) : blank}<br>Packed by: ${blank}</td>
-          <td>${ds ? `${esc(ds.id)}<br>${esc(d(ds.date))} &bull; ${num(ds.qty)} tags` : `Qty sent: ${blank}<br>Date: ${blank}`}</td>
-          <td>${inv ? `${esc(inv.id)}${inv.status === 'draft' ? ' (draft)' : ''}` : `Bill no: ${blank}`}</td>
-        </tr>
-      </table>
-      <div class="foot">Printed ${esc(fmtDateTime(new Date().toISOString()))}</div>
+      <div class="after">
+        <div class="box"><div class="k">Handwork</div>${it.needsHandwork
+          ? `<div class="write">Karigar ${hw && hw.karigarName ? `<b>${esc(hw.karigarName)}</b>` : line}</div><div class="write">Tags made ${hw && hw.completedQty ? `<b>${num(hw.completedQty)}</b>` : line}</div>`
+          : '<div class="v">Not needed</div>'}</div>
+        <div class="box"><div class="k">Packing</div><div class="write">Boxes ${ds && ds.packages ? `<b>${esc(ds.packages)}</b>` : line}</div><div class="write">Packed by ${line}</div></div>
+        <div class="box"><div class="k">Dispatch</div>${ds ? `<div class="v">${esc(ds.id)}</div><small>${esc(d(ds.date))} · ${num(ds.qty)} tags</small>` : `<div class="write">Qty ${line}</div><div class="write">Date ${line}</div>`}</div>
+        <div class="box"><div class="k">Bill</div>${inv ? `<div class="v">${esc(inv.id)}</div><small>${inv.status === 'draft' ? 'draft' : esc(inv.status || '')}</small>` : `<div class="write">Bill no. ${line}</div>`}</div>
+      </div>
+      <footer><span>uBMS · ${esc(f.jobNumber)}</span><span>Printed ${esc(fmtDateTime(new Date().toISOString()))}</span></footer>
     </body></html>`;
     const w = window.open('', '_blank');
     if (!w) return alert('Allow pop-ups for uBMS to print the order form.');
@@ -581,7 +611,7 @@ window.uBMS = window.uBMS || {};
               <Select className="col-span-4 sm:col-span-2" label="Butter" value={rows[i].butterStatus} disabled={!canEdit} onChange={e => set(i, 'butterStatus', e.target.value)}>
                 <option value="new">New</option><option value="repeat">Repeat</option>
               </Select>
-              <Input className="col-span-12 sm:col-span-4" label="Printing colours" placeholder={formColours({ numPrintingColors: j.numPrintingColors }) || 'e.g. Black and White'} value={rows[i].colourNames} disabled={!canEdit} onChange={e => set(i, 'colourNames', e.target.value)} />
+              <Input className="col-span-12 sm:col-span-4" label={`Which colours (${colourParts(j).count.toLowerCase() || 'colours'})`} placeholder="e.g. Red, Black" value={rows[i].colourNames} disabled={!canEdit} onChange={e => set(i, 'colourNames', e.target.value)} />
             </div>
           ))}
         </div>
