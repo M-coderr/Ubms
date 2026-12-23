@@ -352,6 +352,25 @@ test('face kiosk: separate login, consent, strict match, blink, snapshot', async
   assert.equal((await owner.del(`/api/face/${daily}`)).data.deleted, true, 'face data can be deleted');
 });
 
+test('test punches: only on empty days, marked, removed again', async () => {
+  const real = db.list('payroll.dailyAttendance').length;
+  const r = await owner.post('/api/admin/test-data', { action: 'fill', from: '2026-12-01', to: '2026-12-10' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.punches > 0);
+  const rows = db.find('payroll.dailyAttendance', x => x.testData);
+  assert.equal(rows.length, r.data.punches);
+  assert.ok(rows.every(x => new Date(x.date + 'T12:00:00').getDay() !== 0), 'no Sundays');
+  assert.ok(rows.every(x => x.date >= '2026-12-01' && x.date <= '2026-12-10'));
+  const again = await owner.post('/api/admin/test-data', { action: 'fill', from: '2026-12-01', to: '2026-12-10' });
+  assert.equal(again.data.punches, 0, 'days with a punch are left alone');
+  assert.equal((await owner.get('/api/admin/test-data')).data.punches, r.data.punches);
+  const kanu = await signIn('kanu', 'kanu-new-1');
+  assert.equal((await kanu.post('/api/admin/test-data', { action: 'remove' })).status, 403, 'owner only');
+  const rm = await owner.post('/api/admin/test-data', { action: 'remove' });
+  assert.equal(rm.data.removed, r.data.punches);
+  assert.equal(db.list('payroll.dailyAttendance').length, real, 'real punches untouched');
+});
+
 test('yearly summary: month by month per person', async () => {
   const r = await owner.get(`/api/payroll/range?from=2026-10&to=${MONTH}`);
   assert.equal(r.status, 200, JSON.stringify(r.data));

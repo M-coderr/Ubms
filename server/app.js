@@ -500,6 +500,14 @@ route('POST', '/api/payroll/hold', async (req, res, { ctx, body }) => { requireS
 route('POST', '/api/payroll/correction', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.addCorrection(ctx, body)); });
 route('POST', '/api/payroll/correction/delete', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.removeCorrection(ctx, body)); });
 route('GET', '/api/payroll/bank-sheet', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.bankSheet(monthParam(url), url.searchParams.get('part'))); });
+// Test attendance for trying payroll (owner only); marked so it can be removed again
+route('GET', '/api/admin/test-data', async (req, res, { ctx }) => { requireStaff(ctx); if (ctx.role !== 'owner') throw httpError(403, 'Only the owner can do this'); send(res, 200, require('./testData').count()); });
+route('POST', '/api/admin/test-data', async (req, res, { ctx, body }) => {
+  requireStaff(ctx);
+  if (ctx.role !== 'owner') throw httpError(403, 'Only the owner can do this');
+  const t = require('./testData');
+  send(res, 200, body.action === 'remove' ? t.remove(ctx) : t.fill(ctx, body));
+});
 route('GET', '/api/payroll/half', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, engine.halfView(monthParam(url))); });
 route('POST', '/api/payroll/half/pay', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.payHalf(ctx, String(body.month || ''), body)); });
 route('POST', '/api/payroll/half/undo', async (req, res, { ctx, body }) => { requireStaff(ctx, 'payroll.manage'); send(res, 200, engine.undoHalf(ctx, String(body.month || ''), body.staffId)); });

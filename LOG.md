@@ -4,6 +4,16 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.19: test punches to try payroll
+
+- Owner asked for dummy data for existing employees from October to now.
+- `server/testData.js`: `fill(ctx, {from, to})` (default 1 Oct → yesterday) takes `db.backup()` first, then for each active employee adds a punch only where none exists: skips weekly offs, holidays, approved months, days before joining / after leaving, and 1–15 days already paid. Repeatable per day (seeded): ~6% absent (no punch), 8% late 15–60 min, 5% leaving early, 3% half day, 7% overtime 1–3 h (pending approval), a few missed OUT in the current month, rest normal. Records carry `testData: true`, `punchMethod: 'Test data'`. `remove()` deletes only those. Audit `test-data-fill` / `test-data-remove`.
+- `GET/POST /api/admin/test-data` (owner only). UI: "Test data" card on Payroll Rules & Holidays.
+- On a copy of data: 616 punches for 10 people (1 Oct–22 Dec).
+- Test: fill only empty days, no Sundays, second fill adds nothing, owner only, remove leaves real punches.
+
+---
+
 ## [2026-12-23] — v4.18: advance given after the 15th goes to that month's 1–15 payment
 
 - Report: ₹1,000 advance to Meet on 23 Dec showed "Cut from 16–31 Dec" and ₹0 in the December 1–15 payment, which was not paid yet. The default only looked back one period within 7 days of it ending.

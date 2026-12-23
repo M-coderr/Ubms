@@ -609,6 +609,37 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // Payroll rules & holidays
   // -------------------------------------------------------------------------
+  // Owner only: fill made-up punches to try payroll, and remove them again.
+  function TestDataCard({ showToast }) {
+    const info = useApi('/api/admin/test-data');
+    const [from, setFrom] = React.useState('2026-10-01');
+    const [busy, setBusy] = React.useState(false);
+    const [last, setLast] = React.useState(null);
+    const run = async (action) => {
+      if (action === 'remove' && !confirm('Delete all test punches? Real punches are not touched.')) return;
+      if (action === 'fill' && !confirm(`Add test punches for every employee from ${fmtDate(from)} to yesterday, on days that have no punch? A backup is made first.`)) return;
+      setBusy(true);
+      try {
+        const r = await post('/api/admin/test-data', { action, from }, showToast, action === 'remove' ? 'Test punches removed' : 'Test punches added');
+        setLast(r); info.reload(true);
+      } catch (e) { /* toast shown */ } finally { setBusy(false); }
+    };
+    const n = info.data ? info.data.punches : 0;
+    return (
+      <Card title="Test data" className="xl:col-span-2">
+        <p className="text-xs text-slate-600 mb-3">Fills made-up punches for every employee so you can try payroll: mostly normal days, some late, leaving early, absent, half day, overtime waiting for approval and a few forgotten OUT punches this month. Days that already have a punch, Sundays, holidays and approved months are left alone. Every test punch is marked and can be removed in one go.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Input label="From" type="date" value={from} onChange={e => setFrom(e.target.value)} />
+          <Btn disabled={busy} onClick={() => run('fill')}>{busy ? 'Working…' : 'Fill test punches'}</Btn>
+          {n > 0 && <Btn kind="danger" disabled={busy} onClick={() => run('remove')}>Remove {n} test punches</Btn>}
+        </div>
+        {n > 0 && info.data && <p className="text-xs text-slate-500 mt-2">{n} test punches from {fmtDate(info.data.from)} to {fmtDate(info.data.to)}.</p>}
+        {last && last.punches !== undefined && <p className="text-xs text-emerald-700 mt-2">Added {last.punches} punches for {last.people} people. Backup saved: {last.backup}</p>}
+        {last && last.removed !== undefined && <p className="text-xs text-emerald-700 mt-2">Removed {last.removed} test punches.{last.lockedMonths.length ? ` Months ${last.lockedMonths.join(', ')} were approved with them: reopen and approve again.` : ''}</p>}
+      </Card>
+    );
+  }
+
   function PayrollRules({ me, showToast }) {
     const { data, error, loading, reload } = useApi('/api/settings');
     const [r, setR] = React.useState(null);
@@ -670,6 +701,7 @@ window.uBMS = window.uBMS || {};
             </div>
             {canHol && <div className="h-4"><SaveState state={holState} /></div>}
           </Card>
+          {me && me.role === 'owner' && <TestDataCard showToast={showToast} />}
         </div>
       </div>
     );
