@@ -435,110 +435,100 @@ window.uBMS = window.uBMS || {};
 
   // The single order form of a job card (one item): the reference for all
   // work from cutting to billing. No prices. f = /api/production/order-form data.
-  function printOrderForm(f) {
-    const pcs = f.pcs;
-    const first = pcs[0] || {};
+  // The order form of a job card (one item), A4 landscape, in the factory's
+  // own style: pcs side by side (3 per page), each with NEW/REPEAT butter & die,
+  // paper, artwork, size, QTY, printing colour, PULLING, DATE, and a cut /
+  // print / punch strip; item strip on top, handwork / packing / dispatch / bill
+  // below. No prices, no client details.
+  function formHtml(f) {
+    const pcs = f.pcs, first = pcs[0] || {};
     const it = f.item, o = f.order, hw = f.handwork, ds = f.dispatch, inv = f.invoice;
     const d = (v) => (v ? fmtDate(v) : '');
     const line = '<span class="line"></span>';
-    const tag = (v) => `<span class="pill ${v === 'repeat' ? 'rep' : 'new'}">${v === 'repeat' ? 'REPEAT' : 'NEW'}</span>`;
-    const step = (label, st) => `<div class="step ${st && st.done ? 'done' : ''}"><div class="k">${label}</div>${st && st.done
-      ? `<div class="v">${num(st.sheets)} sheets${st.waste ? ` <small>· ${num(st.waste)} waste</small>` : ''}</div><small>${esc(d(st.at))}${st.by ? ` · ${esc(st.by)}` : ''}</small>`
-      : st && st.running ? '<div class="v">Running</div>' : `<div class="write">Sheets ${line}</div><div class="write">Date ${line}</div>`}</div>`;
-    const fin = [it.dori && !/^\s*none\s*$/i.test(it.dori) ? `Dori: ${esc(it.dori)}` : '', it.plastic && !/^\s*none\s*$/i.test(it.plastic) ? `Plastic: ${esc(it.plastic)}` : ''].filter(Boolean).join(' · ');
-    const cards = pcs.map(j => {
+    const none = (v) => !v || /^\s*(none|no|-)\s*$/i.test(v);
+    const fin = [!none(it.dori) ? `Dori: ${esc(it.dori)}` : '', !none(it.plastic) ? `Plastic: ${esc(it.plastic)}` : ''].filter(Boolean).join(' · ');
+    const st = (label, s) => `<div class="st ${s && s.done ? 'ok' : ''}"><b>${label}</b> ${s && s.done ? `${num(s.sheets)} · ${esc(formDate(s.at).slice(0, 5))}` : s && s.running ? 'running' : line}</div>`;
+    const col = (j) => {
       const c = colourParts(j);
-      return `
-      <section class="pc">
-        <div class="pchead"><span class="pcno">P${j.pcNo || 1}</span><span class="pctitle">${esc(j.cardTitle || '')}</span><span class="paper">${esc(formPaper(j))}${formSize(j) ? ` · ${esc(formSize(j))}` : ''}</span><span class="ups">${esc(j.ups)} ups</span></div>
-        <div class="pcbody">
-          <div class="pcart">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : '<small>No artwork</small>'}</div>
-          <div class="specs">
-            <div class="spec"><div class="k">Die</div><div class="v">${tag(j.dieStatus)}</div></div>
-            <div class="spec"><div class="k">Butter / positive</div><div class="v">${tag(j.butterStatus)}</div></div>
-            <div class="spec"><div class="k">Tag qty</div><div class="v big">${num(j.orderQty)}</div><small>+ ${num(j.wastageQty)} wastage = ${num(j.productionQty)}</small></div>
-            <div class="spec"><div class="k">Printing colours</div><div class="v">${esc(c.count) || '—'}</div><small class="cn">${c.names ? esc(c.names) : `Which: ${line}`}</small></div>
-            <div class="spec hi"><div class="k">Pulling</div><div class="v big">${num(j.issuedSheets)}</div><small>sheets to print</small></div>
-            <div class="spec"><div class="k">Date</div><div class="v nw">${esc(formDate(j.date || j.createdAt))}</div></div>
-          </div>
-        </div>
-        <div class="steps">${step('Cutting', j.cut)}${step('Printing', j.printed)}${step('Punching', j.punched)}</div>
+      const die = j.dieStatus === 'repeat' ? 'REPEAT' : 'NEW', but = j.butterStatus === 'repeat' ? 'REPEAT' : 'NEW';
+      return `<section class="pc">
+        <div class="pcno">P${j.pcNo || 1}${j.cardTitle ? ` · ${esc(j.cardTitle)}` : ''} <span>${esc(j.ups)} ups</span></div>
+        <div class="dib"><span class="${but === 'NEW' ? 'n' : 'r'}">${but} BUTTER</span> &amp; <span class="${die === 'NEW' ? 'n' : 'r'}">${die} DIE</span></div>
+        <div class="paper">${esc(formPaper(j))}</div>
+        <div class="art">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : '<small>No artwork</small>'}</div>
+        <div class="size">${esc(formSize(j))}</div>
+        <div class="ln qty">QTY:- ${num(j.orderQty)}</div>
+        <div class="ln col">PRINTING COLOR:- ${esc(c.count)}</div><div class="cn">${c.names ? esc(c.names) : `Which: ${line}`}</div>
+        <div class="ln pull">PULLING:- ${num(j.issuedSheets)} SHEETS</div>
+        <div class="ln date">DATE:- ${esc(formDate(j.date || j.createdAt))}</div>
+        <div class="steps">${st('Cut', j.cut)}${st('Print', j.printed)}${st('Punch', j.punched)}</div>
       </section>`;
-    }).join('');
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order form ${esc(f.jobNumber)}</title><style>
-      @page { size: A4 portrait; margin: 9mm; }
-      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      body { margin: 0; font: 10pt "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #0f172a; }
-      small { color: #64748b; font-size: 8pt; }
-      .k { font-size: 7.5pt; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .06em; }
-      .v { font-size: 11pt; font-weight: 700; margin-top: 1mm; } .big { font-size: 15pt; line-height: 1.1; }
-      .line { display: inline-block; min-width: 22mm; border-bottom: 1px solid #94a3b8; height: 3.5mm; vertical-align: bottom; }
-      header { display: flex; align-items: stretch; background: #0f172a; color: #fff; border-radius: 4mm; padding: 3mm 5mm; }
-      header .t { flex: 1; } header .t .k { color: #94a3b8; } header h1 { margin: .5mm 0 0; font-size: 18pt; letter-spacing: .02em; }
-      header .job { text-align: right; display: flex; align-items: center; } header .job .no { font-size: 20pt; font-weight: 800; } header .job small { color: #cbd5e1; }
-      .urgent { display: inline-block; background: #dc2626; color: #fff; font-weight: 800; font-size: 8pt; padding: .8mm 2.5mm; border-radius: 99px; margin-left: 2mm; vertical-align: middle; }
-      .top { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; margin-top: 3mm; }
-      .art { border: 1px solid #e2e8f0; border-radius: 3mm; height: 36mm; display: flex; align-items: center; justify-content: center; padding: 2mm; }
-      .art img { width: 100%; height: 100%; object-fit: contain; }
-      .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2mm; align-content: start; }
-      .fact { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 2.5mm; padding: 1.5mm 2.5mm; }
-      .fact.wide { grid-column: span 2; } .fact .v { font-size: 10.5pt; }
-      .note { margin-top: 2.5mm; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 2.5mm; padding: 2mm 3mm; }
-      h2 { break-after: avoid; font-size: 9pt; text-transform: uppercase; letter-spacing: .1em; color: #475569; margin: 3.5mm 0 1.5mm; }
-      .pc { border: 1px solid #cbd5e1; border-radius: 3mm; margin-bottom: 2.5mm; overflow: hidden; break-inside: avoid; }
-      .pchead { display: flex; align-items: center; gap: 2.5mm; background: #f1f5f9; padding: 1.5mm 3mm; border-bottom: 1px solid #e2e8f0; }
-      .pcno { background: #0f172a; color: #fff; font-weight: 800; border-radius: 1.5mm; padding: .5mm 2mm; }
-      .pctitle { font-weight: 600; } .paper { font-weight: 800; flex: 1; text-align: right; } .ups { color: #475569; font-weight: 600; }
-      .pcbody { display: grid; grid-template-columns: 26mm 1fr; gap: 2.5mm; padding: 2.5mm; }
-      .pcart { height: 26mm; display: flex; align-items: center; justify-content: center; border: 1px dashed #e2e8f0; border-radius: 2mm; }
-      .pcart img { width: 100%; height: 100%; object-fit: contain; }
-      .specs { display: grid; grid-template-columns: .8fr 1fr 1.1fr 1.3fr 1fr 1fr; gap: 1.8mm; align-items: stretch; }
-      .spec { border: 1px solid #e2e8f0; border-radius: 2mm; padding: 1.3mm 2.2mm; }
-      .spec.hi { background: #eff6ff; border-color: #93c5fd; } .spec.hi .v { color: #1d4ed8; }
-      .nw { white-space: nowrap; font-size: 10pt; }
-      .cn { display: block; color: #0f172a; font-weight: 600; font-size: 8.5pt; }
-      .pill { display: inline-block; border-radius: 99px; padding: .6mm 3mm; font-size: 9pt; font-weight: 800; }
-      .pill.new { background: #fee2e2; color: #b91c1c; } .pill.rep { background: #dcfce7; color: #15803d; }
-      .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #e2e8f0; }
-      .step { padding: 1.5mm 3mm; border-right: 1px solid #e2e8f0; } .step:last-child { border-right: 0; }
-      .step.done { background: #f0fdf4; } .step .v { font-size: 10pt; }
-      .write { margin-top: 1mm; font-size: 8.5pt; color: #475569; }
-      .step .write { display: inline-block; margin-right: 2mm; } .step .line { min-width: 14mm; }
-      .after { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 2.5mm; break-inside: avoid; }
-      .box { border: 1px solid #cbd5e1; border-radius: 2.5mm; padding: 2mm 2.5mm; min-height: 14mm; }
-      .box .write:first-of-type { margin-top: 2mm; }
-      footer { margin-top: 3mm; display: flex; justify-content: space-between; color: #94a3b8; font-size: 7.5pt; }
-    </style></head><body>
-      <header>
-        <div class="t"><div class="k">Order form</div><h1>${esc(it.name)}${first.priority === 'urgent' ? '<span class="urgent">URGENT</span>' : ''}</h1></div>
-        <div class="job"><div class="no">${esc(f.jobNumber)}</div></div>
-      </header>
-      <div class="top">
-        <div class="art">${it.image ? `<img src="${esc(it.image)}" alt="">` : '<small>No artwork</small>'}</div>
+    };
+    // 3 pcs per landscape page
+    const pages = [];
+    for (let i = 0; i < pcs.length; i += 3) pages.push(pcs.slice(i, i + 3));
+    const top = `<header>
+        <div class="h1">${esc(it.name)}${first.priority === 'urgent' ? ' <span class="urgent">URGENT</span>' : ''}</div>
         <div class="facts">
-          <div class="fact"><div class="k">Pcs &amp; finishing</div><div class="v">${pcs.length} pc${pcs.length === 1 ? '' : 's'}</div><small>${fin || 'No dori / plastic'}</small></div>
-          <div class="fact"><div class="k">Order date</div><div class="v">${esc(d(o.createdAt))}</div><small>${esc(o.orderType || '')}</small></div>
-          <div class="fact"><div class="k">Tag qty</div><div class="v big">${num(first.orderQty)}</div><small>make ${num(first.productionQty)} with wastage</small></div>
-          <div class="fact"><div class="k">Delivery by</div><div class="v">${esc(d(o.expectedDelivery)) || '—'}</div></div>
+          <div><small>Tag qty</small><b>${num(first.orderQty)}</b><i>+${num(first.wastageQty)} wastage</i></div>
+          <div><small>Pcs</small><b>${pcs.length}</b><i>${fin || 'No dori / plastic'}</i></div>
+          <div><small>Order date</small><b>${esc(d(o.createdAt))}</b></div>
+          <div><small>Delivery by</small><b>${esc(d(o.expectedDelivery)) || '—'}</b></div>
         </div>
-      </div>
-      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} &nbsp; ` : ''}${o.customerNotes ? `<b>Note:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
-      <h2>Pcs to print</h2>
-      ${cards}
-      <h2>Finishing, dispatch &amp; billing</h2>
-      <div class="after">
-        <div class="box"><div class="k">Handwork</div>${it.needsHandwork
-          ? `<div class="write">Karigar ${hw && hw.karigarName ? `<b>${esc(hw.karigarName)}</b>` : line}</div><div class="write">Tags made ${hw && hw.completedQty ? `<b>${num(hw.completedQty)}</b>` : line}</div>`
-          : '<div class="v">Not needed</div>'}</div>
-        <div class="box"><div class="k">Packing</div><div class="write">Boxes ${ds && ds.packages ? `<b>${esc(ds.packages)}</b>` : line}</div><div class="write">Packed by ${line}</div></div>
-        <div class="box"><div class="k">Dispatch</div>${ds ? `<div class="v">${esc(ds.id)}</div><small>${esc(d(ds.date))} · ${num(ds.qty)} tags</small>` : `<div class="write">Qty ${line}</div><div class="write">Date ${line}</div>`}</div>
-        <div class="box"><div class="k">Bill</div>${inv ? `<div class="v">${esc(inv.id)}</div><small>${inv.status === 'draft' ? 'draft' : esc(inv.status || '')}</small>` : `<div class="write">Bill no. ${line}</div>`}</div>
-      </div>
-      <footer><span>uBMS · ${esc(f.jobNumber)}</span><span>Printed ${esc(fmtDateTime(new Date().toISOString()))}</span></footer>
-    </body></html>`;
+        <div class="job">${esc(f.jobNumber)}</div>
+      </header>
+      ${first.note || o.customerNotes ? `<div class="note"><b>Note:</b> ${esc([first.note, o.customerNotes].filter(Boolean).join(' · '))}</div>` : ''}`;
+    const bottom = `<div class="after">
+        <div class="box"><small>Handwork${fin ? ` · ${fin}` : ''}</small>${it.needsHandwork ? `Karigar ${hw && hw.karigarName ? `<b>${esc(hw.karigarName)}</b>` : line} &nbsp; Tags made ${hw && hw.completedQty ? `<b>${num(hw.completedQty)}</b>` : line}` : 'Not needed'}</div>
+        <div class="box"><small>Packing</small>Boxes ${ds && ds.packages ? `<b>${esc(ds.packages)}</b>` : line} &nbsp; By ${line}</div>
+        <div class="box"><small>Dispatch</small>${ds ? `<b>${esc(ds.id)}</b> · ${esc(d(ds.date))} · ${num(ds.qty)} tags` : `Qty ${line} &nbsp; Date ${line}`}</div>
+        <div class="box"><small>Bill</small>${inv ? `<b>${esc(inv.id)}</b>${inv.status === 'draft' ? ' (draft)' : ''}` : `No. ${line}`}</div>
+      </div>`;
+    const body = pages.map((p, i) => `<div class="page">${top}<div class="pcs n${p.length}">${p.map(col).join('')}</div>${i === pages.length - 1 ? bottom : ''}<footer><span>${esc(f.jobNumber)}${pages.length > 1 ? ` · page ${i + 1} of ${pages.length}` : ''}</span><span>Printed ${esc(fmtDateTime(new Date().toISOString()))}</span></footer></div>`).join('');
+    return `<!doctype html><html><head><meta charset="utf-8"><title>Order form ${esc(f.jobNumber)}</title><style>
+      @page { size: A4 landscape; margin: 7mm; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; }
+      .page { height: 195mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+      small { display: block; font-size: 7pt; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }
+      .line { display: inline-block; min-width: 20mm; border-bottom: 1px solid #94a3b8; height: 3.5mm; vertical-align: bottom; }
+      header { display: flex; align-items: center; gap: 4mm; background: #0f172a; color: #fff; border-radius: 3mm; padding: 2.2mm 4mm; }
+      .h1 { font-size: 15pt; font-weight: 800; flex: 1; min-width: 0; }
+      .urgent { background: #dc2626; font-size: 8pt; padding: .6mm 2.5mm; border-radius: 99px; vertical-align: middle; }
+      .facts { display: flex; gap: 5mm; } .facts div { line-height: 1.15; } .facts small { color: #94a3b8; }
+      .facts b { font-size: 11pt; } .facts i { display: block; font-style: normal; font-size: 7.5pt; color: #cbd5e1; }
+      .job { font-size: 17pt; font-weight: 800; padding-left: 4mm; border-left: 1px solid #334155; }
+      .note { margin-top: 1.8mm; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 2mm; padding: 1.2mm 3mm; font-size: 9.5pt; }
+      .pcs { flex: 1; display: grid; gap: 3mm; margin-top: 2.5mm; min-height: 0; }
+      .pcs.n1 { grid-template-columns: minmax(0, 120mm); justify-content: center; }
+      .pcs.n2 { grid-template-columns: repeat(2, minmax(0, 120mm)); justify-content: center; }
+      .pcs.n3 { grid-template-columns: repeat(3, 1fr); }
+      .pc { border: 1px solid #cbd5e1; border-radius: 3mm; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 2mm 3mm 0; min-height: 0; overflow: hidden; }
+      .pcno { align-self: stretch; display: flex; justify-content: space-between; font-size: 8.5pt; font-weight: 700; color: #475569; }
+      .pcno span { color: #64748b; font-weight: 600; }
+      .dib { font-size: 15pt; font-weight: 800; color: #111; margin-top: .5mm; white-space: nowrap; }
+      .dib .n { color: #d3392b; } .dib .r { color: #15803d; }
+      .paper { font-size: 12pt; font-weight: 800; color: #3a2f8f; margin-top: .5mm; }
+      .art { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; margin: 1.5mm 0 1mm; }
+      .art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+      .size { font-size: 10pt; font-weight: 700; }
+      .ln { font-size: 13pt; font-weight: 800; line-height: 1.3; }
+      .qty { color: #d3392b; margin-top: 1mm; } .col, .pull { color: #3a2f8f; } .date { color: #4d8170; }
+      .cn { font-size: 10.5pt; font-weight: 800; color: #3a2f8f; margin-top: -.5mm; }
+      .steps { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #e2e8f0; margin: 2mm -3mm 0; }
+      .st { font-size: 8pt; padding: 1.5mm 1.5mm; border-right: 1px solid #e2e8f0; text-align: left; white-space: nowrap; overflow: hidden; }
+      .st:last-child { border-right: 0; } .st.ok { background: #f0fdf4; } .st .line { min-width: 12mm; }
+      .after { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr .8fr; gap: 2.5mm; margin-top: 2.5mm; font-size: 9pt; }
+      .box { border: 1px solid #cbd5e1; border-radius: 2mm; padding: 1.5mm 2.5mm; }
+      footer { display: flex; justify-content: space-between; color: #94a3b8; font-size: 7pt; margin-top: 1.5mm; }
+    </style></head><body>${body}</body></html>`;
+  }
+
+  function printOrderForm(f) {
     const w = window.open('', '_blank');
     if (!w) return alert('Allow pop-ups for uBMS to print the order form.');
-    w.document.write(html);
+    w.document.write(formHtml(f));
     w.document.close();
     const imgs = [...w.document.images];
     Promise.all(imgs.map(i => (i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })))).then(() => w.print());
