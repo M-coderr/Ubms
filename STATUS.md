@@ -3,8 +3,8 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.24  
-**Last Updated**: December 22, 2026  
+**Version**: 4.25  
+**Last Updated**: December 23, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
@@ -67,7 +67,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Payroll Reports (v4.2) | ✅ Complete | Employee monthly report, late & OT, loans & advances, muster roll, salary payment sheet, yearly summary; CSV + print/PDF |
 | | Overtime approvals, advances, holidays | ✅ Complete | Supervisors approve OT; salary advances recovered next salary; holiday list |
 | **Android apps (v4.16)** | uBMS app | ✅ Built | APK `com.ubms.app`: role-based screens from the server, shop-floor roles get phone screens; print/PDF, CSV to Downloads, file picker, camera |
-| | uBMS Face app | ✅ Built | APK `com.ubms.face`: gate login → face punch kiosk; HR/manager login → face registration; keeps screen on, full screen, settings PIN |
+| | uBMS Face app | ✅ Built | APK `com.ubms.face`: gate login → face punch kiosk; **Register face** button on the kiosk (HR/manager signs in for 15 min, gate stays signed in); HR/manager login → face registration; keeps screen on, full screen, settings PIN |
 | | Office https + trust | ✅ Complete | Server makes its own certificate (`server-data/tls`, port 8443); apps trust it by check code; office address first, outside https second |
 | | Build | ✅ Complete | `build-apk.bat` (JDK 21 + Android SDK 35), signing key made once in `android/keystore` (back up) |
 | **Mobile & Punch (v4.0)** | Staff phone app `/staff` | ✅ Complete | Installable; today's punches; my pay (this & last month); production and handwork entries |
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.25 — December 23, 2026
+- Faces can be registered on the gate tablet itself: **Register face** on the kiosk asks for an HR / manager / accountant / owner login, opens Face Registration for 15 minutes, and **Back to punching** returns to the kiosk. The gate login stays signed in. No new APK needed.
 
 ### Version 4.24 — December 23, 2026
 - Order form: ODN line under the job number removed.

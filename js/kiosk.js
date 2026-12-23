@@ -207,6 +207,47 @@
     loop();
   }
 
+  // ------------------------------------------------------------------ register on this tablet
+  // An HR / manager signs in here for 15 minutes to register faces; the gate
+  // login stays signed in and the kiosk comes back afterwards.
+  function showAdminLogin(msg) {
+    state.busy = true;
+    const box = $('admin');
+    box.classList.remove('hidden');
+    box.replaceChildren();
+    const form = document.createElement('form');
+    const h = document.createElement('h2'); h.id = 'adminTitle'; h.textContent = 'Register faces';
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = 'HR, accountant, manager or owner: sign in with your own uBMS login. You are signed out again when you go back to punching, or after 15 minutes.';
+    form.append(h, p);
+    if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
+    const u = document.createElement('input'); u.autocomplete = 'off'; u.placeholder = 'Your username'; u.setAttribute('aria-label', 'Your username');
+    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'off'; pw.placeholder = 'Your password'; pw.setAttribute('aria-label', 'Your password');
+    const row = document.createElement('div'); row.className = 'row';
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
+    const ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = 'Continue';
+    row.append(cancel, ok);
+    form.append(u, pw, row);
+    cancel.addEventListener('click', closeAdmin);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ok.disabled = true;
+      try {
+        const r = await api('POST', '/api/face/kiosk-admin', { username: u.value.trim(), password: pw.value });
+        sessionStorage.setItem('ubmsFaceAdmin', JSON.stringify(r));
+        if (state.stream) F.stopCamera(state.stream);
+        location.href = '/face-register';
+      } catch (err) {
+        if (err.status === 401 && /signed in|Sign in/i.test(err.message)) return showLogin();
+        showAdminLogin(err.message);
+      }
+    });
+    box.append(form);
+    u.focus();
+  }
+  function closeAdmin() { $('admin').classList.add('hidden'); $('admin').replaceChildren(); state.busy = false; }
+  $('reg').addEventListener('click', () => showAdminLogin());
+
   $('fs').addEventListener('click', () => { (document.documentElement.requestFullscreen || function () {}).call(document.documentElement); });
   // In the uBMS Face app: already full screen; hold the clock 3 seconds for the
   // app settings (server address, sign out of this tablet).

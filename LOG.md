@@ -4,6 +4,16 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.25: register faces on the gate kiosk
+
+- Owner: the face app needs to register faces too (not only on a separate tablet).
+- Kiosk: **Register face** button (top right, also when the camera fails to start) → dialog for the HR / manager's own username and password → `/face-register`. The punch loop pauses while the dialog is open.
+- `POST /api/face/kiosk-admin` (gate login only): checks the password with the same lockout as sign-in, requires `face.enroll`, staff, and no temporary password; returns a 15-minute session token (`auth.createSession(..., minutes)`), kept in `sessionStorage`, sent as `X-Face-Admin`. The server uses it only for `/api/auth/me`, `/api/face/staff`, `/api/face/enroll`, `DELETE /api/face/:staffId` and `/api/face/kiosk-admin/end`; everything else keeps the gate cookie. Registrations record the HR person as `enrolledBy`.
+- `faceRegister.js`: in kiosk mode the header button is **Back to punching** (ends the token); it also goes back after 3 idle minutes, when the 15 minutes are up, or on 401. Fixed a stray "null" shown above the staff list.
+- Tests: `server/tests/facekiosk.test.js` (temporary password / operator / wrong password / non-gate refused; enroll with the token; token useless elsewhere; gate still signed in; end revokes). Checked in a browser: gate kiosk → Register face → HR sign-in → list → Back to punching → kiosk, gate still signed in.
+
+---
+
 ## [2026-12-23] — v4.24: ODN line removed from the order form
 
 - Owner: remove the ODN line below the order (job) number. Header now shows only the job number, centred; ODN is no longer printed on the form.

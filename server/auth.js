@@ -136,10 +136,10 @@ function seedAccounts() {
 // ---------------------------------------------------------------------------
 // Sessions
 // ---------------------------------------------------------------------------
-function createSession(accountId, userAgent) {
+function createSession(accountId, userAgent, minutes = null) {
   const token = crypto.randomBytes(32).toString('base64url');
   const now = new Date();
-  const exp = new Date(now.getTime() + SESSION_DAYS * 86400000);
+  const exp = new Date(now.getTime() + (minutes ? minutes * 60000 : SESSION_DAYS * 86400000));
   db.raw().prepare('INSERT INTO sessions(token_hash, account_id, created_at, expires_at, user_agent) VALUES(?,?,?,?,?)')
     .run(sha(token), accountId, now.toISOString(), exp.toISOString(), String(userAgent || '').slice(0, 200));
   db.raw().prepare('UPDATE accounts SET last_login = ? WHERE id = ?').run(now.toISOString(), accountId);
@@ -214,6 +214,27 @@ function login(username, password, ip, userAgent) {
   return { session, ctx: buildContext(acc, session.token) };
 }
 
+// Face registration on the gate tablet: an HR / manager signs in on the kiosk
+// for a short time without signing the gate login out. Returns a 15-minute
+// token sent in the X-Face-Admin header (never a cookie).
+const FACE_ADMIN_MINUTES = 15;
+function faceAdminLogin(username, password, ip, userAgent) {
+  const key = `${String(username).toLowerCase()}|${ip}`;
+  if (tooManyAttempts(key)) throw httpError(429, 'Too many failed attempts. Try again in 15 minutes.');
+  const acc = getAccountByUsername(username);
+  if (!acc || !acc.active || !verifyPassword(password, acc.pass_hash)) {
+    recordFailure(key);
+    throw httpError(401, 'Wrong username or password');
+  }
+  failures.delete(key);
+  const ctx = buildContext(acc);
+  if (ctx.isCustomer || !ctx.permissions.includes('face.enroll')) throw httpError(403, 'This login cannot register faces. Use an HR, accountant, manager or owner login.');
+  if (ctx.mustChange) throw httpError(403, 'This login still has its temporary password. Change it in uBMS first.');
+  const session = createSession(acc.id, `face-admin ${String(userAgent || '')}`, FACE_ADMIN_MINUTES);
+  db.audit(acc.username, 'face-admin-login');
+  return { token: session.token, expires: session.expires.toISOString(), name: ctx.name };
+}
+
 function changePassword(ctx, oldPw, newPw) {
   const acc = getAccount(ctx.accountId);
   if (!verifyPassword(oldPw, acc.pass_hash)) throw httpError(400, 'Current password is wrong');
@@ -233,5 +254,5 @@ function httpError(status, message) {
 module.exports = {
   COOKIE, SESSION_DAYS, hashPassword, verifyPassword, tempPassword,
   createAccount, updateAccount, listAccounts, getAccount, getAccountByProfile, seedAccounts,
-  login, destroySession, contextFromRequest, contextFromToken, createSession, buildContext, changePassword, parseCookies, httpError,
+  login, faceAdminLogin, destroySession, contextFromRequest, contextFromToken, createSession, buildContext, changePassword, parseCookies, httpError,
 };

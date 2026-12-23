@@ -551,6 +551,15 @@ route('POST', '/api/me/correction', async (req, res, { ctx, body }) => { require
 route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face') }); });
 route('POST', '/api/face/enroll', async (req, res, { ctx, body }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, face.enroll(ctx, body)); });
 route('DELETE', '/api/face/:staffId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, { deleted: face.remove(ctx, params.staffId) }); });
+// HR / manager signs in on the gate kiosk to register faces (gate login stays)
+route('POST', '/api/face/kiosk-admin', async (req, res, { ctx, body }) => {
+  requireStaff(ctx, 'kiosk.use');
+  send(res, 200, auth.faceAdminLogin(String(body.username || '').trim(), String(body.password || ''), clientIp(req), req.headers['user-agent']));
+});
+route('POST', '/api/face/kiosk-admin/end', async (req, res) => {
+  auth.destroySession(String(req.headers['x-face-admin'] || ''));
+  send(res, 200, { ok: true });
+}, { public: true });
 route('GET', '/api/face/kiosk', async (req, res, { ctx }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskData()); });
 route('POST', '/api/face/punch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskPunch(ctx, body)); });
 route('POST', '/api/face/event', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskEvent(ctx, body)); });
@@ -621,6 +630,8 @@ route('GET', '/api/:name', async (req, res, { ctx, params }) => {
 });
 
 // ---------------------------------------------------------------------------
+const FACE_ADMIN_PATHS = /^\/api\/(face\/(staff|enroll|kiosk-admin\/end)$|face\/(?!kiosk|punch|event|report|photo)[^/]+$|auth\/me$)/;
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -641,7 +652,12 @@ async function handle(req, res) {
     if (!r) throw httpError(404, 'Not found');
     const m = url.pathname.match(r.re);
     const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
-    const ctx = applyTestSwitch(req, auth.contextFromRequest(req));
+    // Face registration started on the gate kiosk: the HR / manager's short
+    // token is used for the face registration calls only.
+    const faceAdmin = req.headers['x-face-admin'];
+    const ctx = faceAdmin && FACE_ADMIN_PATHS.test(url.pathname)
+      ? auth.contextFromToken(String(faceAdmin))
+      : applyTestSwitch(req, auth.contextFromRequest(req));
     const body = req.method === 'GET' ? {} : await readBody(req);
     await r.handler(req, res, { ctx, body, params, url });
   } catch (e) {

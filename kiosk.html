@@ -35,6 +35,14 @@
     .hint { color: #64748b; font-size: 13px; }
     #status { position: fixed; bottom: 8px; left: 12px; font-size: 11px; color: var(--muted); }
     #fs { position: fixed; bottom: 8px; right: 12px; background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+    #reg { position: fixed; top: 18px; right: 22px; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 700; }
+    #admin { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(11,17,32,.85); z-index: 10; }
+    #admin form { background: #fff; color: var(--ink); padding: 22px; border-radius: 18px; width: min(400px, 92vw); }
+    #admin h2 { margin: 0 0 6px; }
+    #admin input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; margin: 6px 0 12px; }
+    #admin .row { display: flex; gap: 10px; }
+    #admin .row button { flex: 1; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 16px; border: 1px solid #cbd5e1; background: #fff; color: var(--ink); }
+    #admin .row button[type=submit] { background: var(--ink); color: #fff; border-color: var(--ink); }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -49,10 +57,12 @@
     <div id="result" role="alert"><div class="kind" id="rKind"></div><div class="who" id="rWho"></div><div class="when" id="rWhen"></div></div>
     <div id="status"></div>
     <button id="fs" type="button">Full screen</button>
+    <button id="reg" type="button">Register face</button>
+    <div id="admin" class="hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitle"></div>
   </div>
   <div id="login" class="hidden"></div>
   <script src="/js/native.js?v=1"></script>
   <script src="/js/faceEngine.js?v=1"></script>
-  <script src="/js/kiosk.js?v=3"></script>
+  <script src="/js/kiosk.js?v=4"></script>
 </body>
 </html>

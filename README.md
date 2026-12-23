@@ -102,7 +102,7 @@ Two installed apps instead of browser pages. Both show the screens from the uBMS
 | App | File | For | Opens |
 |---|---|---|---|
 | **uBMS** | `apk/uBMS-<version>.apk` | Everyone: owner, office, supervisors, operators, karigars, customers | Screens for the person's role. Shop-floor roles (only punches, pay and floor entries) get the simple phone screens. |
-| **uBMS Face** | `apk/uBMS-Face-<version>.apk` | Gate tablet and the face-registration tablet | Sign in with the **gate tablet login** → face punch IN/OUT. Sign in with an **HR / manager login** (can register faces) → Face Registration: register, register again, delete. |
+| **uBMS Face** | `apk/uBMS-Face-<version>.apk` | Gate tablet and the face-registration tablet | Sign in with the **gate tablet login** → face punch IN/OUT. On the gate kiosk, **Register face** (top right) lets an HR / manager / accountant / owner sign in for 15 minutes to register faces right there; the gate stays signed in and **Back to punching** returns to the kiosk. A separate tablet signed in with an HR / manager login opens Face Registration directly. |
 
 **Server addresses.** On first start the app asks for:
 - **Office Wi-Fi address**: the "Android apps" line in the server window, e.g. `https://192.168.1.5:8443`. Typing just `192.168.1.5` is enough. The server makes its own certificate on first start (`server-data/tls/`). The app shows a **check code** once; it must match the "App check code" in the server window. Then press *It matches*.
@@ -128,7 +128,7 @@ Without the Android app, each person can still open `/staff` in the phone's brow
 
 1. **Attendance & Payroll → Setup ▾ → Face Punch → Create gate tablet login.** Note the username and password. This login can only run the kiosk; it can't see orders, pay or accounts.
 2. On the gate tablet, install **uBMS Face** and sign in with that login (or, in a browser, open the https address followed by **`/kiosk`** and tap **Full screen**). The first start takes about a minute while the recognition models load.
-3. **Register each person**: in the uBMS Face app signed in with an HR / manager login, or on the office Face Punch page (Face Punch → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
+3. **Register each person**: on the gate tablet tap **Register face** (top right) and sign in with your own HR / manager login; or in the uBMS Face app signed in with an HR / manager login, or on the office Face Punch page (Face Punch → Register). Do it on the gate tablet itself if possible, in the gate's light. Read the consent text to them, tick the box, and take 5 samples (straight, left, right, chin up, straight). Only a face "fingerprint" of 128 numbers is stored, not photos.
 4. People look at the tablet, blink when asked, and see **IN ✓ / OUT ✓** with their name. If they're not recognised, HR adds the time in Daily Attendance.
 5. During the first week, check the **Recognition report** at the bottom of the Face Punch page (first-try %, confidence per person). Register again anyone with low confidence.
 

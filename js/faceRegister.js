@@ -9,8 +9,14 @@
   const PROMPTS = ['Look straight at the camera', 'Turn your head slightly left', 'Turn your head slightly right', 'Lift your chin a little', 'Look straight again'];
   const state = { me: null, staff: [], filter: 'todo', q: '', note: null, stream: null };
 
+  // Started from the gate kiosk ("Register face"): a 15-minute HR / manager
+  // token instead of a login on this tablet. Going back ends it.
+  const kioskAdmin = (() => { try { return JSON.parse(sessionStorage.getItem('ubmsFaceAdmin') || 'null'); } catch (e) { return null; } })();
+
   async function api(method, url, body) {
-    const res = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Ubms': '1' }, body: body ? JSON.stringify(body) : undefined });
+    const headers = { 'Content-Type': 'application/json', 'X-Ubms': '1' };
+    if (kioskAdmin) headers['X-Face-Admin'] = kioskAdmin.token;
+    const res = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store', headers, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => null);
     if (!res.ok) { const e = new Error((data && data.error) || `Error ${res.status}`); e.status = res.status; throw e; }
     return data;
@@ -27,7 +33,7 @@
     for (const k of kids.flat()) if (k != null && k !== false) n.append(k);
     return n;
   }
-  const render = (...nodes) => $('app').replaceChildren(...nodes);
+  const render = (...nodes) => $('app').replaceChildren(...nodes.filter(n => n != null && n !== false));
   const msg = (kind, text) => el('div', { class: `msg ${kind}`, role: kind === 'err' ? 'alert' : 'status' }, text);
   const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
@@ -40,7 +46,7 @@
       const d = await api('GET', '/api/face/staff');
       state.staff = d.staff.filter(s => s.active);
     } catch (e) {
-      if (e.status === 401) { location.href = '/kiosk'; return; }
+      if (e.status === 401) { if (kioskAdmin) return backToKiosk(); location.href = '/kiosk'; return; }
       return render(msg('err', e.message), el('button', { class: 'btn', onclick: listView }, 'Try again'));
     }
     drawList();
@@ -155,7 +161,7 @@
         state.note = { kind: 'ok', text: `${person.name} registered for face punch.` };
         listView();
       } catch (e) {
-        if (e.status === 401) { location.href = '/kiosk'; return; }
+        if (e.status === 401) { if (kioskAdmin) { backToKiosk(); return; } location.href = '/kiosk'; return; }
         if (e.status === 409) {
           warn.replaceChildren(msg('warn', e.message), el('button', { class: 'btn', type: 'button', onclick: () => doSave(true) }, 'Save anyway'));
         } else { warn.replaceChildren(msg('err', e.message)); samples.length = 0; draw(); }
@@ -192,17 +198,34 @@
   }
 
   // ------------------------------------------------------------------ start
-  $('signOut').addEventListener('click', async () => {
+  async function backToKiosk() {
     stopCamera();
-    try { await api('POST', '/api/auth/logout', {}); } catch (e) { /* signed out anyway */ }
+    try { await api('POST', '/api/face/kiosk-admin/end', {}); } catch (e) { /* expires by itself */ }
+    sessionStorage.removeItem('ubmsFaceAdmin');
     location.href = '/kiosk';
-  });
+  }
+
+  if (kioskAdmin) {
+    $('signOut').textContent = 'Back to punching';
+    $('signOut').addEventListener('click', backToKiosk);
+    // back to the kiosk after 3 idle minutes, or when the 15 minutes are up
+    let idle;
+    const touch = () => { clearTimeout(idle); idle = setTimeout(backToKiosk, 3 * 60000); };
+    for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, touch, true);
+    touch();
+    setTimeout(backToKiosk, Math.max(0, new Date(kioskAdmin.expires) - Date.now()));
+  } else {
+    $('signOut').addEventListener('click', async () => {
+      stopCamera();
+      try { await api('POST', '/api/auth/logout', {}); } catch (e) { /* signed out anyway */ }
+      location.href = '/kiosk';
+    });
+  }
 
   api('GET', '/api/auth/me').then(r => {
-    if (!r.me) { location.href = '/kiosk'; return; }
-    if (!r.me.permissions.includes('face.enroll')) { location.href = '/kiosk'; return; }
+    if (!r.me || !r.me.permissions.includes('face.enroll')) { if (kioskAdmin) return backToKiosk(); location.href = '/kiosk'; return; }
     state.me = r.me;
     $('who').textContent = `${r.me.name} • ${r.me.roleLabel || ''}`;
     if (r.me.mustChange) changePasswordView(); else listView();
-  }).catch(() => { location.href = '/kiosk'; });
+  }).catch(() => { if (kioskAdmin) backToKiosk(); else location.href = '/kiosk'; });
 })();
