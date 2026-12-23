@@ -475,7 +475,7 @@ window.uBMS = window.uBMS || {};
       .line { display: inline-block; min-width: 22mm; border-bottom: 1px solid #94a3b8; height: 3.5mm; vertical-align: bottom; }
       header { display: flex; align-items: stretch; background: #0f172a; color: #fff; border-radius: 4mm; padding: 3mm 5mm; }
       header .t { flex: 1; } header .t .k { color: #94a3b8; } header h1 { margin: .5mm 0 0; font-size: 18pt; letter-spacing: .02em; }
-      header .job { text-align: right; } header .job .no { font-size: 20pt; font-weight: 800; } header .job small { color: #cbd5e1; }
+      header .job { text-align: right; display: flex; align-items: center; } header .job .no { font-size: 20pt; font-weight: 800; } header .job small { color: #cbd5e1; }
       .urgent { display: inline-block; background: #dc2626; color: #fff; font-weight: 800; font-size: 8pt; padding: .8mm 2.5mm; border-radius: 99px; margin-left: 2mm; vertical-align: middle; }
       .top { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; margin-top: 3mm; }
       .art { border: 1px solid #e2e8f0; border-radius: 3mm; height: 36mm; display: flex; align-items: center; justify-content: center; padding: 2mm; }
@@ -511,7 +511,7 @@ window.uBMS = window.uBMS || {};
     </style></head><body>
       <header>
         <div class="t"><div class="k">Order form</div><h1>${esc(it.name)}${first.priority === 'urgent' ? '<span class="urgent">URGENT</span>' : ''}</h1></div>
-        <div class="job"><div class="no">${esc(f.jobNumber)}</div><small>ODN ${esc(formOdn(first))}</small></div>
+        <div class="job"><div class="no">${esc(f.jobNumber)}</div></div>
       </header>
       <div class="top">
         <div class="art">${it.image ? `<img src="${esc(it.image)}" alt="">` : '<small>No artwork</small>'}</div>

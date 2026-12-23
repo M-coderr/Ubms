@@ -4,6 +4,10 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.24: ODN line removed from the order form
+
+- Owner: remove the ODN line below the order (job) number. Header now shows only the job number, centred; ODN is no longer printed on the form.
+
 ## [2026-12-23] — v4.23: no client details on the order form
 
 - Owner: no client details in the order form. `printOrderForm`: header shows the item name (was the party), "Order" tile (client order code) replaced by "Order date", item code / brand removed, duplicate Job tile replaced by "Pcs & finishing" (pcs, dori, plastic); facts in a 2×2 grid; "Customer:" note label → "Note:". Checked as A4 PDF: party and client order code no longer appear, 3 pcs still one page.
