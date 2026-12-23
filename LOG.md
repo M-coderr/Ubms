@@ -4,6 +4,10 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.23: no client details on the order form
+
+- Owner: no client details in the order form. `printOrderForm`: header shows the item name (was the party), "Order" tile (client order code) replaced by "Order date", item code / brand removed, duplicate Job tile replaced by "Pcs & finishing" (pcs, dori, plastic); facts in a 2×2 grid; "Customer:" note label → "Note:". Checked as A4 PDF: party and client order code no longer appear, 3 pcs still one page.
+
 ## [2026-12-23] — v4.22: order form redesign, six facts per pc
 
 - Owner (with a print of v4.21): each item / pc must show Die new/repeat, Butter or positive new/repeat, tag qty, printing colours (number and which, e.g. 2 colours – red and black), pulling (sheets to print), date; the form looked too old style.

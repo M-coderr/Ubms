@@ -480,7 +480,7 @@ window.uBMS = window.uBMS || {};
       .top { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; margin-top: 3mm; }
       .art { border: 1px solid #e2e8f0; border-radius: 3mm; height: 36mm; display: flex; align-items: center; justify-content: center; padding: 2mm; }
       .art img { width: 100%; height: 100%; object-fit: contain; }
-      .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; align-content: start; }
+      .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2mm; align-content: start; }
       .fact { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 2.5mm; padding: 1.5mm 2.5mm; }
       .fact.wide { grid-column: span 2; } .fact .v { font-size: 10.5pt; }
       .note { margin-top: 2.5mm; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 2.5mm; padding: 2mm 3mm; }
@@ -510,20 +510,19 @@ window.uBMS = window.uBMS || {};
       footer { margin-top: 3mm; display: flex; justify-content: space-between; color: #94a3b8; font-size: 7.5pt; }
     </style></head><body>
       <header>
-        <div class="t"><div class="k">Order form</div><h1>${esc(first.partyName)}${first.priority === 'urgent' ? '<span class="urgent">URGENT</span>' : ''}</h1></div>
+        <div class="t"><div class="k">Order form</div><h1>${esc(it.name)}${first.priority === 'urgent' ? '<span class="urgent">URGENT</span>' : ''}</h1></div>
         <div class="job"><div class="no">${esc(f.jobNumber)}</div><small>ODN ${esc(formOdn(first))}</small></div>
       </header>
       <div class="top">
         <div class="art">${it.image ? `<img src="${esc(it.image)}" alt="">` : '<small>No artwork</small>'}</div>
         <div class="facts">
-          <div class="fact wide"><div class="k">Item</div><div class="v">${esc(it.name)}${it.itemCode && it.itemCode !== it.name ? ` <small>${esc(it.itemCode)}</small>` : ''}${it.brandName ? ` <small>· ${esc(it.brandName)}</small>` : ''}</div></div>
-          <div class="fact"><div class="k">Order</div><div class="v">${esc(o.customerOrderId || o.id)}</div><small>${esc(o.orderType || '')}${o.orderType ? ' · ' : ''}${esc(d(o.createdAt))}</small></div>
+          <div class="fact"><div class="k">Pcs &amp; finishing</div><div class="v">${pcs.length} pc${pcs.length === 1 ? '' : 's'}</div><small>${fin || 'No dori / plastic'}</small></div>
+          <div class="fact"><div class="k">Order date</div><div class="v">${esc(d(o.createdAt))}</div><small>${esc(o.orderType || '')}</small></div>
           <div class="fact"><div class="k">Tag qty</div><div class="v big">${num(first.orderQty)}</div><small>make ${num(first.productionQty)} with wastage</small></div>
-          <div class="fact"><div class="k">Pcs</div><div class="v">${pcs.length} pc${pcs.length === 1 ? '' : 's'}</div><small>${fin || 'No dori / plastic'}</small></div>
           <div class="fact"><div class="k">Delivery by</div><div class="v">${esc(d(o.expectedDelivery)) || '—'}</div></div>
         </div>
       </div>
-      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} &nbsp; ` : ''}${o.customerNotes ? `<b>Customer:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
+      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} &nbsp; ` : ''}${o.customerNotes ? `<b>Note:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
       <h2>Pcs to print</h2>
       ${cards}
       <h2>Finishing, dispatch &amp; billing</h2>

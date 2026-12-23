@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.22  
+**Version**: 4.23  
 **Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.23 — December 23, 2026
+- Order form shows no client details: no party name, client order code or brand. Header is the item name with job no. and ODN; the order's note prints as "Note".
 
 ### Version 4.22 — December 23, 2026
 - Order form redesigned (modern cards, colour, fits one A4 with up to 3 pcs). Each pc shows: Die new/repeat, Butter / positive new/repeat, Tag qty, Printing colours (how many and which, e.g. 2 COLOURS · RED, BLACK), Pulling (sheets to print), Date — then cutting / printing / punching.
