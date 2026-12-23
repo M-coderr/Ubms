@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-23] — v4.21: one order form per item (replaces printing forms)
+
+- Owner: the printing forms were only shown as a reference; wanted one single order form as the reference for all further work till billing, one per item (job card), without prices; staff must see the item image (it was missing).
+- `server/jobs.js` `orderForm(jobNumber)` + `GET /api/production/order-form/:jobNumber` (production.view / update / plan): order (no., type, date, delivery, customer notes), item (name, code, brand, image, dori, plastic, needs handwork), every pc with die / butter and its cut / printed / punched result (good, waste, date, by), handwork batch (karigar, tags made), dispatch (DSP no., date, qty, packages), bill (invoice no. via sourceOrderId + sourceItemIndex). No rates or amounts.
+- `server/workflow.js` `itemImage(order, item, pc)`: pc image → pc artwork → item image → item artwork → order artwork; used for new job cards, handwork batches, the board (fills older job cards) and the form.
+- `js/components/ProductionModule.js`: "Printing forms" and "Print ticket" replaced by "Order form" (same dialog: die / butter / colour names / per-pc artwork with auto-crop), printing one A4 page. Images sized explicitly so SVG artwork does not shrink to a dot.
+- `data/orders.json`, `data/invoices.json`: demo SVG artwork used `&bull;`, which is not valid in SVG, so the pictures never loaded; now `&#8226;`.
+- Tests: order form test added to `server/tests/printform.test.js` (artwork kept on the order reaches the job card and form, work trail, no prices).
+
 ## [2026-12-23] — v4.20: printing order forms per pc
 
 - Owner showed how orders arrive (one combined artwork with all pcs) and the order forms made for printing operators (one per pc: "NEW BUTTER & REPEAT DIE", paper "17.GREY LINE", artwork, 2.25X3.85 INCH, QTY 10000, PRINTING COLOR, PULLING 946 SHEETS, ODN 63_22-12-2026).

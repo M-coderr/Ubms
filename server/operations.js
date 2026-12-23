@@ -52,8 +52,14 @@ function board(ctx) {
   const showCost = can(ctx, 'production.costing');
   const allJobs = db.list('production');
   const { withPrintForm } = require('./jobs');
+  const orderCache = {};
   const jobs = allJobs.map(raw => {
-    const j = withPrintForm(raw, allJobs);
+    const j = { ...withPrintForm(raw, allJobs) };
+    if (!j.image && j.orderId) {
+      const o = orderCache[j.orderId] || (orderCache[j.orderId] = db.get('orders', j.orderId) || {});
+      const it = (o.items || [])[j.itemIndex];
+      if (it) j.image = wf.itemImage(o, it, (j.pcNo || 1) - 1);
+    }
     const stage = wf.jobStage(j);
     const jl = logs.filter(l => l.jobId === j.jobId);
     return {

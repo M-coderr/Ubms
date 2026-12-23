@@ -315,27 +315,8 @@ window.uBMS = window.uBMS || {};
     );
   }
 
-  function printTicket(group) {
-    const first = group.pcs[0];
-    const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const rows = group.pcs.map(p => `<tr><td>P${p.pcNo || 1}</td><td>${esc(p.cardTitle || '')}</td><td>${esc(p.paperName)}</td><td>${esc(p.size || '')}</td><td>${p.ups}</td><td>${p.numPrintingColors || ''}</td><td>${p.issuedSheets}</td></tr>`).join('');
-    const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`<!doctype html><title>${esc(group.key)}</title><style>body{font:13px system-ui;margin:24px}h1{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #999;padding:6px;text-align:left}</style>
-      <h1>Job card ${esc(group.key)}${first.priority === 'urgent' ? ' — URGENT' : ''}</h1>
-      <div>Order ${esc(first.customerOrderId)} • ${esc(first.partyName)} • ${esc(fmtDate(first.date))}</div>
-      <div><strong>${esc(first.itemName)}</strong> — order ${num(first.orderQty)} + wastage ${num(first.wastageQty)} = ${num(first.productionQty)} tags</div>
-      ${first.note ? `<div>Note: ${esc(first.note)}</div>` : ''}
-      <table><tr><th>Pc</th><th>Part</th><th>Paper</th><th>Size</th><th>Ups</th><th>Colours</th><th>Sheets</th></tr>${rows}</table>
-      <p>Cut ______ &nbsp; Printed ______ &nbsp; Punched ______ &nbsp; Karigar ______</p>`);
-    w.document.close();
-    w.print();
-  }
-
   // -------------------------------------------------------------------------
-  // Printing order form: one page per pc for the printing operator, in the
-  // factory's own layout (die / butter new or repeat, paper, artwork, size,
-  // qty, printing colours, pulling sheets, ODN = order no._date).
+  // Order form helpers: paper / size / ODN / colour text as the factory writes it.
   // -------------------------------------------------------------------------
   const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -444,40 +425,97 @@ window.uBMS = window.uBMS || {};
   }
   window.uBMS.autoCropPieces = autoCropPieces;
 
-  function printForms(pcs) {
-    const pages = pcs.map(j => `
-      <section class="page">
-        <div class="hdr red">${esc(String(j.butterStatus || 'new').toUpperCase())} BUTTER &amp; ${esc(String(j.dieStatus || 'new').toUpperCase())} DIE</div>
-        <div class="paper blue">${esc(formPaper(j))}</div>
-        <div class="art">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : '<div class="noart">No artwork on this order</div>'}</div>
-        ${formSize(j) ? `<div class="size">${esc(formSize(j))}</div>` : ''}
-        <div class="big red">QTY:- ${esc(j.orderQty)}</div>
-        <div class="big blue">PRINTING COLOR${formColours(j) ? ` ${esc(formColours(j))}` : ''}</div>
-        <div class="big blue">PULLING:- ${esc(j.issuedSheets)} SHEETS</div>
-        <div class="big green">ODN:- ${esc(formOdn(j))}</div>
-        <div class="foot">${esc(j.jobId)} &bull; ${esc(j.ups)} ups &bull; ${esc(j.cardTitle || '')}${j.priority === 'urgent' ? ' &bull; URGENT' : ''}${j.note ? ` &bull; ${esc(j.note)}` : ''}</div>
-      </section>`).join('');
+  // The single order form of a job card (one item): the reference for all
+  // work from cutting to billing. No prices. f = /api/production/order-form data.
+  function printOrderForm(f) {
+    const pcs = f.pcs;
+    const first = pcs[0] || {};
+    const d = (v) => (v ? fmtDate(v) : '');
+    const blank = '<span class="blank"></span>';
+    const val = (v) => (v === null || v === undefined || v === '' ? blank : esc(v));
+    const stepCell = (st) => (st && st.done ? `${num(st.sheets)} good${st.waste ? ` / ${num(st.waste)} waste` : ''}<br><small>${esc(d(st.at))}${st.by ? ` &bull; ${esc(st.by)}` : ''}</small>` : st && st.running ? 'running' : blank);
+    const multi = pcs.length > 1;
+    const pcRows = pcs.map(j => `
+      <tr>
+        <td class="pcimg">${(j.formImage || j.image) ? `<img src="${esc(j.formImage || j.image)}" alt="">` : ''}</td>
+        <td><b>P${j.pcNo || 1}</b>${j.cardTitle ? `<br>${esc(j.cardTitle)}` : ''}</td>
+        <td><b>${esc(formPaper(j))}</b><br>${esc(formSize(j))}</td>
+        <td class="c">${esc(j.ups)}</td>
+        <td>${esc(formColours(j))}</td>
+        <td class="c big">${num(j.issuedSheets)}</td>
+        <td class="c">${esc(String(j.dieStatus || 'new').toUpperCase())}</td>
+        <td class="c">${esc(String(j.butterStatus || 'new').toUpperCase())}</td>
+      </tr>`).join('');
+    const trail = pcs.map(j => `
+      <tr><td><b>P${j.pcNo || 1}</b> ${esc(formPaper(j))}</td><td>${stepCell(j.cut)}</td><td>${stepCell(j.printed)}</td><td>${stepCell(j.punched)}</td></tr>`).join('');
+    const it = f.item, o = f.order, hw = f.handwork, ds = f.dispatch, inv = f.invoice;
+    const fin = [it.dori ? `Dori: <b>${esc(it.dori)}</b>` : '', it.plastic ? `Plastic: <b>${esc(it.plastic)}</b>` : ''].filter(Boolean).join(' &nbsp; ');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order form ${esc(f.jobNumber)}</title><style>
+      @page { size: A4 portrait; margin: 10mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 11pt Arial, Helvetica, sans-serif; color: #111; }
+      .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #111; padding-bottom: 3mm; }
+      h1 { margin: 0; font-size: 22pt; } .urgent { color: #c0262d; font-size: 14pt; font-weight: 700; }
+      .job { text-align: right; font-size: 11pt; } .job b { font-size: 20pt; display: block; }
+      .head { display: flex; gap: 5mm; margin-top: 3mm; }
+      .art { width: 62mm; height: 62mm; border: 1px solid #333; display: flex; align-items: center; justify-content: center; flex: none; }
+      .art img { width: 100%; height: 100%; object-fit: contain; }
+      .facts { flex: 1; border-collapse: collapse; }
+      .facts td { padding: 1.2mm 2mm; border-bottom: 1px solid #ccc; vertical-align: top; } .facts td:first-child { color: #555; width: 30mm; }
+      .qty { font-size: 16pt; font-weight: 700; }
+      h2 { font-size: 12pt; margin: 4mm 0 1.5mm; text-transform: uppercase; letter-spacing: .5px; }
+      table.grid { width: 100%; border-collapse: collapse; }
+      .grid th, .grid td { border: 1px solid #555; padding: 1.5mm; vertical-align: middle; font-size: 10pt; }
+      .grid th { background: #eee; text-align: left; font-size: 9pt; }
+      .c { text-align: center; } .big { font-size: 14pt; font-weight: 700; }
+      .pcimg { width: ${multi ? 26 : 22}mm; height: ${multi ? 26 : 22}mm; padding: 1mm !important; }
+      .pcimg img { width: 100%; height: ${multi ? 24 : 20}mm; object-fit: contain; display: block; }
+      .blank { display: inline-block; min-width: 25mm; border-bottom: 1px solid #777; height: 4mm; }
+      .trail td { height: 11mm; } small { color: #555; }
+      .note { border: 1px solid #c08a00; background: #fff8e1; padding: 2mm; margin-top: 3mm; }
+      .foot { margin-top: 4mm; font-size: 8pt; color: #777; text-align: right; }
+    </style></head><body>
+      <div class="top">
+        <div><h1>ORDER FORM</h1>${first.priority === 'urgent' ? '<div class="urgent">URGENT</div>' : ''}</div>
+        <div class="job"><b>${esc(f.jobNumber)}</b>ODN: ${esc(formOdn(first))}</div>
+      </div>
+      <div class="head">
+        <div class="art">${it.image ? `<img src="${esc(it.image)}" alt="">` : '<small>No artwork</small>'}</div>
+        <table class="facts">
+          <tr><td>Party</td><td><b>${esc(first.partyName)}</b></td></tr>
+          <tr><td>Order</td><td>${esc(o.customerOrderId || o.id)}${o.orderType ? ` &bull; ${esc(o.orderType)}` : ''} &bull; ${esc(d(o.createdAt))}</td></tr>
+          <tr><td>Item</td><td><b>${esc(it.name)}</b>${it.itemCode ? ` &bull; ${esc(it.itemCode)}` : ''}${it.brandName ? ` &bull; ${esc(it.brandName)}` : ''}</td></tr>
+          <tr><td>Quantity</td><td><span class="qty">${num(first.orderQty)}</span> + ${num(first.wastageQty)} wastage = <b>${num(first.productionQty)}</b> tags</td></tr>
+          <tr><td>Pcs</td><td>${pcs.length} pc${multi ? 's' : ''}${fin ? ` &bull; ${fin}` : ''}</td></tr>
+          <tr><td>Delivery by</td><td><b>${esc(d(o.expectedDelivery))}</b></td></tr>
+        </table>
+      </div>
+      ${first.note || o.customerNotes ? `<div class="note">${first.note ? `<b>Note:</b> ${esc(first.note)} ` : ''}${o.customerNotes ? `<b>Customer:</b> ${esc(o.customerNotes)}` : ''}</div>` : ''}
+      <h2>Printing</h2>
+      <table class="grid"><tr><th>Artwork</th><th>Pc</th><th>Paper / size</th><th class="c">Ups</th><th>Printing colour</th><th class="c">Pulling sheets</th><th class="c">Die</th><th class="c">Butter</th></tr>${pcRows}</table>
+      <h2>Production</h2>
+      <table class="grid trail"><tr><th>Pc</th><th>Cutting</th><th>Printing</th><th>Punching</th></tr>${trail}</table>
+      <h2>Finishing, dispatch &amp; billing</h2>
+      <table class="grid trail">
+        <tr><th>Handwork${fin ? ` (${fin.replace(/<[^>]+>/g, '')})` : ''}</th><th>Packing</th><th>Dispatch</th><th>Bill</th></tr>
+        <tr>
+          <td>${it.needsHandwork ? `Karigar: ${hw && hw.karigarName ? esc(hw.karigarName) : blank}<br>Tags made: ${hw && hw.completedQty ? num(hw.completedQty) : blank}` : 'Not needed'}</td>
+          <td>Bundles / boxes: ${ds && ds.packages ? esc(ds.packages) : blank}<br>Packed by: ${blank}</td>
+          <td>${ds ? `${esc(ds.id)}<br>${esc(d(ds.date))} &bull; ${num(ds.qty)} tags` : `Qty sent: ${blank}<br>Date: ${blank}`}</td>
+          <td>${inv ? `${esc(inv.id)}${inv.status === 'draft' ? ' (draft)' : ''}` : `Bill no: ${blank}`}</td>
+        </tr>
+      </table>
+      <div class="foot">Printed ${esc(fmtDateTime(new Date().toISOString()))}</div>
+    </body></html>`;
     const w = window.open('', '_blank');
-    if (!w) return alert('Allow pop-ups for uBMS to print the forms.');
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Printing forms ${esc(pcs[0] && pcs[0].jobNumber)}</title><style>
-      @page { size: A4 portrait; margin: 12mm; }
-      body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; text-align: center; color: #111; }
-      .page { page-break-after: always; break-after: page; padding: 6mm 0; display: flex; flex-direction: column; align-items: center; gap: 2mm; }
-      .page:last-child { page-break-after: auto; break-after: auto; }
-      .hdr { font-size: 30pt; } .paper { font-size: 20pt; }
-      .big { font-size: 26pt; line-height: 1.15; }
-      .red { color: #d3392b; } .blue { color: #3a2f8f; } .green { color: #5b8c7b; }
-      .art { margin: 3mm 0 1mm; } .art img { max-width: 120mm; max-height: 150mm; object-fit: contain; border: 1px solid #222; }
-      .noart { width: 90mm; height: 120mm; border: 1px dashed #999; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12pt; }
-      .size { font-size: 16pt; margin-bottom: 2mm; }
-      .foot { margin-top: 4mm; font-size: 9pt; font-weight: 400; color: #666; }
-    </style></head><body>${pages}</body></html>`);
+    if (!w) return alert('Allow pop-ups for uBMS to print the order form.');
+    w.document.write(html);
     w.document.close();
     const imgs = [...w.document.images];
     Promise.all(imgs.map(i => (i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })))).then(() => w.print());
   }
 
-  function PrintingFormModal({ group, canEdit, onClose, showToast }) {
+  function OrderFormModal({ group, canEdit, onClose, showToast }) {
     const [rows, setRows] = React.useState(group.pcs.map(j => ({ jobId: j.jobId, dieStatus: j.dieStatus || 'new', butterStatus: j.butterStatus || 'new', colourNames: j.colourNames || '', formImage: j.formImage || '' })));
     const [busy, setBusy] = React.useState(false);
     const [cropFor, setCropFor] = React.useState(null); // pc index being cropped
@@ -502,20 +540,22 @@ window.uBMS = window.uBMS || {};
       setBusy(true);
       try {
         if (canEdit) await post('/api/production/print-form', { pcs: rows }, showToast);
-        printForms(merged);
+        const res = await fetch(`/api/production/order-form/${encodeURIComponent(group.key)}`, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not load the order form');
+        printOrderForm(await res.json());
         onClose(canEdit);
-      } catch (e) { setBusy(false); }
+      } catch (e) { setBusy(false); showToast && showToast(e.message, 'error'); }
     };
     return (
       <>
-      <Modal title={`Printing order forms — ${group.key}`} onClose={() => onClose(false)} wide>
-        <p className="text-xs text-slate-500 mb-3">One page per pc for the printing operator. Die and butter are filled in from earlier jobs (same size = repeat die, same item code = repeat butter); change them if needed. For a multi-piece tag, crop each pc's own artwork out of the order artwork (or upload it) so every page shows only that piece.</p>
+      <Modal title={`Order form — ${group.key}`} onClose={() => onClose(false)} wide>
+        <p className="text-xs text-slate-500 mb-3">One A4 order form for this item: the reference for cutting, printing, punching, handwork, dispatch and billing (no prices). Work already done is filled in; the rest has blanks to write on. Die and butter are filled in from earlier jobs (same size = repeat die, same item code = repeat butter); change them if needed. For a multi-piece tag, give each pc its own artwork so the printer sees which piece is which.</p>
         {canEdit && multi && orderArt && (
           <div className="mb-2"><Btn kind="secondary" onClick={autoCrop}>Auto-crop all pcs from order artwork</Btn></div>
         )}
         {missingArt.length > 0 && (
           <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 mb-2">
-            {missingArt.join(', ')} {missingArt.length === 1 ? 'has' : 'have'} no artwork of its own yet; the page will show the full order artwork. Use "Crop from order artwork".
+            {missingArt.join(', ')} {missingArt.length === 1 ? 'has' : 'have'} no artwork of its own yet; the form will show the full item artwork for it.
           </div>
         )}
         <div className="space-y-2">
@@ -547,7 +587,7 @@ window.uBMS = window.uBMS || {};
         </div>
         <div className="flex justify-end gap-2 mt-4">
           <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
-          <Btn onClick={go} disabled={busy}>{busy ? 'Saving…' : canEdit ? 'Save & print forms' : 'Print forms'}</Btn>
+          <Btn onClick={go} disabled={busy}>{busy ? 'Saving…' : canEdit ? 'Save & print order form' : 'Print order form'}</Btn>
         </div>
       </Modal>
       {cropFor !== null && (
@@ -694,8 +734,7 @@ window.uBMS = window.uBMS || {};
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 mt-3 text-xs">
-                  <button className="underline font-semibold text-slate-900" onClick={() => setModal({ kind: 'forms', group: g })}>Printing forms</button>
-                  <button className="underline text-slate-700" onClick={() => printTicket(g)}>Print ticket</button>
+                  <button className="underline font-semibold text-slate-900" onClick={() => setModal({ kind: 'form', group: g })}>Order form</button>
                   {canPlan && g.stage !== 'done' && <button className="underline text-slate-700" onClick={() => hold(g)}>{g.onHold ? 'Resume' : 'Hold'}</button>}
                   {canPlan && g.stage !== 'done' && <button className="underline text-rose-700" onClick={() => cancel(g)}>Cancel</button>}
                   {canPlan && g.stage !== 'done' && !g.onHold && <button className="underline text-slate-500" onClick={() => setModal({ kind: 'manual', job: g.pcs.find(p => p.stage !== 'done') })}>Manual entry</button>}
@@ -732,7 +771,7 @@ window.uBMS = window.uBMS || {};
         {modal && modal.kind === 'start' && <StartModal job={modal.job} board={data} me={me} showToast={showToast} onClose={close} />}
         {modal && modal.kind === 'end' && <EndModal job={modal.job} showToast={showToast} onClose={close} />}
         {modal && modal.kind === 'manual' && <EntryModal job={modal.job} board={data} me={me} showToast={showToast} onClose={close} />}
-        {modal && modal.kind === 'forms' && <PrintingFormModal group={modal.group} canEdit={canPlan} showToast={showToast} onClose={close} />}
+        {modal && modal.kind === 'form' && <OrderFormModal group={modal.group} canEdit={canPlan} showToast={showToast} onClose={close} />}
       </div>
     );
   }

@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.20  
+**Version**: 4.21  
 **Last Updated**: December 22, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.21 — December 23, 2026
+- One order form per item replaces the separate printing forms and the old job ticket: "Order form" on each job card prints one A4 page that is the reference for all work till billing — item artwork, party, order, item, qty + wastage, dori / plastic, delivery date, notes; per pc its artwork, paper, size, ups, printing colour, pulling sheets, die / butter new or repeat; then cutting / printing / punching, handwork, packing, dispatch and bill no., filled in where already done and blank to write on otherwise. No prices.
+- Item artwork is found wherever the order keeps it (pc, item or order artwork), also for older job cards, on the Production Floor, in handwork and on the form. Demo order pictures fixed (they did not show).
 
 ### Version 4.20 — December 23, 2026
 - Printing order forms: "Printing forms" on each job card prints one A4 page per pc for the printing operator in the factory's layout — NEW/REPEAT BUTTER & NEW/REPEAT DIE, paper, the pc's artwork, size in inches, QTY, printing colour, PULLING sheets, ODN (order no._date). Die is worked out as repeat when a tag of the same size was made before; butter as repeat when the same item code's pc was printed before; both can be changed and are saved on the job card. Each pc can get its own artwork: "Auto-crop all pcs" finds the separate tags in the customer's combined artwork (left to right = P1, P2…), or crop / upload one by hand.

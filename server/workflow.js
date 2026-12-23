@@ -155,6 +155,12 @@ function tagLimitFor(item) {
   return q + wastageFor(q);
 }
 
+// The artwork of an order item (or of one pc of it), wherever the order keeps it.
+function itemImage(order, item, pcIndex) {
+  const card = item && item.isMultiCard && Array.isArray(item.cards) && pcIndex !== undefined ? item.cards[pcIndex] : null;
+  return (card && (card.image || card.artwork)) || (item && (item.image || item.artwork)) || (order && order.artwork) || null;
+}
+
 function itemNeedsHandwork(item) {
   const yes = (v) => v && !/^\s*(none|no|-|n\/a)\s*$/i.test(String(v));
   return yes(item.dori) || yes(item.plastic) || Number(item.doriRate) > 0 || Number(item.plasticRate) > 0;
@@ -241,7 +247,7 @@ function ensureHandworkBatch(order, idx) {
     itemName: item.name || item.itemCode || `Item ${idx + 1}`,
     itemCode: item.itemCode || null,
     brandName: item.brandName || null,
-    image: item.image || null,
+    image: itemImage(order, item),
     dori: item.dori || null,
     plastic: item.plastic || null,
     requiredQty: Number(item.quantity) || 0,
@@ -514,7 +520,7 @@ function finalizeInvoice(ctx, id, changes = {}) {
 
 module.exports = {
   DEFAULT_SETTINGS, STAGES, STAGE_LABEL, PROD_STEPS,
-  getSetting, ensureSettings, jobStage, jobSteps, itemNeedsHandwork, progressFor,
+  getSetting, ensureSettings, jobStage, jobSteps, itemNeedsHandwork, itemImage, progressFor,
   wastageFor, tagLimitFor, itemStage, liveJobs, ensureHandworkBatch, readyItemIndexes, madeQtyFor,
   reconcileOrder, afterWrite, dispatchOrder, createDraftInvoice, finalizeInvoice, nextInvoiceNumber, round2, nowLabel,
 };

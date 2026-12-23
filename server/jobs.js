@@ -104,6 +104,32 @@ function setPrintForm(ctx, body) {
   });
 }
 
+// The single order form of a job card (one order item): everything the floor
+// needs from cutting to billing, with what has been done so far. No prices.
+function orderForm(jobNumber) {
+  const all = db.list('production');
+  const pcs = all.filter(j => j.jobNumber === jobNumber && j.status !== 'cancelled')
+    .sort((a, b) => (a.pcNo || 0) - (b.pcNo || 0)).map(j => withPrintForm(j, all));
+  if (!pcs.length) throw httpError(404, 'Job card not found');
+  const first = pcs[0];
+  const order = db.get('orders', first.orderId) || {};
+  const item = (order.items || [])[first.itemIndex] || {};
+  for (const j of pcs) if (!j.image) j.image = wf.itemImage(order, item, (j.pcNo || 1) - 1);
+  const hw = db.get('handwork', `HW-${first.orderId}-${first.itemIndex + 1}`);
+  const dsp = item.dispatchId ? db.get('dispatches', item.dispatchId) : null;
+  const inv = db.find('invoices', i => i.sourceOrderId === first.orderId && Number(i.sourceItemIndex) === first.itemIndex && i.status !== 'cancelled')[0] || null;
+  const step = (j, s, field) => (j[s] && j[s].status === 'completed' ? { done: true, sheets: j[s][field] ?? null, waste: j[s].wasteSheets ?? null, at: j[s].completedTime || j[s].completedAt || null, by: j[s].operatorName || null } : { done: false, running: !!(j[s] && j[s].running) });
+  return {
+    jobNumber,
+    order: { id: order.id, customerOrderId: order.customerOrderId, orderType: order.orderType || null, createdAt: order.createdAt || null, expectedDelivery: order.expectedDelivery || null, customerNotes: order.customerNotes || '' },
+    item: { name: item.name || first.itemName, itemCode: item.itemCode || first.itemCode, brandName: item.brandName || null, type: item.type || null, image: wf.itemImage(order, item) || first.image || null, dori: item.dori || null, plastic: item.plastic || null, needsHandwork: wf.itemNeedsHandwork(item) },
+    pcs: pcs.map(j => ({ ...j, cut: step(j, 'cutting', 'goodSheetsCut'), printed: step(j, 'printing', 'goodSheetsPrinted'), punched: step(j, 'punching', 'goodSheetsPunched') })),
+    handwork: hw ? { karigarName: hw.karigarName, completedQty: hw.completedQty || 0, status: hw.status } : null,
+    dispatch: dsp ? { id: dsp.id, date: dsp.date, qty: (dsp.items || []).find(l => l.itemIndex === first.itemIndex)?.qty ?? null, packages: dsp.packages, carrier: dsp.carrier } : null,
+    invoice: inv ? { id: inv.id, status: inv.status, date: inv.date || inv.issueDate || null } : null,
+  };
+}
+
 function jobsOf(jobNumber) {
   return db.find('production', j => j.jobNumber === jobNumber && j.status !== 'cancelled');
 }
@@ -192,7 +218,7 @@ function createJobCards(ctx, body) {
           itemIndex: idx, itemId: item.id || null, itemCode: item.itemCode || null, itemName: name, brandName: item.brandName || null,
           cardTitle: pc.title, cardIndex: pc.pcNo, totalCardsInSet: pcs.length, isMultiCardComponent: pcs.length > 1,
           catalogId: pc.catalogId, catalogCode: pc.catalogCode, paperName: pc.paperName, size: pc.size,
-          image: (item.isMultiCard && item.cards && item.cards[i] && item.cards[i].image) || item.image || null,
+          image: wf.itemImage(order, item, i),
           orderQty: qty, wastageQty: wastage, productionQty: prodQty, targetQty: prodQty,
           ups, numPrintingColors: colours, namePrintingColors: `${colours} colour${colours === 1 ? '' : 's'}`,
           issuedSheets: sheets, targetSheets: sheets, bufferSheets: 0, minimumAllowedFloor: Math.ceil(qty / ups),
@@ -425,6 +451,6 @@ function readyItems() {
 }
 
 module.exports = {
-  plan, createJobCards, setHold, setPrintForm, withPrintForm, printFormDefaults, cancelJob, markCut, startStep, endStep, myWork, busyStaff,
+  plan, createJobCards, setHold, setPrintForm, orderForm, withPrintForm, printFormDefaults, cancelJob, markCut, startStep, endStep, myWork, busyStaff,
   assignKarigar, karigarDone, readyItems, pcsFromItem,
 };

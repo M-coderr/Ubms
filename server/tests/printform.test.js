@@ -65,3 +65,31 @@ test('older job cards without the fields get them worked out on the board', () =
   assert.equal(filled.dieStatus, 'repeat');
   assert.equal(filled.butterStatus, 'repeat');
 });
+
+test('order form: one per job card with all pcs, item image found, work trail filled', () => {
+  const wf = require('../workflow');
+  // artwork kept on the order instead of the item still reaches the job card and the form
+  makeOrder('TGRS66-ORD-2026-A2S04', [{ id: 'I4', itemCode: 'A2S_Tag_9', name: 'Art on order', quantity: 5000, unitPrice: 2, total: 10000, dori: 'Black dori' }]);
+  db.tx(() => db.put('orders', { ...db.get('orders', 'TGRS66-ORD-2026-A2S04'), artwork: 'data:image/png;base64,AAAA' }, 'test'));
+  const [job] = jobs.createJobCards(owner, { orderId: 'TGRS66-ORD-2026-A2S04', items: [cards([{}])] }).jobs;
+  assert.equal(job.image, 'data:image/png;base64,AAAA');
+  jobs.markCut(owner, { jobId: job.jobId });
+  const f = jobs.orderForm(job.jobNumber);
+  assert.equal(f.item.image, 'data:image/png;base64,AAAA');
+  assert.equal(f.item.dori, 'Black dori');
+  assert.equal(f.item.needsHandwork, true);
+  assert.equal(f.pcs.length, 1);
+  assert.equal(f.pcs[0].cut.done, true);
+  assert.equal(f.pcs[0].printed.done, false);
+  assert.equal(f.invoice, null);
+  assert.ok(!JSON.stringify(f).includes('unitPrice'), 'no prices on the order form');
+
+  // the A2 Sons job: two pcs on one form, each with the item image
+  const a2 = db.find('production', j => j.orderId === 'TGRS63-ORD-2026-A2S01')[0];
+  db.tx(() => db.put('orders', { ...db.get('orders', 'TGRS63-ORD-2026-A2S01'), items: db.get('orders', 'TGRS63-ORD-2026-A2S01').items.map(i => ({ ...i, image: 'data:image/png;base64,BBBB' })) }, 'test'));
+  const f2 = jobs.orderForm(a2.jobNumber);
+  assert.equal(f2.pcs.length, 2);
+  assert.equal(f2.item.image, 'data:image/png;base64,BBBB');
+  assert.equal(wf.itemImage({}, { isMultiCard: true, cards: [{ image: 'x' }, {}], image: 'y' }, 1), 'y');
+  assert.throws(() => jobs.orderForm('JO-9999'), /not found/);
+});
