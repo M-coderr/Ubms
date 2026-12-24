@@ -140,6 +140,7 @@ const STATUS_PERMS = {
 };
 
 const DISPATCH_ONLY_STATUSES = ['shipped', 'delivered'];
+const UNPRICED_BLOCKED = ['approved', 'confirmed', 'in_production'];
 
 function changedKeys(before, after) {
   const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
@@ -165,6 +166,13 @@ function guard(ctx, coll, before, after, isDelete = false) {
     }
     if (to !== from && to && STATUS_PERMS[to] && !can(ctx, ...STATUS_PERMS[to])) {
       throw httpError(403, `Your role cannot move an order to "${to}"`);
+    }
+    // The rate is entered by whoever approves: no approval while an item has none.
+    if (to !== from && UNPRICED_BLOCKED.includes(to) && (!from || ['pending', 'placed'].includes(from))) {
+      const missing = (after.items || []).filter(it => !(Number(it.unitPrice) > 0));
+      if (missing.length) {
+        throw httpError(409, `Enter the rate for ${missing.map(it => it.name || it.itemCode || 'an item').join(', ')} before approving order ${after.customerOrderId || after.id}`);
+      }
     }
   }
   if (isDelete && ['orders', 'invoices', 'payments'].includes(coll) && ctx.role !== 'owner') {

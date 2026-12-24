@@ -209,8 +209,8 @@ function createOrder(ctx, incoming) {
     if (!Array.isArray(order.items) || !order.items.length) throw httpError(400, 'An order needs at least one item');
     order.status = 'pending';
     order.stage = 'pending';
-    delete order.internalNotes;
-    if (ctx.isCustomer) { delete order.assignedTo; }
+    if (ctx.isCustomer) { delete order.internalNotes; delete order.assignedTo; }
+    else if (!Array.isArray(order.internalNotes)) delete order.internalNotes;
 
     const all = db.list('orders');
     let maxGlobal = 0;

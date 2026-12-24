@@ -4,7 +4,7 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
-## [2026-12-24] — v4.39: UI step 1 — menu names, Back/Refresh, readable text, one set of statuses
+## [2026-12-24] — v4.40: UI step 1 — menu names, Back/Refresh, readable text, one set of statuses
 
 - Owner rated the UI 6.5/10; agreed plan: 1) foundation (this), 2) dashboard + search, 3) daily screens, 4) phones.
 - `app.js`: open tab kept in the address hash (`#all_orders`); `goTo` pushes history, `popstate` opens the tab, permissions checked on both. Back with a `.fixed.inset-0` window open stays put. Sign-out clears the hash.
@@ -15,6 +15,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 - `testswitch.js`: small pill, and `/staff` is now recognised as the phone app (it only matched `/staff.html`).
 
 ---
+
+## [2026-12-24] — v4.39: Place Order audit fixes; rates entered at approval
+
+- Owner reviewed the audit of the order creation page: fix 1–6, remove delivery date, tag size fields and the rate (the approver enters it), keep one artwork per item, colours later, no PO, GST later, fix the rest.
+- `AdminPortal.js` Place Order: `adminDraftStarted` (qty entered or repeat item picked) → the item on screen is validated like "Add Another Article" and booked, or the booking is refused with a message (no silent drop); rate state / input, discount, unit rate, estimated total, size inputs and `expectedDelivery` removed; `adminPriority` Normal / Urgent → `order.priority`; notes → `internalNotes` only (`customerNotes: ''`); `image: ''` instead of a placehold.co URL; repeat pick sets `adminLastRate` (saved as `item.lastRate`) and the old size; repeat pick cleared after add; `item.orderType` New / Repeat, `order.orderType` New / Repeat / Mixed; `partyCust` (null while the typed party is not saved) for brand and past-item lists; `adminPcTitles`; unique item ids; server errors shown in a toast; status `pending` with zero totals.
+- Review Order rewritten: `reviewRows` (qty, rate, dori rate, plastic rate per item) + `reviewDiscount`; rate prefilled from the saved rate or `lastRate`; Approve disabled while `reviewMissingRates` or the discount is outside 0–goods value; totals recomputed for all items (GST and shipping kept). `handleApproveOrder` and the status dropdown open Review for unpriced orders; Bulk Approve skips them and says why.
+- `server/access.js`: moving an order from pending / placed to approved / confirmed / in_production is refused (409) while any item has no rate. `server/app.js` `createOrder`: staff bookings keep `internalNotes`. `server/workflow.js` `itemImage` skips placehold.co. `server/jobs.js`: die default without a size by same item code + pc; order form data has priority, production notes, item order type and no delivery date; job images fall back past placeholders (also on the board).
+- `ProductionModule.js` order form: Type instead of Delivery by, notes include production notes, URGENT from the order. `InvoiceModal.js`: "Due" only when there is a date.
+- Tests: `server/tests/ordercreate.test.js` (4). Browser: 2-item urgent order with a note; half-filled second item refused; booked pending with no prices / no delivery date / internal note; Review → Approve disabled until rates entered; 2.5 × 10,000 + 1.2 × 3,000 − 500 = ₹28,100 approved.
 
 ## [2026-12-24] — v4.38: punches shown as IN/OUT pairs in their own columns
 
