@@ -83,7 +83,7 @@ function kioskData() {
   const active = new Set(db.list('users.team').filter(m => m.status !== 'Inactive').map(m => m.id));
   const s = getSetting('face');
   return {
-    settings: { matchThreshold: s.matchThreshold, minMargin: s.minMargin, framesNeeded: s.framesNeeded, requireBlink: s.requireBlink, saveSnapshot: s.saveSnapshot, enabled: s.enabled },
+    settings: { matchThreshold: s.matchThreshold, minMargin: s.minMargin, framesNeeded: s.framesNeeded, requireBlink: s.requireBlink, saveSnapshot: s.saveSnapshot, enabled: s.enabled, punchGapSeconds: pay.punchGapSeconds() },
     people: db.list('faces').filter(f => active.has(f.id)).map(f => ({ staffId: f.id, name: f.name, descriptors: f.descriptors })),
   };
 }

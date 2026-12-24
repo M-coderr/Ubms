@@ -67,6 +67,13 @@ function parseClock(str) {
 // ---------------------------------------------------------------------------
 // Save one punch for ctx.profileId (face kiosk) and update attendance.
 // The first punch of the day is IN, the next OUT, and so on.
+/** Shortest time between two punches of one person, in seconds. */
+function punchGapSeconds(cfg = getSetting('punch')) {
+  const s = Number(cfg.minSecondsBetweenPunches);
+  if (s > 0) return Math.round(s);
+  return Math.round((Number(cfg.minMinutesBetweenPunches) || 2) * 60);
+}
+
 function recordPunch(ctx, details, staff = { id: ctx.profileId, name: ctx.name }) {
   const cfg = getSetting('punch');
   return db.tx(() => {
@@ -76,9 +83,10 @@ function recordPunch(ctx, details, staff = { id: ctx.profileId, name: ctx.name }
     const today = db.find('punches', p => p.staffId === staff.id && p.date === date)
       .sort((a, b) => a.at.localeCompare(b.at));
     const last = today[today.length - 1];
-    const gapMin = Number(cfg.minMinutesBetweenPunches) || 2;
-    if (last && now - new Date(last.at) < gapMin * 60000) {
-      throw httpError(409, `Already punched ${last.type.toUpperCase()} at ${clock(new Date(last.at))}. Wait ${gapMin} minutes before punching again.`);
+    const gapSec = punchGapSeconds(cfg);
+    if (last && now - new Date(last.at) < gapSec * 1000) {
+      const wait = gapSec < 60 ? `${gapSec} seconds` : `${Math.round(gapSec / 60)} minutes`;
+      throw httpError(409, `Already punched ${last.type.toUpperCase()} at ${clock(new Date(last.at))}. Wait ${wait} before punching again.`);
     }
     const type = last && last.type === 'in' ? 'out' : 'in';
     const rec = {
@@ -153,5 +161,5 @@ function prevMonth(month) {
 }
 
 module.exports = {
-  staffProfile, hourlyRate, recordPunch, rebuildAttendance, payslip, prevMonth, localDate, clock,
+  staffProfile, hourlyRate, recordPunch, punchGapSeconds, rebuildAttendance, payslip, prevMonth, localDate, clock,
 };

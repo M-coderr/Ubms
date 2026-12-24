@@ -30,6 +30,9 @@ const DEFAULT_SETTINGS = {
   },
   punch: {
     id: 'punch', minMinutesBetweenPunches: 2,
+    // v4.32: owner wants 10 seconds for now; when set, this is used instead of
+    // the minutes above. Delete it (or set it to 120) to go back to 2 minutes.
+    minSecondsBetweenPunches: 10,
   },
   payroll_rules: {
     id: 'payroll_rules',

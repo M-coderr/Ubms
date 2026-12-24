@@ -155,7 +155,7 @@
     };
 
     try {
-      await F.load();
+      await F.prepare();
       state.stream = await F.startCamera(video, 'user');
     } catch (e) { prompt.textContent = F.cameraHelp ? F.cameraHelp(e) : e.message; return; }
     take.disabled = false;

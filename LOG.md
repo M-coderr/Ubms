@@ -4,6 +4,17 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.32: face recognition ready faster; 10-second punch gap
+
+- Owner: face recognition still takes long on the loading screen ("other apps are instant"); later: change the 2-minute punch gap to 10 seconds for now.
+- Measured in the browser: download + parse of face-api.js and all models ≈ 0.2 s (cached); the first detection runs (detector at 3 sizes, landmarks, recognition) ≈ 3.1 s, all WebGL shader compilation, done one program at a time; after that ≈ 0.1 s per check.
+- `faceEngine.js` (v3): `WEBGL_USE_SHAPES_UNIFORMS` (one program for every input size; descriptors checked identical to the old setting); new `prepare()` runs every network once under `ENGINE_COMPILE_ONLY` and waits on `checkCompileCompletionAsync()` (KHR_parallel_shader_compile) ≈ 0.2 s; `warmUp()` now does the real first runs after that. Falls back quietly where not supported.
+- `kiosk.js` (v7): waits only for `prepare()`; the punch screen shows with "Getting ready…" while `warmUp()` finishes, then the loop starts. Kiosk page start → camera can show: 0.65 s (was ≈ 3.5 s); fully warm 1.7 s (PC; a tablet is slower). `faceRegister.js` (v6) uses `prepare()` too.
+- Punch gap: `punch.minSecondsBetweenPunches: 10` (added to existing installs by `ensureSettings`; used instead of `minMinutesBetweenPunches` when set). `payroll.punchGapSeconds()`; message "Wait 10 seconds". Kiosk cooldown follows it (sent as `settings.punchGapSeconds`), error cooldown 10 s, and the person just punched is ignored until no face has been seen for 2 s.
+- Tests: `payroll.test.js` checks the 10-second message and the kiosk setting. 64/64 pass.
+
+---
+
 ## [2026-12-24] — v4.31: no blink / head-turn check, punch chimes
 
 - Owner: skip the blink and nodding check, and play a success tone on punch IN and OUT.

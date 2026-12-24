@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.31  
+**Version**: 4.32  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.32 — December 24, 2026
+- Face recognition gets ready several times faster. Most of the start-up wait was the tablet's graphics chip building its programs one by one on the first detection; now they are built all at once, and one program serves every picture size. On the development PC the kiosk camera can show 0.65 s after the page opens (before: about 3.5 s), fully warmed up at 1.7 s. Registered faces match exactly as before.
+- Gap between two punches of one person is now 10 seconds (was 2 minutes; setting `minSecondsBetweenPunches` in the `punch` settings). So that someone standing at the camera after punching IN is not punched OUT 10 seconds later, the kiosk also waits until the person has stepped away.
 
 ### Version 4.31 — December 24, 2026
 - Face punch no longer asks for a blink or head turn: it punches as soon as the person is recognised in 3 frames in a row. The check is switched off once on existing installs and can be turned back on in Attendance & Payroll → Setup → Face Punch.

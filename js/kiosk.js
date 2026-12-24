@@ -9,11 +9,13 @@
     candidate: null,      // { staffId, frames, firstSeen, liveness }
     faceSince: null, unrecognisedSent: false, failedEpisodes: [],
     cooldown: new Map(),  // staffId → time until which the person is ignored
+    lastPunched: null,    // the person just punched: not again until they step away
+    noFaceSince: 0,
     lastFrameMs: 0,
   };
   // Start downloading the face models at once (usually from the tablet's
   // cache), while the page is still asking the server who is signed in.
-  const modelsReady = F.load().then(() => F.warmUp());
+  const modelsReady = F.prepare();
   modelsReady.catch(() => {});
 
   async function api(method, url, body) {
@@ -153,12 +155,17 @@
     const faces = await F.detectAll(video);
     const now = Date.now();
     if (!faces.length) {
+      // with a short gap between punches, someone who stays at the camera after
+      // punching IN must not be punched OUT: they have to step away first
+      if (!state.noFaceSince) state.noFaceSince = now;
+      if (now - state.noFaceSince > 2000) state.lastPunched = null;
       if (state.faceSince && !state.candidate) state.failedEpisodes = state.failedEpisodes.filter(t => now - t < 60000);
       state.faceSince = null; state.unrecognisedSent = false;
       resetCandidate();
       say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
       return;
     }
+    state.noFaceSince = 0;
     if (faces.length > 1) { resetCandidate(); say('One person at a time', 'Please step forward alone'); return; }
     const f = faces[0];
     if (!state.faceSince) state.faceSince = now;
@@ -182,7 +189,7 @@
       return;
     }
     const id = best.person.staffId;
-    if ((state.cooldown.get(id) || 0) > now) { say(`${best.person.name}, already punched`, 'Please wait a minute before punching again'); frame('ok'); return; }
+    if (id === state.lastPunched || (state.cooldown.get(id) || 0) > now) { say(`${best.person.name}, already punched`, 'Step away from the camera'); frame('ok'); return; }
 
     if (!state.candidate || state.candidate.staffId !== id) {
       state.candidate = { staffId: id, name: best.person.name, frames: 0, firstSeen: state.faceSince, liveness: F.livenessTracker(), best: best.distance, margin, sinceLive: now };
@@ -212,7 +219,8 @@
         staffId: id, distance: c.best, margin: c.margin, frames: c.frames, blink: live.passed,
         attempts, durationMs: now - c.firstSeen, snapshot: snap,
       });
-      state.cooldown.set(id, Date.now() + 90 * 1000);
+      state.cooldown.set(id, Date.now() + (Number(s.punchGapSeconds) || 10) * 1000);
+      state.lastPunched = id;
       state.failedEpisodes = [];
       const when = `${r.type === 'in' ? 'Welcome' : 'Goodbye'} • ${new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
       const missed = (r.missedOut || []).length
@@ -221,7 +229,7 @@
       await showResult(r.type, r.name, when + missed, missed ? 7000 : 3500);
     } catch (e) {
       if (e.status === 401) { state.busy = false; return showLogin(); }
-      state.cooldown.set(id, Date.now() + 20 * 1000);
+      state.cooldown.set(id, Date.now() + 10 * 1000);
       await showResult('err', c.name, e.message, 4500);
     } finally {
       state.busy = false;
@@ -260,10 +268,13 @@
     try { await camera; } catch (e) { return bootFail('Camera not available', F.cameraHelp(e)); }
     try { await models; } catch (e) { return bootFail('Could not load face recognition', `${e.message}. Check the connection to the uBMS server.`); }
     if ((await people) === 'signed-out') return;
+    // the camera shows at once; the first real runs happen behind it
     $('stage').classList.remove('hidden');
-    say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
+    say('Getting ready…', '');
     boot.classList.add('gone');
     setTimeout(() => boot.classList.add('hidden'), 300);
+    await F.warmUp();
+    say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
     setInterval(refreshPeople, 5 * 60 * 1000);
     if (navigator.wakeLock) {
       const lock = () => navigator.wakeLock.request('screen').catch(() => {});
