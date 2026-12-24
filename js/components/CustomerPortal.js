@@ -181,7 +181,6 @@ function CustomerPortal({
   const [editPlasticOption, setEditPlasticOption] = React.useState('reg');
   const [editPlasticCustom, setEditPlasticCustom] = React.useState('');
   const [editQty, setEditQty] = React.useState(0);
-  const [editRate, setEditRate] = React.useState(0);
   const [editOrderImage, setEditOrderImage] = React.useState('');
   const [editNotes, setEditNotes] = React.useState('');
   // Filter orders for this customer
@@ -440,7 +439,10 @@ function CustomerPortal({
     { id: 2, title: '2nd Pc (Upper Pc)', catalogId: availableCatalogs[1]?.id || 'CAT-KF280', dimension: '' }
   ]);
   const [qty, setQty] = React.useState(0);
-  const [rate, setRate] = React.useState(0);
+  // the rate is entered by the factory when it approves the order
+  const [lastRate, setLastRate] = React.useState(0); // repeat item: rate of the earlier order (shown only)
+  const pcTitles = (n) => (n >= 3 ? ['1st Pc (Base Pc)', '2nd Pc (Middle Pc)', '3rd Pc (Upper Pc)'] : ['1st Pc (Base Pc)', '2nd Pc (Upper Pc)']);
+  const ratePending = (v, fmt) => (Number(v) > 0 ? fmt(v) : 'Rate pending');
   // Dori & Plastic States (Reg. vs Custom)
   const [doriOption, setDoriOption] = React.useState('reg'); // 'reg' or 'custom'
   const [doriCustom, setDoriCustom] = React.useState('');
@@ -607,7 +609,8 @@ function CustomerPortal({
         setPuOrigin('Imported');
       }
       if (found.image) setOrderImage(found.image);
-      if (found.unitPrice) setRate(found.unitPrice);
+      setLastRate(Number(found.unitPrice) || 0);
+      setSingleCardDimension(found.dimension || (!found.isMultiCard && found.cards && found.cards[0] ? found.cards[0].dimension : '') || '');
       if (found.quantity) setQty(found.quantity);
       if (found.dori) {
         if (found.dori === 'None') {
@@ -647,9 +650,6 @@ function CustomerPortal({
     const typeObj = availableTypes.find(t => t.name === newType);
     if (typeObj) {
       setSelectedMaterial(typeObj.materials[0] || '');
-      if (typeObj.defaultRate && (!rate || Number(rate) === 0)) {
-        setRate(typeObj.defaultRate);
-      }
     }
   };
   const handleUpdateCardCatalog = (cardIndex, newCatId) => {
@@ -729,11 +729,8 @@ function CustomerPortal({
     if (plasticOption === 'custom' && (!plasticCustom || !plasticCustom.trim())) {
       errors.plasticCustom = 'Please specify custom plastic lock details.';
     }
-    if (!qty || Number(qty) <= 0) {
-      errors.qty = 'Please enter a valid quantity in pieces (greater than 0).';
-    }
-    if (!rate || Number(rate) <= 0) {
-      errors.rate = 'Please enter a valid rate per piece (greater than 0).';
+    if (!qty || !(Number(qty) > 0) || !Number.isInteger(Number(qty))) {
+      errors.qty = 'Please enter the quantity in pieces (a whole number greater than 0).';
     }
     setStepValidationErrors(errors);
     return Object.keys(errors).length === 0;
@@ -747,7 +744,7 @@ function CustomerPortal({
       setOrderImage('');
       setSingleCardDimension('');
       setQty(0);
-      setRate(0);
+      setLastRate(0);
       setDoriOption('reg');
       setDoriCustom('');
       setPlasticOption('reg');
@@ -788,11 +785,8 @@ function CustomerPortal({
         errors.plasticCustom = 'Please specify your custom plastic lock details.';
       }
     } else if (step === 3) {
-      if (!qty || Number(qty) <= 0) {
-        errors.qty = 'Please enter a valid quantity in pieces (greater than 0).';
-      }
-      if (!rate || Number(rate) <= 0) {
-        errors.rate = 'Please enter a valid rate per piece (greater than 0).';
+      if (!qty || !(Number(qty) > 0) || !Number.isInteger(Number(qty))) {
+        errors.qty = 'Please enter the quantity in pieces (a whole number greater than 0).';
       }
     }
     setStepValidationErrors(errors);
@@ -900,10 +894,11 @@ function CustomerPortal({
           ? 'None'
           : 'Regular';
     const quantityNum = Number(qty) || 0;
-    const rateNum = Number(rate) || 0;
-    const itemTotal = quantityNum * rateNum;
+    const isRepeat = orderType === 'Repeat Order' && !!repeatSelectedItemCode;
     return {
-      id: 'ITEM-' + Date.now().toString().slice(-4),
+      id: 'ITEM-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      orderType: isRepeat ? 'Repeat' : 'New',
+      dimension: (!isMultiCard && singleCardDimension) || '',
       itemCode: activeItemCode,
       name: activeItemName,
       brandName: brandName.trim(),
@@ -917,10 +912,10 @@ function CustomerPortal({
       doriRate: selectedType === 'Tag Kit' || doriOption === 'none' ? 0 : (doriOption === 'custom' ? 0.40 : 0.20),
       plastic: plasticValue,
       plasticRate: selectedType === 'Tag Kit' || plasticOption === 'none' ? 0 : (plasticOption === 'custom' ? 0.15 : 0.10),
-      image: orderImage || 'https://placehold.co/120x120/1e293b/ffffff?text=' + encodeURIComponent(selectedType),
+      image: orderImage || '',
       quantity: quantityNum,
-      unitPrice: rateNum,
-      total: itemTotal
+      unitPrice: 0,
+      total: 0
     };
   }, [
     selectedType,
@@ -935,8 +930,10 @@ function CustomerPortal({
     plasticOption,
     plasticCustom,
     qty,
-    rate,
     brandName,
+    orderType,
+    repeatSelectedItemCode,
+    repeatSelectedItemName,
     currentCustomerItemCode,
     orderImage
   ]);
@@ -957,11 +954,15 @@ function CustomerPortal({
     setSelectedCatalogId(availableCatalogs[0]?.id || 'CAT-IV350');
     setIsMultiCard(false);
     setTagCards([
-      { id: 1, title: 'Tag 1 (Base Tag)', catalogId: availableCatalogs[0]?.id || 'CAT-IV350', dimension: '' },
-      { id: 2, title: 'Tag 2 (Upper Tag)', catalogId: availableCatalogs[1]?.id || 'CAT-KF280', dimension: '' }
+      { id: 1, title: pcTitles(2)[0], catalogId: availableCatalogs[0]?.id || 'CAT-IV350', dimension: '' },
+      { id: 2, title: pcTitles(2)[1], catalogId: availableCatalogs[1]?.id || 'CAT-KF280', dimension: '' }
     ]);
     setQty(0);
-    setRate(0);
+    setLastRate(0);
+    // clear the repeat pick so the same past item is not added twice by mistake
+    setRepeatSelectedItemCode('');
+    setRepeatSelectedItemName('');
+    setRepeatSearchQuery('');
     setDoriOption('reg');
     setDoriCustom('');
     setPlasticOption('reg');
@@ -979,7 +980,9 @@ function CustomerPortal({
     if (!rejectedOrder || !rejectedOrder.items) return;
     const clonedItems = rejectedOrder.items.map((item, idx) => ({
       ...item,
-      id: 'ITEM-' + Date.now().toString().slice(-4) + '-' + idx
+      id: 'ITEM-' + Date.now().toString(36).toUpperCase() + '-' + idx,
+      unitPrice: 0,
+      total: 0
     }));
     setOrderItems(clonedItems);
     const rejBrand = rejectedOrder.items[0]?.brandName;
@@ -995,7 +998,7 @@ function CustomerPortal({
       if (first.cards && first.cards.length > 0) {
         setTagCards(first.cards.map((c, i) => ({
           id: i + 1,
-          title: i === 0 ? 'Tag 1 (Base Tag)' : i === 1 ? 'Tag 2 (Upper Tag)' : (c.title || `Tag ${i + 1} (Overlay Tag)`),
+          title: pcTitles(first.cards.length)[i] || `Pc ${i + 1}`,
           catalogId: c.catalogId,
           dimension: c.dimension || ''
         })));
@@ -1015,30 +1018,28 @@ function CustomerPortal({
         setPlasticCustom('');
       }
       setQty(first.quantity || 0);
-      setRate(first.unitPrice || 0);
       setOrderImage(first.image || '');
     }
     setCurrentStep(4);
     setActiveTab('place_order');
   };
-  // Calculations (NO TAXES, Subtotal = Grand Total)
-  const stagedTotal = orderItems.reduce((acc, i) => acc + i.total, 0);
-  const draftTotal = (Number(qty) || 0) * (Number(rate) || 0);
-  const grandTotal = stagedTotal + (orderItems.length > 0 && (!brandName.trim() || Number(qty) <= 0) ? 0 : draftTotal);
+  // The item on screen counts once it has a quantity (or a past item is picked to repeat)
+  const draftStarted = Number(qty) > 0 || (orderType === 'Repeat Order' && !!repeatSelectedItemCode);
   // Submit Final Order (Prevent duplicates with isSubmitting)
   const handleSubmitFinalOrder = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (isSubmitting) return;
-    if (!validateOrderForm()) {
-      return;
-    }
+    // The item on screen is booked too once it is started, with the same checks
+    // as "Add Another Article"; a half-filled item is never dropped silently.
     let itemsToSubmit = [...orderItems];
-    if (brandName.trim() && Number(qty) > 0 && Number(rate) > 0) {
+    if (draftStarted || itemsToSubmit.length === 0) {
+      if (!validateOrderForm()) {
+        alert(itemsToSubmit.length
+          ? 'The item on screen is not complete: fill in the marked fields, or clear its quantity to book only the added items.'
+          : 'Please fill in the marked fields first.');
+        return;
+      }
       itemsToSubmit.push(currentDraftItem);
-    }
-    if (itemsToSubmit.length === 0) {
-      setStepValidationErrors({ qty: 'Please specify quantity and rate before placing order.' });
-      return;
     }
     setIsSubmitting(true);
     try {
@@ -1046,11 +1047,12 @@ function CustomerPortal({
       const customerOrderId = window.uBMS.getNextCustomerOrderId(customer, orders);
       const nowIso = new Date().toISOString();
       const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-      const orderGrandTotal = itemsToSubmit.reduce((acc, i) => acc + i.total, 0);
+      const types = [...new Set(itemsToSubmit.map(i => i.orderType || 'New'))];
+      const orderTypeLabel = types.length > 1 ? 'Mixed (New + Repeat)' : types[0] === 'Repeat' ? 'Repeat Order' : 'New Order';
       const newOrder = {
         id: orderId,
         customerOrderId: customerOrderId,
-        orderType: orderType || 'New Order',
+        orderType: orderTypeLabel,
         customerId: customer.id,
         customerName: customer.name,
         customerCompany: customer.company || itemsToSubmit[0]?.brandName || brandName.trim(),
@@ -1059,10 +1061,10 @@ function CustomerPortal({
         status: 'pending',
         paymentStatus: 'pending',
         createdAt: nowIso,
-        expectedDelivery: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
-        assignedTo: 'Unassigned',
         items: itemsToSubmit.map(i => ({
-          id: i.id || ('ITEM-' + Date.now().toString().slice(-4)),
+          id: i.id || ('ITEM-' + Date.now().toString(36).toUpperCase()),
+          orderType: i.orderType || 'New',
+          dimension: i.dimension || '',
           itemCode: i.itemCode || i.name,
           name: i.name || i.itemCode,
           brandName: i.brandName,
@@ -1076,15 +1078,16 @@ function CustomerPortal({
           doriRate: typeof i.doriRate === "number" ? i.doriRate : (i.dori === "None" ? 0 : ((i.dori || "").toLowerCase().includes("custom") ? 0.40 : 0.20)),
           plastic: i.plastic,
           plasticRate: typeof i.plasticRate === "number" ? i.plasticRate : (i.plastic === "None" ? 0 : ((i.plastic || "").toLowerCase().includes("custom") ? 0.15 : 0.10)),
-          image: i.image,
-          unitPrice: i.unitPrice,
+          image: i.image || '',
+          unitPrice: 0,
           quantity: i.quantity,
-          total: i.total
+          total: 0
         })),
-        subtotal: orderGrandTotal,
+        // the factory enters the rates when it approves the order
+        subtotal: 0,
         tax: 0,
         shipping: 0,
-        total: orderGrandTotal,
+        total: 0,
         tracking: {
           carrier: 'Courier Pending',
           trackingNumber: 'Awaiting Manufacturing Approval',
@@ -1116,7 +1119,10 @@ function CustomerPortal({
       setOrderImage("");
       setSingleCardDimension("");
       setQty(0);
-      setRate(0);
+      setLastRate(0);
+      setRepeatSelectedItemCode("");
+      setRepeatSelectedItemName("");
+      setRepeatSearchQuery("");
       setDoriOption("reg");
       setDoriCustom("");
       setPlasticOption("reg");
@@ -1136,7 +1142,7 @@ function CustomerPortal({
       }
     } catch (err) {
       console.error('Error placing order:', err);
-      alert('An error occurred while placing your order. Please try again.');
+      alert(`Your order was not placed: ${err && err.message ? err.message : 'could not reach the server'}. Please try again.`);
     } finally {
       setIsSubmitting(false);
     }
@@ -1340,7 +1346,6 @@ function CustomerPortal({
     if (!editingOrder) return;
     if (!editBrandName.trim()) return alert('Please enter Brand Name.');
     if (!editQty || Number(editQty) <= 0) return alert('Please enter a valid quantity.');
-    if (!editRate || Number(editRate) <= 0) return alert('Please enter a valid rate.');
     if (editDoriOption === 'custom' && !editDoriCustom.trim()) return alert('Please enter the custom Dori specification.');
     if (editPlasticOption === 'custom' && !editPlasticCustom.trim()) return alert('Please enter the custom Barcode Plastic specification.');
 
@@ -1415,8 +1420,10 @@ function CustomerPortal({
           : 'Regular';
     const plasticRate = (isTagKit || editPlasticOption === 'none') ? 0 : (editPlasticOption === 'custom' ? 0.15 : 0.10);
 
-    const itemTotal = Number(editQty) * Number(editRate);
     const prevItem = (editingOrder.items && editingOrder.items[0]) || {};
+    // the rate stays as the factory set it (none yet while pending)
+    const keptRate = Number(prevItem.unitPrice) || 0;
+    const itemTotal = Math.round(Number(editQty) * keptRate * 100) / 100;
     const existingCode = prevItem.itemCode || prevItem.name || currentCustomerItemCode;
 
     const updatedItem = {
@@ -1438,7 +1445,7 @@ function CustomerPortal({
       plasticRate: (prevItem.plastic === plasticValue && typeof prevItem.plasticRate === 'number') ? prevItem.plasticRate : plasticRate,
       image: editOrderImage || prevItem.image || '',
       quantity: Number(editQty),
-      unitPrice: Number(editRate),
+      unitPrice: keptRate,
       total: itemTotal
     };
 
@@ -1470,7 +1477,7 @@ function CustomerPortal({
         {
           stage: editingOrder.status,
           title: 'Order Edited by Customer',
-          description: `Updated by ${customer.name} (Qty: ${Number(editQty).toLocaleString()}, Rate: \u20B9${Number(editRate).toFixed(2)}).`,
+          description: `Updated by ${customer.name} (Qty: ${Number(editQty).toLocaleString()}).`,
           timestamp: formattedDate,
           author: customer.name
         }
@@ -1837,7 +1844,7 @@ function CustomerPortal({
                                       </div>
                                     </div>
                                     <div className="text-right shrink-0 ml-3">
-                                      <div className="text-xs font-mono font-bold text-slate-900">{formatCurrency(item.unitPrice || 0)}</div>
+                                      {Number(item.unitPrice) > 0 && <div className="text-xs font-mono font-bold text-slate-900">{formatCurrency(item.unitPrice)}</div>}
                                       <span className="text-[12px] text-brand-600 font-semibold">{isSelected ? '\u2713 Loaded' : 'Select \u2192'}</span>
                                     </div>
                                   </button>
@@ -2030,7 +2037,7 @@ function CustomerPortal({
                     <div className="space-y-3">
                       {!isMultiCard ? (
                         /* Single Card Tag */
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                           <div>
                             <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Paper Catalog Board <span className="text-rose-500">*</span>
@@ -2045,18 +2052,6 @@ function CustomerPortal({
                               }}
                               availableCatalogs={availableCatalogs}
                               error={stepValidationErrors.selectedCatalogId}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
-                              Product Size
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="e.g. 50 x 90 mm or 55 x 110 mm"
-                              value={singleCardDimension}
-                              onChange={(e) => setSingleCardDimension(e.target.value)}
-                              className="w-full bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium shadow-2xs transition-all"
                             />
                           </div>
                         </div>
@@ -2094,7 +2089,7 @@ function CustomerPortal({
                                     </button>
                                   )}
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 gap-3">
                                   <div>
                                     <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                       Paper Board Quality
@@ -2104,18 +2099,6 @@ function CustomerPortal({
                                       onSelectCatalog={(newCatId) => handleUpdateCardCatalog(idx, newCatId)}
                                       availableCatalogs={availableCatalogs}
                                       placeholder="Select paper board..."
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-[12px] font-semibold text-slate-500 block mb-1">
-                                      Product Size
-                                    </label>
-                                    <input
-                                      type="text"
-                                      placeholder={idx === 0 ? "e.g. 55 x 110 mm" : "e.g. 45 x 90 mm"}
-                                      value={card.dimension}
-                                      onChange={(e) => handleUpdateCardDimension(idx, e.target.value)}
-                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 font-medium shadow-2xs"
                                     />
                                   </div>
                                 </div>
@@ -2337,7 +2320,7 @@ function CustomerPortal({
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                    Commercials
+                    Quantity &amp; Notes
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
@@ -2360,24 +2343,8 @@ function CustomerPortal({
                       <p className="text-[12px] text-rose-600 font-medium">&#9888; {stepValidationErrors.qty}</p>
                     )}
                   </div>
-                  {/* Rate Input */}
-                  <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[12px] font-semibold text-slate-700 block">
-                      Agreed Unit Rate (&#8377;/pc) <span className="text-rose-500">*</span>
-                    </label>
-                    <input type="number" step="0.05"
-                      name="ubms_order_rate_input"
-                      placeholder="e.g. 3.50"
-                      value={rate || ''}
-                      onChange={(e) => {
-                        setRate(e.target.value);
-                        if (stepValidationErrors.rate) setStepValidationErrors(prev => ({ ...prev, rate: null }));
-                      }}
-                      className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${stepValidationErrors.rate ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
-                    />
-                    {stepValidationErrors.rate && (
-                      <p className="text-[12px] text-rose-600 font-medium">&#9888; {stepValidationErrors.rate}</p>
-                    )}
+                  <div className="sm:col-span-6 text-[12px] text-slate-500 pb-2">
+                    The rate is confirmed by us when we approve your order.{lastRate > 0 && <> Last time: <b className="text-slate-700">{formatCurrency(lastRate)}/pc</b>.</>}
                   </div>
                 </div>
                 {/* Packaging Instructions */}
@@ -2405,10 +2372,9 @@ function CustomerPortal({
                           <div>
                             <span className="font-mono font-bold text-slate-900 mr-2">{item.itemCode || item.name}</span>
                             <span className="font-semibold text-slate-800 mr-2">{item.brandName}</span>
-                            <span className="text-slate-500 font-mono">({item.quantity} pcs @ {formatCurrency(item.unitPrice)})</span>
+                            <span className="text-slate-500 font-mono">({Number(item.quantity).toLocaleString()} pcs{item.orderType === 'Repeat' ? ', repeat' : ''})</span>
                           </div>
                           <div className="flex items-center space-x-3">
-                            <span className="font-mono font-bold text-slate-900">{formatCurrency(item.total)}</span>
                             <button
                               type="button"
                               onClick={() => handleRemoveOrderItem(item.id)}
@@ -2577,10 +2543,6 @@ function CustomerPortal({
                     <span className="text-slate-500 text-[12px]">Volume:</span>
                     <span className="font-semibold font-mono text-slate-900 text-right">{Number(qty || 0).toLocaleString()} pcs</span>
                   </div>
-                  <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[12px]">Unit Rate:</span>
-                    <span className="font-semibold font-mono text-slate-900 text-right">{formatCurrency(Number(rate || 0))}/pc</span>
-                  </div>
                   
                   {selectedType !== 'Tag Kit' && (
                     <div className="flex justify-between items-start gap-2">
@@ -2591,11 +2553,12 @@ function CustomerPortal({
                     </div>
                   )}
                   <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline">
-                    <span className="font-bold text-slate-900 text-xs uppercase tracking-wider">Estimated Total:</span>
+                    <span className="font-bold text-slate-900 text-xs uppercase tracking-wider">Items in this order:</span>
                     <span className="text-xl font-bold font-mono text-slate-900">
-                      {formatCurrency(grandTotal)}
+                      {orderItems.length + (draftStarted ? 1 : 0)}
                     </span>
                   </div>
+                  <div className="text-[11px] text-slate-500">Rates and total are confirmed when we approve your order.</div>
                 </div>
                 {/* Primary Booking Action */}
                 <button
@@ -2913,12 +2876,12 @@ function CustomerPortal({
                         </td>
                         {/* 6. RATE */}
                         <td className="py-4 px-4 align-top font-mono font-medium text-slate-700 text-sm whitespace-nowrap">
-                          {formatCurrency(firstItem.unitPrice || 0)}
+                          {ratePending(firstItem.unitPrice, formatCurrency)}
                         </td>
                         {/* 7. AMT */}
                         <td className="py-4 px-4 align-top text-right">
                           <span className="font-bold text-slate-900 text-base font-mono whitespace-nowrap">
-                            {formatCurrency(order.total)}
+                            {Number(order.total) > 0 ? formatCurrency(order.total) : <span className="text-xs font-semibold text-amber-700">Rate pending</span>}
                           </span>
                         </td>
                         {/* 8. STATUS & ACTIONS */}
@@ -3384,10 +3347,10 @@ function CustomerPortal({
                           <span className="text-[12px] text-slate-400 block font-normal">pcs</span>
                         </td>
                         <td className="py-4 px-3 align-top text-right font-mono text-slate-700">
-                          {formatCurrency(item.unitPrice || 0)}
+                          {ratePending(item.unitPrice, formatCurrency)}
                         </td>
                         <td className="py-4 px-3 align-top text-right font-mono font-bold text-slate-900">
-                          {formatCurrency(item.total || Number(item.quantity || 0) * Number(item.unitPrice || 0))}
+                          {Number(item.unitPrice) > 0 ? formatCurrency(item.total || Number(item.quantity || 0) * Number(item.unitPrice || 0)) : '—'}
                         </td>
                         <td className="py-4 px-3 align-top text-center">
                           <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
@@ -3948,7 +3911,7 @@ function CustomerPortal({
                   <div>
                     {!editIsMultiCard ? (
                       /* Single Card Tag */
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 gap-3">
                         <div>
                           <label className="text-xs font-bold text-slate-700 block mb-1">
                             Paper Catalog Board <span className="text-rose-500">*</span>
@@ -3957,18 +3920,6 @@ function CustomerPortal({
                             selectedCatalogId={editSelectedCatalogId}
                             onSelectCatalog={(catId) => setEditSelectedCatalogId(catId)}
                             availableCatalogs={availableCatalogs}
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 block mb-1">
-                            Product Size
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 50 x 90 mm or 55 x 110 mm"
-                            value={editSingleCardDimension}
-                            onChange={(e) => setEditSingleCardDimension(e.target.value)}
-                            className="w-full bg-white border border-slate-300 focus:border-slate-400 focus:ring-1 focus:ring-slate-400 rounded-xl px-3 py-2.5 text-xs text-slate-800 outline-none"
                           />
                         </div>
                       </div>
@@ -4016,18 +3967,6 @@ function CustomerPortal({
                                     onSelectCatalog={(newCatId) => handleEditUpdateCardCatalog(idx, newCatId)}
                                     availableCatalogs={availableCatalogs}
                                     placeholder="Select paper board..."
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[12px] font-semibold text-slate-500 block mb-1">
-                                    Product Size
-                                  </label>
-                                  <input
-                                    type="text"
-                                    placeholder={idx === 0 ? "e.g. 55 x 110 mm" : "e.g. 45 x 90 mm"}
-                                    value={card.dimension}
-                                    onChange={(e) => handleEditUpdateCardDimension(idx, e.target.value)}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:border-slate-400 focus:ring-1 focus:ring-slate-400 outline-none"
                                   />
                                 </div>
                               </div>
@@ -4283,25 +4222,10 @@ function CustomerPortal({
                       className="w-full bg-white border border-slate-300 focus:border-slate-400 focus:ring-1 focus:ring-slate-400 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">
-                      Agreed Unit Rate (&#8377;/pc) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      required
-                      value={editRate || ''}
-                      onChange={(e) => setEditRate(e.target.value)}
-                      className="w-full bg-white border border-slate-300 focus:border-slate-400 focus:ring-1 focus:ring-slate-400 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 outline-none"
-                    />
-                  </div>
-                  <div className="bg-emerald-50 px-3.5 py-2.5 rounded-xl border border-emerald-200 flex flex-col justify-center">
-                    <span className="text-[12px] text-emerald-700 font-bold uppercase">Order Total</span>
-                    <span className="text-emerald-700 font-black text-sm">
-                      {formatCurrency((Number(editQty) || 0) * (Number(editRate) || 0))}
-                    </span>
+                  <div className="sm:col-span-2 bg-slate-100 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-600">
+                    {Number(editingOrder?.items?.[0]?.unitPrice) > 0
+                      ? <>Rate {formatCurrency(editingOrder.items[0].unitPrice)}/pc &bull; Total {formatCurrency((Number(editQty) || 0) * Number(editingOrder.items[0].unitPrice))}</>
+                      : 'The rate is confirmed by us when we approve your order.'}
                   </div>
                 </div>
 

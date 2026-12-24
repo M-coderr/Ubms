@@ -56,3 +56,28 @@ test('die is new / repeat by the same item and pc when the order has no size', (
   assert.equal(jobs.printFormDefaults(now, earlier).dieStatus, 'repeat');
   assert.equal(jobs.printFormDefaults({ ...now, itemCode: 'B' }, earlier).dieStatus, 'new');
 });
+
+test('customer bookings carry no prices or delivery date, and customers cannot set a rate', () => {
+  const cust = db.list('users.customers')[0];
+  const cctx = { name: cust.name, username: 'c1', role: 'customer', profileId: cust.id, permissions: [], isCustomer: true };
+  const view = app.createOrder(cctx, {
+    priority: 'urgent', expectedDelivery: '2027-01-01', subtotal: 9000, total: 9000, discount: 5,
+    items: [item({ id: 'C1', itemCode: 'CUST_Tag_1', unitPrice: 3, total: 9000, quantity: 3000 })],
+  });
+  const o = db.get('orders', view.id);
+  assert.equal(o.items[0].unitPrice, 0);
+  assert.equal(o.total, 0);
+  assert.equal(o.priority, 'normal');
+  assert.equal(o.expectedDelivery, undefined);
+  // a qty change is fine, a rate change is not
+  assert.doesNotThrow(() => access.guard(cctx, 'orders', o, { ...o, items: [{ ...o.items[0], quantity: 4000 }] }));
+  assert.throws(() => access.guard(cctx, 'orders', o, { ...o, items: [{ ...o.items[0], unitPrice: 1 }] }), /rate is set by the factory/);
+});
+
+test('last rate of a repeated item comes from the party\'s earlier orders', () => {
+  const past = db.list('orders').find(o => o.customerId === 'CUST-001' && (o.items || []).some(i => i.itemCode && Number(i.unitPrice) > 0));
+  const pit = past.items.find(i => i.itemCode && Number(i.unitPrice) > 0);
+  const o = app.createOrder(owner, { customerId: 'CUST-001', items: [item({ id: 'R1', itemCode: pit.itemCode, lastRate: 999 }), item({ id: 'R2', itemCode: 'NEW_ONE', lastRate: 5 })] });
+  assert.ok(o.items[0].lastRate > 0 && o.items[0].lastRate !== 999);
+  assert.equal(o.items[1].lastRate, undefined);
+});

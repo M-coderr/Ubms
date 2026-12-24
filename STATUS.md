@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.44  
+**Version**: 4.45  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -30,7 +30,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Bespoke uBMS Visual Language | ✅ Complete | Unique manufacturing-oriented terminology, zero SaaS clone copycat elements |
 | | Responsive Layout | ✅ Complete | Fluid 2-column studio grid and mobile-friendly viewports |
 | | Two-Tier Navigation System | ✅ Complete | Level 1 Module Groups on Left Sidebar (icon + name, can be narrowed) + Level 2 Dynamic Sub-Tabs on Top Bar; Back and Refresh keep the screen (v4.40) |
-| | Office dashboard and search (v4.44) | ✅ Complete | Attention list, real figures and search by role (`js/components/OfficeDashboard.js`) |
+| | Office dashboard and search (v4.45) | ✅ Complete | Attention list, real figures and search by role (`js/components/OfficeDashboard.js`) |
 | | One set of status names (v4.40) | ✅ Complete | Every screen shows the same order status, from the shared list in `js/data.js` |
 | **Backend & Security (v4.0)** | Node.js + SQLite server | ✅ Complete | `server/`: per-record storage, transactions, daily backups, first-run import of `data/*.json` |
 | | Logins & sessions | ✅ Complete | Own username/password per person (scrypt), forced change of temporary password, 30-day sessions, brute-force lockout |
@@ -121,9 +121,13 @@ Orders move between stages automatically; customers see only the current stage; 
 
 ## Recent Milestones & Changelog
 
-### Version 4.44 — December 24, 2026
+### Version 4.45 — December 24, 2026
 - New office dashboard: a "Needs your attention" list (overdue bills, approvals, draft bills, overtime, requests, dispatch, job cards, low stock), real figures, a 6-month billed / received chart and open orders by step. Everyone sees only what their role can act on, and every line opens the right screen.
 - Search on the dashboard finds orders, bills and customers. The office "Ask Assistant" with its fixed answers is removed.
+
+### Version 4.44 — December 24, 2026
+- Customer order form matches Place Order (v4.39): no rate, tag size or delivery date; "Rate pending" in the customer's register until the order is approved; the item on screen is booked with the same checks (no silent drop); server errors shown; no placeholder picture; repeat items keep their size, show last time's rate, and the pick clears after adding; each item New / Repeat. Edit order: rate shown read-only, no tag size.
+- Server: customer bookings are saved with no prices, delivery date or urgency; a customer edit cannot change a rate; an item's "last time" rate is looked up from the party's earlier orders (not taken from the browser).
 
 ### Version 4.43 — December 24, 2026
 - Printed bills no longer say "Subject to Ahmedabad jurisdiction"; the rest of the terms is unchanged.

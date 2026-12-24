@@ -209,10 +209,26 @@ function createOrder(ctx, incoming) {
     if (!Array.isArray(order.items) || !order.items.length) throw httpError(400, 'An order needs at least one item');
     order.status = 'pending';
     order.stage = 'pending';
-    if (ctx.isCustomer) { delete order.internalNotes; delete order.assignedTo; }
+    if (ctx.isCustomer) {
+      delete order.internalNotes; delete order.assignedTo; delete order.expectedDelivery;
+      // the rate is entered by whoever approves the order, not by the customer
+      order.items = order.items.map(it => ({ ...it, unitPrice: 0, total: 0 }));
+      Object.assign(order, { subtotal: 0, discount: 0, tax: 0, shipping: 0, total: 0, priority: 'normal' });
+    }
     else if (!Array.isArray(order.internalNotes)) delete order.internalNotes;
 
     const all = db.list('orders');
+    // last rate of a repeated item, from this party's earlier orders (a hint for approval)
+    const lastRates = new Map();
+    for (const prev of all.filter(x => x.customerId === order.customerId).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))) {
+      for (const it of prev.items || []) if (it.itemCode && Number(it.unitPrice) > 0) lastRates.set(it.itemCode, Number(it.unitPrice));
+    }
+    order.items = order.items.map(it => {
+      const c = { ...it };
+      delete c.lastRate;
+      if (c.itemCode && lastRates.has(c.itemCode)) c.lastRate = lastRates.get(c.itemCode);
+      return c;
+    });
     let maxGlobal = 0;
     for (const o of all) { const m = String(o.id).match(/^TGRS(\d+)/); if (m) maxGlobal = Math.max(maxGlobal, Number(m[1])); }
     const abbr = abbrFor(order.customerCompany, (customer && customer.abbr) || order.customerAbbr);
