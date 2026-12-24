@@ -4,35 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>uBMS - Unified Business & Order Management System</title>
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#1d4ed8" />
   <link rel="manifest" href="manifest.webmanifest" />
   
   <!-- Styles: built copy (works offline) + Tailwind CDN when online -->
-  <link rel="stylesheet" href="css/tailwind.css?v=4.40" />
+  <link rel="stylesheet" href="css/tailwind.css?v=4.41" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/theme.js?v=4.41"></script>
   <script>
-    if (window.tailwind) tailwind.config = {
-      theme: {
-        extend: {
-          fontSize: { xs: ['13px', '18px'] }, // same in tailwind.config.js
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-              900: '#1e3a8a'
-            }
-          }
-        }
-      }
-    }
+    if (window.tailwind) tailwind.config = { theme: { extend: window.uBMSTheme } };
   </script>
 
   <!-- Google Fonts & Custom CSS -->
-  <link rel="stylesheet" href="css/styles.css?v=4.40" />
+  <link rel="stylesheet" href="css/styles.css?v=4.41" />
 </head>
-<body class="antialiased min-h-screen text-stone-800" style="background-color: #ECEAE4;">
+<body class="antialiased min-h-screen text-slate-800 bg-page">
 
   <div id="root"></div>
 
@@ -43,26 +29,26 @@
 
   <!-- Application Modules -->
   <script src="js/native.js?v=1"></script>
-  <script src="js/data.js?v=4.40"></script>
-  <script src="js/testswitch.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Auth.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Modules.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/ProductionModule.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/HandworkDispatch.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AccountingModule.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AdminSettings.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/PayrollModule.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/PayrollReports.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/HrModule.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/LeftSidebarStrip.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/ImageCropModal.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Header.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/DashboardV18.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/CustomerPortal.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AttendancePayrollSection.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AdminPortal.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/components/InvoiceModal.js?v=4.40"></script>
-  <script type="text/babel" data-presets="react" src="js/app.js?v=4.40"></script>
+  <script src="js/data.js?v=4.41"></script>
+  <script src="js/testswitch.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Auth.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Modules.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/ProductionModule.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/HandworkDispatch.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AccountingModule.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AdminSettings.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/PayrollModule.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/PayrollReports.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/HrModule.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/LeftSidebarStrip.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/ImageCropModal.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Header.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/DashboardV18.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/CustomerPortal.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AttendancePayrollSection.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AdminPortal.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/components/InvoiceModal.js?v=4.41"></script>
+  <script type="text/babel" data-presets="react" src="js/app.js?v=4.41"></script>
 
 </body>
 </html>

@@ -355,7 +355,7 @@ function App() {
   };
 
   if (!authChecked) {
-    return <div className="min-h-screen" style={{ backgroundColor: '#ECEAE4' }} />;
+    return <div className="min-h-screen bg-page" />;
   }
   if (!me) {
     return <window.uBMS.LoginScreen onSignedIn={(m) => setMe(m)} />;
@@ -372,11 +372,11 @@ function App() {
   }
   if (loading || !activePersona) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-stone-800" style={{ backgroundColor: '#F9F8F5' }}>
-        <div className="w-12 h-12 rounded-2xl bg-slate-900 animate-pulse flex items-center justify-center font-bold text-lg mb-4 text-white">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-page text-slate-800">
+        <div className="w-12 h-12 rounded-2xl bg-brand-700 animate-pulse flex items-center justify-center font-bold text-lg mb-4 text-white">
           Ω
         </div>
-        <p className="text-sm font-semibold tracking-wide text-stone-600">Loading uBMS…</p>
+        <p className="text-sm font-semibold tracking-wide text-slate-600">Loading uBMS…</p>
       </div>
     );
   }
@@ -385,7 +385,7 @@ function App() {
   const isDashboardMode = (currentTab === 'dashboard' || currentTab === 'profile');
 
   return (
-    <div className="min-h-screen flex text-stone-800 selection:bg-stone-900 selection:text-white" style={{ backgroundColor: '#ECEAE4' }}>
+    <div className="min-h-screen flex bg-page text-slate-800 selection:bg-brand-700 selection:text-white">
       {/* Floating White Sidebar Strip (from video reference Dashboard.mp4) */}
       <window.uBMS.LeftSidebarStrip
         currentPortal={currentPortal}
@@ -413,7 +413,7 @@ function App() {
             className={`pointer-events-auto flex items-center space-x-2 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-semibold text-white animate-fade-in ${
               t.type === 'success' ? 'bg-emerald-600 border border-emerald-500' :
               t.type === 'warning' ? 'bg-amber-600 border border-amber-500' :
-              'bg-blue-600 border border-blue-500'
+              'bg-brand-600 border border-brand-500'
             }`}
           >
             <span>{t.type === 'success' ? '✓' : 'ℹ'}</span>
@@ -510,17 +510,17 @@ function App() {
 
       {/* Footer & Version Indicator */}
       {!isDashboardMode && (
-      <footer className="no-print max-w-[1750px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-6 text-xs text-stone-500">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-stone-300/60 pt-4">
+      <footer className="no-print max-w-[1750px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-6 text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-300/60 pt-4">
           <div className="flex items-center space-x-2">
-            <span className="font-semibold text-stone-800">uBMS</span>
+            <span className="font-semibold text-slate-800">uBMS</span>
             <span aria-hidden="true">&bull;</span>
             <span>Tags &amp; Labels Manufacturing &amp; Accounting Suite</span>
           </div>
-          <div className="flex items-center space-x-2 bg-white border border-stone-200/80 pl-2 pr-3 py-1 rounded-full shadow-xs">
+          <div className="flex items-center space-x-2 bg-white border border-slate-200/80 pl-2 pr-3 py-1 rounded-full shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            <span className="font-mono font-semibold text-[12px] text-stone-800">v{(ver && ver.running) || '…'}</span>
-            <span className="text-stone-400" aria-hidden="true">&bull;</span>
+            <span className="font-mono font-semibold text-[12px] text-slate-800">v{(ver && ver.running) || '…'}</span>
+            <span className="text-slate-400" aria-hidden="true">&bull;</span>
             <span className="text-[12px]">Signed in as {me.name} ({me.roleLabel})</span>
           </div>
         </div>

@@ -4,6 +4,17 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.41: printed bill is the saved bill; blue theme
+
+- Bug: "Print / PDF" (Invoice List, Invoice Register) and the bill links on the dashboard opened the *order* of the bill, so INV-2026-003 printed as INV-MGC01 with the order's dates and amounts. All of them now pass the saved invoice to `InvoiceModal`. "Check Invoice" on the dispatch card finds the bill with `findInvoiceForItem`, or says there is none.
+- `InvoiceModal.js`: payment status is read from the bill's `status` (paid bills printed "Awaiting Payment"; part-paid now says "Partly Paid"). The made-up address "Client Registered Godown" is gone.
+- `js/theme.js` (new): brand colours, page background and corner sizes, read by both `index.html` and `tailwind.config.js`. Change it there, then `npm run build:css`.
+- Owner chose blue. Solid blue = main action; selected tab / menu item = light blue; repeated row buttons = white with a border. Cream and warm greys (`stone`) replaced by `slate`; buttons 8 px and cards 12 px corners.
+- Status colours: amber waiting, blue approved or in work, green delivered or paid, red rejected or overdue, grey cancelled or draft. Attendance letters keep their own colours.
+- `staff.html`: same blue and background. Kiosk and face register pages not changed. Printed invoice layout not changed.
+
+---
+
 ## [2026-12-24] — v4.40: UI step 1 — menu names, Back/Refresh, readable text, one set of statuses
 
 - Owner rated the UI 6.5/10; agreed plan: 1) foundation (this), 2) dashboard + search, 3) daily screens, 4) phones.

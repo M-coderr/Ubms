@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.40  
+**Version**: 4.41  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -26,7 +26,7 @@ Orders move between stages automatically; customers see only the current stage; 
 
 | Module | Sub-feature | Status | Description |
 |---|---|---|---|
-| **Design & UI System** | Minimalist Light Theme | ✅ Complete | Warm Ivory Paper Linen (`#F9F8F5`), crisp white cards, slate-900 typography |
+| **Design & UI System** | Blue Light Theme (v4.41) | ✅ Complete | Light cool grey page, white cards, one blue for main actions; all set in `js/theme.js` |
 | | Bespoke uBMS Visual Language | ✅ Complete | Unique manufacturing-oriented terminology, zero SaaS clone copycat elements |
 | | Responsive Layout | ✅ Complete | Fluid 2-column studio grid and mobile-friendly viewports |
 | | Two-Tier Navigation System | ✅ Complete | Level 1 Module Groups on Left Sidebar (icon + name, can be narrowed) + Level 2 Dynamic Sub-Tabs on Top Bar; Back and Refresh keep the screen (v4.40) |
@@ -119,6 +119,11 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.41 — December 24, 2026
+- Print / PDF always prints the saved bill (number, dates, amounts). Before, Invoice List, Invoice Register and the dashboard could print the order instead, under a made-up number. Paid and part-paid bills now say so on the print.
+- Blue theme: one blue for the main button, links and the selected menu item; light grey page with white cards; the same corners everywhere.
+- Status colours have one meaning each: amber waiting, blue approved or in work, green delivered or paid, red rejected or overdue, grey cancelled or draft.
 
 ### Version 4.40 — December 24, 2026
 - Side menu shows the name of every module (not only icons); the « button makes it narrow, with the names under the icons.

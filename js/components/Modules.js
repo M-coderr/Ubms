@@ -85,8 +85,8 @@ function Badge({ children, tone = 'slate' }) {
     green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     amber: 'bg-amber-50 text-amber-800 border-amber-200',
     red: 'bg-rose-50 text-rose-700 border-rose-200',
-    blue: 'bg-sky-50 text-sky-700 border-sky-200',
-    purple: 'bg-violet-50 text-violet-700 border-violet-200'
+    blue: 'bg-brand-50 text-brand-700 border-brand-200',
+    purple: 'bg-brand-50 text-brand-700 border-brand-200'
   };
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[12px] font-semibold whitespace-nowrap ${tones[tone] || tones.slate}`}>{children}</span>;
 }
@@ -95,10 +95,10 @@ function Btn(all) {
   const { children, kind = 'primary', className = '' } = all;
   const props = omit(all, ['children', 'kind', 'className']);
   const kinds = {
-    primary: 'bg-slate-900 hover:bg-slate-800 text-white',
+    primary: 'bg-brand-700 hover:bg-brand-800 text-white',
     secondary: 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300',
     danger: 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-200',
-    good: 'bg-emerald-600 hover:bg-emerald-700 text-white'
+    good: 'bg-brand-700 hover:bg-brand-800 text-white'
   };
   return (
     <button type="button" {...props} className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${kinds[kind]} ${className}`}>
@@ -113,7 +113,7 @@ function Input(all) {
   return (
     <label className={`block ${className}`}>
       {label && <span className="block text-[12px] font-semibold text-slate-600 mb-1">{label}</span>}
-      <input {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
+      <input {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600" />
       {hint && <span className="block text-[12px] text-slate-500 mt-0.5">{hint}</span>}
     </label>
   );
@@ -149,7 +149,7 @@ function StaffSearch({ label = 'Staff', people, value, onChange, placeholder, al
           else if (e.key === 'Enter' && open && matches[hi]) { e.preventDefault(); pick(matches[hi]); }
           else if (e.key === 'Escape') setOpen(false);
         }}
-        className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+        className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600"
       />
       {open && (
         <ul role="listbox" className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg p-1">
@@ -173,7 +173,7 @@ function Select(all) {
   return (
     <label className={`block ${className}`}>
       {label && <span className="block text-[12px] font-semibold text-slate-600 mb-1">{label}</span>}
-      <select {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+      <select {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600">
         {children}
       </select>
     </label>
@@ -265,7 +265,7 @@ function OrderTracker({ order, compact }) {
       <div className="w-full min-w-[120px]" title={`Now: ${p.label}`}>
         <div className="flex gap-0.5" aria-hidden="true">
           {p.keys.map((k, i) => (
-            <span key={k} className={`h-1.5 flex-1 rounded-full ${i < p.at ? 'bg-emerald-500' : i === p.at ? 'bg-slate-900' : 'bg-slate-200'}`} />
+            <span key={k} className={`h-1.5 flex-1 rounded-full ${i < p.at ? 'bg-emerald-500' : i === p.at ? 'bg-brand-700' : 'bg-slate-200'}`} />
           ))}
         </div>
         <div className="sr-only">Step {p.at + 1} of {p.keys.length}</div>
@@ -276,7 +276,7 @@ function OrderTracker({ order, compact }) {
     <ol className="flex flex-wrap items-center gap-y-2">
       {p.keys.map((k, i) => (
         <li key={k} className="flex items-center">
-          <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[12px] font-semibold ${i < p.at ? 'text-emerald-700' : i === p.at ? 'bg-slate-900 text-white' : 'text-slate-400'}`}>
+          <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[12px] font-semibold ${i < p.at ? 'text-emerald-700' : i === p.at ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'text-slate-400'}`}>
             <span className={`w-4 h-4 rounded-full text-[12px] flex items-center justify-center ${i < p.at ? 'bg-emerald-100' : i === p.at ? 'bg-white text-slate-900' : 'bg-slate-100'}`}>{i < p.at ? '✓' : i + 1}</span>
             {STAGE_LABELS[k]}
           </span>

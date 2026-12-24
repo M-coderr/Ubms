@@ -297,7 +297,7 @@ window.uBMS = window.uBMS || {};
       <div>
         <PageHeader title="My Attendance & Pay" subtitle="Your attendance and pay for this month and last month." />
         <div className="flex gap-2 mb-3">
-          {data.months.map((x, i) => <button key={x} onClick={() => setMonth(x)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${m === x ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{i === 0 ? 'This month' : 'Last month'}</button>)}
+          {data.months.map((x, i) => <button key={x} onClick={() => setMonth(x)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${m === x ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>{i === 0 ? 'This month' : 'Last month'}</button>)}
         </div>
         <Payslip key={m} month={m} />
       </div>

@@ -101,7 +101,7 @@ window.uBMS = window.uBMS || {};
         />
         <div className="flex gap-2 mb-4">
           {[['open', 'Open'], ['done', 'Completed'], ['all', 'All']].map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${filter === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l}</button>
+            <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${filter === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>{l}</button>
           ))}
         </div>
         {!batches.length && <Card><Empty>No handwork batches here.</Empty></Card>}

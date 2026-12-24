@@ -1,4 +1,5 @@
-// Printable Invoice & Order Receipt Modal Component
+// Printable invoice. Always pass the saved bill, not its order: the order has
+// other dates, amounts and no bill number.
 window.uBMS = window.uBMS || {};
 
 function InvoiceModal({ order, onClose }) {
@@ -8,6 +9,9 @@ function InvoiceModal({ order, onClose }) {
   const formatDate = window.uBMS.formatDate;
   const getCustomerFacingOrderId = window.uBMS.getCustomerFacingOrderId || ((id) => id);
   const orderRefText = getCustomerFacingOrderId(order.orderId || order.customerOrderId || (order.id && !order.id.startsWith('INV-') ? order.id : ''));
+
+  // Bills keep it in `status`
+  const payStatus = ['paid', 'partial'].includes(order.status) ? order.status : order.paymentStatus;
 
   const handlePrint = () => {
     window.print();
@@ -25,7 +29,7 @@ function InvoiceModal({ order, onClose }) {
           <div className="flex items-center space-x-3">
             <button
               onClick={handlePrint}
-              className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs px-4 py-2 rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors"
+              className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs px-4 py-2 rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors"
             >
               <span>Print / Save as PDF</span>
             </button>
@@ -118,7 +122,7 @@ function InvoiceModal({ order, onClose }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {order.items.map((item, idx) => (
+              {(order.items || []).map((item, idx) => (
                 <tr key={idx} className="py-2.5">
                   <td className="py-2.5 text-slate-400">{idx + 1}</td>
                   <td className="py-2.5">
@@ -157,9 +161,9 @@ function InvoiceModal({ order, onClose }) {
             <div className="text-xs text-slate-500 max-w-xs">
               <span className="font-bold text-slate-700 block mb-1">Payment Status:</span>
               <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                order.paymentStatus === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                payStatus === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
               }`}>
-                {order.paymentStatus === 'paid' ? 'Paid in Full' : 'Awaiting Payment'}
+                {payStatus === 'paid' ? 'Paid in Full' : payStatus === 'partial' ? 'Partly Paid' : 'Awaiting Payment'}
               </span>
               <p className="mt-3 text-[10px] text-slate-500 leading-normal">
                 Standard terms: Goods manufactured against approved order specifications. Subject to Ahmedabad jurisdiction.

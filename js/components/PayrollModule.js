@@ -243,7 +243,7 @@ window.uBMS = window.uBMS || {};
   // -------------------------------------------------------------------------
   // Salary is paid in two parts: days 1–15 (from the 16th) and the rest at month end.
   function PartSwitch({ part, setPart }) {
-    const b = (k, label) => <button key={k} onClick={() => setPart(k)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${part === k ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</button>;
+    const b = (k, label) => <button key={k} onClick={() => setPart(k)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${part === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</button>;
     return <div className="inline-flex gap-1 p-1 bg-white border border-slate-200 rounded-xl mb-4">{b('half', '1–15 payment')}{b('end', 'Month-end payment')}</div>;
   }
   function MonthlyPayroll(props) {

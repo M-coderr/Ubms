@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>uBMS Staff</title>
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#1d4ed8" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <style>
     :root {
-      --bg: #f4f2ec; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+      --bg: #f5f7fa; --brand: #1d4ed8; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
       --good: #047857; --good-bg: #ecfdf5; --bad: #b91c1c; --bad-bg: #fef2f2; --warn-bg: #fffbeb; --warn: #92400e;
     }
     * { box-sizing: border-box; }
@@ -24,10 +24,10 @@
     h1 { font-size: 20px; margin: 0 0 4px; }
     h2 { font-size: 15px; margin: 0 0 10px; }
     .muted { color: var(--muted); font-size: 13px; }
-    .big-btn { width: 100%; border: 0; border-radius: 16px; padding: 18px; font-size: 18px; font-weight: 700; background: var(--ink); color: #fff; cursor: pointer; }
+    .big-btn { width: 100%; border: 0; border-radius: 16px; padding: 18px; font-size: 18px; font-weight: 700; background: var(--brand); color: #fff; cursor: pointer; }
     .big-btn.in { background: var(--good); }
     .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
     .btn:disabled, .big-btn:disabled { opacity: .5; }
     .row { display: flex; gap: 8px; align-items: center; }
     .between { justify-content: space-between; }
@@ -47,7 +47,7 @@
     .stat b { display: block; font-size: 18px; }
     nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); }
     nav.tabs button { flex: 1; border: 0; background: none; padding: 12px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
-    nav.tabs button[aria-current="page"] { color: var(--ink); box-shadow: inset 0 3px 0 var(--ink); }
+    nav.tabs button[aria-current="page"] { color: var(--brand); box-shadow: inset 0 3px 0 var(--brand); }
     video { width: 100%; border-radius: 16px; background: #000; }
     .crew { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
     .crew label { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 500; }

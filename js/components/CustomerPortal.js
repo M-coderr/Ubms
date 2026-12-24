@@ -95,7 +95,7 @@ function PaperCatalogCombobox({
                     setSearchQuery('');
                   }}
                   className={`w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer border-b border-slate-50 last:border-0 ${
-                    isSelected ? 'bg-indigo-50/80 font-bold' : ''
+                    isSelected ? 'bg-brand-50/80 font-bold' : ''
                   }`}
                 >
                   <div className="flex items-center space-x-2 truncate mr-2">
@@ -1524,7 +1524,7 @@ function CustomerPortal({
                 onClick={() => setActiveTab(tab.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                   activeTab === tab.key
-                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
                 }`}
               >
@@ -1602,7 +1602,7 @@ function CustomerPortal({
                 onClick={() => setActiveTab(tab.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                   activeTab === tab.key
-                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
                 }`}
               >
@@ -1640,7 +1640,7 @@ function CustomerPortal({
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   Place Order
                 </h1>
-                <span className="text-xs bg-slate-900 text-white font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Your sequential Order ID">
+                <span className="text-xs bg-brand-50 text-brand-800 border border-brand-200 font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Your sequential Order ID">
                   {currentCustomerOrderId}
                 </span>
               </div>
@@ -1651,7 +1651,7 @@ function CustomerPortal({
                 type="button"
                 onClick={handleSubmitFinalOrder}
                 disabled={isSubmitting}
-                className="bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center space-x-2 cursor-pointer"
+                className="bg-brand-700 hover:bg-brand-800 disabled:bg-slate-400 text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center space-x-2 cursor-pointer"
               >
                 {isSubmitting ? (
                   <span>Booking Order...</span>
@@ -1811,7 +1811,7 @@ function CustomerPortal({
                                       setRepeatInputFocused(false);
                                     }}
                                     className={`w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer border-b border-slate-50 last:border-0 ${
-                                      isSelected ? 'bg-indigo-50/70' : ''
+                                      isSelected ? 'bg-brand-50/70' : ''
                                     }`}
                                   >
                                     <div className="flex items-center space-x-3 overflow-hidden">
@@ -2229,7 +2229,7 @@ function CustomerPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             doriOption === 'none'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2243,7 +2243,7 @@ function CustomerPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             doriOption === 'reg'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2254,7 +2254,7 @@ function CustomerPortal({
                           onClick={() => setDoriOption('custom')}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             doriOption === 'custom'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2288,7 +2288,7 @@ function CustomerPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             plasticOption === 'none'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2302,7 +2302,7 @@ function CustomerPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             plasticOption === 'reg'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2313,7 +2313,7 @@ function CustomerPortal({
                           onClick={() => setPlasticOption('custom')}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             plasticOption === 'custom'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -2509,7 +2509,7 @@ function CustomerPortal({
                         <button
                           type="button"
                           onClick={() => setShowCropModal(true)}
-                          className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+                          className="bg-brand-700 hover:bg-brand-800 text-white px-3 py-1.5 rounded-xl font-semibold text-xs transition-colors flex items-center space-x-1 cursor-pointer"
                         >
                           <span>Crop &amp; Frame</span>
                         </button>
@@ -2552,7 +2552,7 @@ function CustomerPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Production Job Ticket</h3>
                   </div>
                   <div>
-                    <span className="text-[12px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
+                    <span className="text-[12px] bg-brand-50 text-brand-800 border border-brand-200 px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
                       {currentCustomerOrderId}
                     </span>
                   </div>
@@ -2602,7 +2602,7 @@ function CustomerPortal({
                   type="button"
                   onClick={handleSubmitFinalOrder}
                   disabled={isSubmitting}
-                  className="w-full bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white py-3.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+                  className="w-full bg-brand-700 hover:bg-brand-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white py-3.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <span>Booking Manufacturing Order...</span>
@@ -2935,7 +2935,7 @@ function CustomerPortal({
                             {!isApproved && (
                               <button
                                 onClick={() => handleOpenEditModal(order)}
-                                className="w-full bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-xl text-xs font-medium transition-colors shadow-xs flex items-center justify-center space-x-1"
+                                className="w-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-xl text-xs font-medium transition-colors shadow-xs flex items-center justify-center space-x-1"
                                 title="Edit order specifications"
                               >
                                 <span>Edit</span>
@@ -3058,7 +3058,7 @@ function CustomerPortal({
                     onClick={() => setCustInvListStatusFilter(tab.key)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       custInvListStatusFilter === tab.key
-                        ? 'bg-slate-900 text-white shadow-2xs'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -3153,7 +3153,7 @@ function CustomerPortal({
                                 const linkedOrder = orders.find(o => o.id === inv.orderId) || { ...inv, priority: 'standard' };
                                 onOpenInvoice(inv);
                               }}
-                              className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                              className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                             >
                               Print / PDF
                             </button>
@@ -3404,7 +3404,7 @@ function CustomerPortal({
                               const linkedOrder = orders.find(o => o.id === inv.orderId) || { ...inv, priority: 'standard' };
                               onOpenInvoice(inv);
                             }}
-                            className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                            className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                           >
                             Print
                           </button>
@@ -3481,7 +3481,7 @@ function CustomerPortal({
                   {formatCurrency(outstandingLedger.totalBillsDue)}
                 </div>
                 <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
-                  <span className="font-semibold text-rose-600">{outstandingLedger.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-sky-700">{outstandingLedger.partialBills.length} Partial Paid</span>
+                  <span className="font-semibold text-rose-600">{outstandingLedger.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-brand-700">{outstandingLedger.partialBills.length} Partial Paid</span>
                 </div>
               </div>
 
@@ -3538,7 +3538,7 @@ function CustomerPortal({
                     onClick={() => setOutstandingTypeFilter('all')}
                     className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                       outstandingTypeFilter === 'all'
-                        ? 'bg-slate-900 text-white shadow-xs font-bold'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
@@ -3549,7 +3549,7 @@ function CustomerPortal({
                     onClick={() => setOutstandingTypeFilter('unpaid')}
                     className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                       outstandingTypeFilter === 'unpaid'
-                        ? 'bg-slate-900 text-white shadow-xs font-bold'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
@@ -3560,7 +3560,7 @@ function CustomerPortal({
                     onClick={() => setOutstandingTypeFilter('partial')}
                     className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                       outstandingTypeFilter === 'partial'
-                        ? 'bg-slate-900 text-white shadow-xs font-bold'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
@@ -3571,7 +3571,7 @@ function CustomerPortal({
                     onClick={() => setOutstandingTypeFilter('payment_on_account')}
                     className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                       outstandingTypeFilter === 'payment_on_account'
-                        ? 'bg-slate-900 text-white shadow-xs font-bold'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
@@ -3624,7 +3624,7 @@ function CustomerPortal({
                             <td className="py-3.5 px-4">
                               {isBill ? (
                                 item.billType === 'partial' ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-brand-50 text-brand-700 border border-brand-200">
                                     Partial Paid Bill
                                   </span>
                                 ) : (
@@ -3802,7 +3802,7 @@ function CustomerPortal({
         <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs text-slate-800 animate-fade-in max-w-4xl mx-auto flex flex-col h-[650px]">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center font-bold text-white shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-brand-700 flex items-center justify-center font-bold text-white shadow-xs">
                 PS
               </div>
               <div>
@@ -3820,7 +3820,7 @@ function CustomerPortal({
               <div key={msg.id} className={`flex flex-col ${msg.isCustomer ? 'items-end' : 'items-start'}`}>
                 <div className={`max-w-md p-3.5 rounded-2xl text-xs leading-relaxed ${
                   msg.isCustomer
-                    ? 'bg-slate-900 text-white rounded-br-none shadow-xs'
+                    ? 'bg-brand-700 text-white rounded-br-none shadow-xs'
                     : 'bg-slate-100 text-slate-800 border border-slate-200 rounded-bl-none shadow-xs'
                 }`}>
                   <p>{msg.text}</p>
@@ -3839,7 +3839,7 @@ function CustomerPortal({
             />
             <button
               type="submit"
-              className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-xs transition-colors"
+              className="bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-xs transition-colors"
             >
               Send &rarr;
             </button>
@@ -4047,7 +4047,7 @@ function CustomerPortal({
                             type="button"
                             onClick={() => setEditPuOrigin('Indian')}
                             className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                              editPuOrigin === 'Indian' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                              editPuOrigin === 'Indian' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                             }`}
                           >
                             Indian PU
@@ -4056,7 +4056,7 @@ function CustomerPortal({
                             type="button"
                             onClick={() => setEditPuOrigin('Imported')}
                             className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                              editPuOrigin === 'Imported' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                              editPuOrigin === 'Imported' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                             }`}
                           >
                             Imported PU
@@ -4149,7 +4149,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => { setEditDoriOption('none'); setEditDoriCustom(''); }}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editDoriOption === 'none' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editDoriOption === 'none' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           None
@@ -4158,7 +4158,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => { setEditDoriOption('reg'); setEditDoriCustom(''); }}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editDoriOption === 'reg' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editDoriOption === 'reg' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           Regular
@@ -4167,7 +4167,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => setEditDoriOption('custom')}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editDoriOption === 'custom' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editDoriOption === 'custom' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           Custom
@@ -4198,7 +4198,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => { setEditPlasticOption('none'); setEditPlasticCustom(''); }}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editPlasticOption === 'none' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editPlasticOption === 'none' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           None
@@ -4207,7 +4207,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => { setEditPlasticOption('reg'); setEditPlasticCustom(''); }}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editPlasticOption === 'reg' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editPlasticOption === 'reg' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           Regular
@@ -4216,7 +4216,7 @@ function CustomerPortal({
                           type="button"
                           onClick={() => setEditPlasticOption('custom')}
                           className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editPlasticOption === 'custom' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                            editPlasticOption === 'custom' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-700 hover:text-slate-900'
                           }`}
                         >
                           Custom
@@ -4245,7 +4245,7 @@ function CustomerPortal({
                     type="file"
                     accept="image/*"
                     onChange={handleEditImageUpload}
-                    className="text-[12px] text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[12px] file:font-semibold file:bg-slate-900 file:text-white cursor-pointer"
+                    className="text-[12px] text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[12px] file:font-semibold file:bg-brand-700 file:text-white cursor-pointer"
                   />
                   {editOrderImage && (
                     <div className="flex items-center space-x-2">
@@ -4329,7 +4329,7 @@ function CustomerPortal({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white shadow-xs transition-colors cursor-pointer"
                 >
                   Save Order Changes
                 </button>
@@ -4399,7 +4399,7 @@ function CustomerPortal({
               <button
                 type="button"
                 onClick={() => { setShowFullImageModal(false); setShowCropModal(true); }}
-                className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs flex items-center space-x-1.5 transition-colors"
+                className="bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs flex items-center space-x-1.5 transition-colors"
               >
                 <span>Crop Artwork</span>
               </button>

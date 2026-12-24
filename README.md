@@ -123,6 +123,8 @@ The first build makes the **signing key** `android/keystore/ubms-release.jks` wi
 
 ### Finding your way around
 
+Colours, page background and corner sizes are set in one place, `js/theme.js` (then `npm run build:css`). Blue = main action, selected, approved or in work; amber = waiting; green = delivered or paid; red = rejected or overdue; grey = cancelled or draft. Print / PDF always prints the saved bill.
+
 The side menu lists every module by name (« makes it narrow). The open screen is part of the address, so Refresh stays on it, Back goes to the screen before, and a screen can be bookmarked. Order statuses use the same names on every screen: Awaiting Approval, Approved, Paper Cutting, Printing, Punching, Handwork, Ready to Dispatch, Dispatched, Delivered.
 
 ### Phones in a browser

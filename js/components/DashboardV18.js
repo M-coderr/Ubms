@@ -265,13 +265,12 @@ function DashboardV18({
   };
 
   // Helper to trigger invoice modal
-  const handleOpenInvoiceModal = (invOrOrd) => {
+  const handleOpenInvoiceModal = (inv) => {
     if (!onOpenInvoice) {
       if (onNavigateTab) onNavigateTab('invoice_list');
       return;
     }
-    const matchingOrder = orders.find(o => o.id === (invOrOrd.orderId || invOrOrd.id));
-    onOpenInvoice(matchingOrder || invOrOrd);
+    onOpenInvoice(inv);
   };
 
   // ---------------------------------------------------------------------------
@@ -279,24 +278,24 @@ function DashboardV18({
   // ---------------------------------------------------------------------------
   if (activeTab === 'profile') {
     return (
-      <div className="space-y-6 animate-fade-in max-w-[1500px] mx-auto text-stone-800">
-        <div className="bg-white border border-stone-200/80 rounded-3xl p-6 sm:p-8 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
+      <div className="space-y-6 animate-fade-in max-w-[1500px] mx-auto text-slate-800">
+        <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center space-x-4">
-              <div className="w-16 h-16 rounded-full bg-stone-900 text-white flex items-center justify-center font-bold text-xl shadow-md">
+              <div className="w-16 h-16 rounded-full bg-brand-700 text-white flex items-center justify-center font-bold text-xl shadow-md">
                 {persona?.avatar || (persona?.name ? persona.name.slice(0, 2).toUpperCase() : 'ME')}
               </div>
               <div>
                 <div className="flex items-center space-x-2">
-                  <h2 className="text-xl sm:text-2xl font-bold text-stone-900">{persona?.name || 'Account User'}</h2>
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900">{persona?.name || 'Account User'}</h2>
                   <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Active
                   </span>
                 </div>
-                <p className="text-xs text-stone-500 font-medium mt-0.5">
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
                   {persona?.company || persona?.roleLabel || (persona?.isCustomer ? 'Client Partner' : 'Enterprise Staff')}
                 </p>
-                <p className="text-[12px] text-stone-400 mt-0.5">
+                <p className="text-[12px] text-slate-400 mt-0.5">
                   ✉ {persona?.email || 'user@ubms.internal'} &bull; 📞 {persona?.phone || '+91 98250 00000'}
                 </p>
               </div>
@@ -306,29 +305,29 @@ function DashboardV18({
               <button
                 type="button"
                 onClick={() => onNavigateTab && onNavigateTab('dashboard')}
-                className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-semibold shadow-xs cursor-pointer transition-all"
+                className="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold shadow-xs cursor-pointer transition-all"
               >
                 Back to Dashboard
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-stone-100">
-            <div className="bg-stone-50 border border-stone-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-stone-400 font-medium">Orders Placed</span>
-              <div className="text-2xl font-bold font-mono text-stone-900 mt-1">{totalOrders}</div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-slate-100">
+            <div className="bg-slate-50 border border-slate-200/70 p-4 rounded-2xl">
+              <span className="text-xs text-slate-400 font-medium">Orders Placed</span>
+              <div className="text-2xl font-bold font-mono text-slate-900 mt-1">{totalOrders}</div>
             </div>
-            <div className="bg-stone-50 border border-stone-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-stone-400 font-medium">In Production</span>
-              <div className="text-2xl font-bold font-mono text-stone-900 mt-1">{inProductionOrders}</div>
+            <div className="bg-slate-50 border border-slate-200/70 p-4 rounded-2xl">
+              <span className="text-xs text-slate-400 font-medium">In Production</span>
+              <div className="text-2xl font-bold font-mono text-slate-900 mt-1">{inProductionOrders}</div>
             </div>
-            <div className="bg-stone-50 border border-stone-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-stone-400 font-medium">Total Volume</span>
-              <div className="text-2xl font-bold font-mono text-stone-900 mt-1">{formatCurrency(totalRevenue)}</div>
+            <div className="bg-slate-50 border border-slate-200/70 p-4 rounded-2xl">
+              <span className="text-xs text-slate-400 font-medium">Total Volume</span>
+              <div className="text-2xl font-bold font-mono text-slate-900 mt-1">{formatCurrency(totalRevenue)}</div>
             </div>
-            <div className="bg-stone-50 border border-stone-200/70 p-4 rounded-2xl">
-              <span className="text-xs text-stone-400 font-medium">Fulfillment Rate</span>
-              <div className="text-2xl font-bold font-mono text-stone-900 mt-1">{fulfillmentRate}%</div>
+            <div className="bg-slate-50 border border-slate-200/70 p-4 rounded-2xl">
+              <span className="text-xs text-slate-400 font-medium">Fulfillment Rate</span>
+              <div className="text-2xl font-bold font-mono text-slate-900 mt-1">{fulfillmentRate}%</div>
             </div>
           </div>
         </div>
@@ -341,7 +340,7 @@ function DashboardV18({
   // ---------------------------------------------------------------------------
   if (portalType === 'customer') {
     return (
-      <div className="relative min-h-[calc(100vh-6rem)] w-full text-stone-800 pb-20 font-sans animate-fade-in">
+      <div className="relative min-h-[calc(100vh-6rem)] w-full text-slate-800 pb-20 font-sans animate-fade-in">
         
         {/* ===================================================================== */}
         {/* TOP BAR: GREETING (LEFT) & ACTIONS: SEARCH, NEW ORDER, NOTIF, MSG     */}
@@ -350,12 +349,12 @@ function DashboardV18({
           
           {/* Left Top: Greeting Customer */}
           <div className="flex items-center space-x-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-stone-900 text-white flex items-center justify-center font-bold text-sm shadow-md shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-brand-700 text-white flex items-center justify-center font-bold text-sm shadow-md shrink-0">
               {persona?.avatar || (persona?.name ? persona.name.slice(0, 2).toUpperCase() : 'CU')}
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   {greetingText}, {customerFirstName}!
                 </h1>
                 <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
@@ -363,8 +362,8 @@ function DashboardV18({
                   <span>Verified Client</span>
                 </span>
               </div>
-              <p className="text-xs text-stone-500 font-medium mt-0.5 flex items-center space-x-1.5">
-                <span className="font-semibold text-stone-700">{customerCompany}</span>
+              <p className="text-xs text-slate-500 font-medium mt-0.5 flex items-center space-x-1.5">
+                <span className="font-semibold text-slate-700">{customerCompany}</span>
                 <span>&bull;</span>
                 <span>Tags, Labels &amp; Packaging Order Operations</span>
               </p>
@@ -377,16 +376,16 @@ function DashboardV18({
             {/* 1. Working Search Pill */}
             <div 
               onClick={() => setIsSearchOpen(true)}
-              className="flex items-center bg-white border border-stone-200/80 rounded-full pl-4 pr-1 py-1 shadow-xs hover:border-stone-400 transition-all cursor-pointer group"
+              className="flex items-center bg-white border border-slate-200/80 rounded-full pl-4 pr-1 py-1 shadow-xs hover:border-slate-400 transition-all cursor-pointer group"
               title="Search orders, bills, and items (⌘K)"
             >
-              <span className="text-xs text-stone-400 group-hover:text-stone-600 pr-3 font-normal">
+              <span className="text-xs text-slate-400 group-hover:text-slate-600 pr-3 font-normal">
                 Search orders, bills...
               </span>
-              <span className="text-[12px] text-stone-400 border border-stone-200 rounded px-1.5 py-0.5 mr-2 font-mono hidden md:inline">
+              <span className="text-[12px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 mr-2 font-mono hidden md:inline">
                 ⌘K
               </span>
-              <div className="w-7 h-7 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center group-hover:scale-105 transition-all">
+              <div className="w-7 h-7 rounded-full bg-brand-700 text-white flex items-center justify-center group-hover:scale-105 transition-all">
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -398,7 +397,7 @@ function DashboardV18({
             <button
               type="button"
               onClick={() => onNavigateTab && onNavigateTab('place_order')}
-              className="inline-flex items-center space-x-1.5 bg-stone-900 hover:bg-black text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xs cursor-pointer active:scale-95 transition-all"
+              className="inline-flex items-center space-x-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all"
               title="Place a new custom manufacturing run"
             >
               <span className="text-sm font-bold leading-none">+</span>
@@ -413,8 +412,8 @@ function DashboardV18({
                   setIsNotificationOpen(prev => !prev);
                   setIsMessageOpen(false);
                 }}
-                className={`relative w-9 h-9 rounded-full bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 hover:bg-stone-50 shadow-xs cursor-pointer transition-all ${
-                  isNotificationOpen ? 'ring-2 ring-stone-900 border-stone-900' : ''
+                className={`relative w-9 h-9 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-700 hover:bg-slate-50 shadow-xs cursor-pointer transition-all ${
+                  isNotificationOpen ? 'ring-2 ring-slate-900 border-slate-900' : ''
                 }`}
                 title="Order & Billing Alerts"
               >
@@ -431,11 +430,11 @@ function DashboardV18({
 
               {/* Notification Popover Dropdown */}
               {isNotificationOpen && (
-                <div className="absolute right-0 top-11 w-80 sm:w-96 bg-white border border-stone-200/90 rounded-3xl shadow-2xl p-4 z-50 animate-fade-in text-stone-800">
-                  <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div className="absolute right-0 top-11 w-80 sm:w-96 bg-white border border-slate-200/90 rounded-3xl shadow-2xl p-4 z-50 animate-fade-in text-slate-800">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center space-x-2">
-                      <span className="text-xs font-bold text-stone-900">Notifications &amp; Alerts</span>
-                      <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-stone-100 text-stone-700 font-mono">
+                      <span className="text-xs font-bold text-slate-900">Notifications &amp; Alerts</span>
+                      <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-slate-100 text-slate-700 font-mono">
                         {notificationsList.length}
                       </span>
                     </div>
@@ -445,14 +444,14 @@ function DashboardV18({
                         onClick={() => {
                           setDismissedNotifications(notificationsList.map(n => n.id));
                         }}
-                        className="text-[12px] text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
+                        className="text-[12px] text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
                       >
                         Mark all as read
                       </button>
                     )}
                   </div>
 
-                  <div className="py-2 divide-y divide-stone-50 max-h-72 overflow-y-auto space-y-1">
+                  <div className="py-2 divide-y divide-slate-50 max-h-72 overflow-y-auto space-y-1">
                     {notificationsList.length > 0 ? (
                       notificationsList.map(item => (
                         <div 
@@ -465,41 +464,41 @@ function DashboardV18({
                               onNavigateTab(item.tab || 'order_register');
                             }
                           }}
-                          className="p-2.5 rounded-2xl hover:bg-stone-50 transition-colors cursor-pointer flex items-start space-x-3 text-left"
+                          className="p-2.5 rounded-2xl hover:bg-slate-50 transition-colors cursor-pointer flex items-start space-x-3 text-left"
                         >
                           <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
                             item.color === 'amber' ? 'bg-amber-500' :
-                            item.color === 'sky' ? 'bg-sky-500' :
-                            item.color === 'purple' ? 'bg-purple-500' : 'bg-rose-500'
+                            item.color === 'sky' ? 'bg-brand-500' :
+                            item.color === 'purple' ? 'bg-brand-500' : 'bg-rose-500'
                           }`} />
                           <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-stone-900 leading-tight">
+                            <div className="text-xs font-bold text-slate-900 leading-tight">
                               {item.title}
                             </div>
-                            <p className="text-[12px] text-stone-500 mt-0.5 line-clamp-2">
+                            <p className="text-[12px] text-slate-500 mt-0.5 line-clamp-2">
                               {item.desc}
                             </p>
-                            <span className="text-[12px] text-stone-400 font-mono mt-1 block">
+                            <span className="text-[12px] text-slate-400 font-mono mt-1 block">
                               {item.time}
                             </span>
                           </div>
                         </div>
                       ))
                     ) : (
-                      <div className="py-6 text-center text-xs text-stone-400 font-medium">
+                      <div className="py-6 text-center text-xs text-slate-400 font-medium">
                         ✓ All caught up! No unread notifications.
                       </div>
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-stone-100 text-center">
+                  <div className="pt-2 border-t border-slate-100 text-center">
                     <button
                       type="button"
                       onClick={() => {
                         setIsNotificationOpen(false);
                         if (onNavigateTab) onNavigateTab('order_register');
                       }}
-                      className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer"
+                      className="text-xs text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
                     >
                       View Order Alerts &rarr;
                     </button>
@@ -516,53 +515,53 @@ function DashboardV18({
                   setIsMessageOpen(prev => !prev);
                   setIsNotificationOpen(false);
                 }}
-                className={`relative w-9 h-9 rounded-full bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 hover:bg-stone-50 shadow-xs cursor-pointer transition-all ${
-                  isMessageOpen ? 'ring-2 ring-stone-900 border-stone-900' : ''
+                className={`relative w-9 h-9 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-700 hover:bg-slate-50 shadow-xs cursor-pointer transition-all ${
+                  isMessageOpen ? 'ring-2 ring-slate-900 border-slate-900' : ''
                 }`}
                 title="Account Manager Messages & Support"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
-                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white" />
+                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-brand-500 ring-2 ring-white" />
               </button>
 
               {/* Message Popover */}
               {isMessageOpen && (
-                <div className="absolute right-0 top-11 w-80 sm:w-88 bg-white border border-stone-200/90 rounded-3xl shadow-2xl p-4 z-50 animate-fade-in text-stone-800">
-                  <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div className="absolute right-0 top-11 w-80 sm:w-88 bg-white border border-slate-200/90 rounded-3xl shadow-2xl p-4 z-50 animate-fade-in text-slate-800">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center space-x-2">
                       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="text-xs font-bold text-stone-900">Account Support</span>
+                      <span className="text-xs font-bold text-slate-900">Account Support</span>
                     </div>
-                    <span className="text-[12px] font-mono text-stone-400">Direct Desk</span>
+                    <span className="text-[12px] font-mono text-slate-400">Direct Desk</span>
                   </div>
 
                   <div className="py-3">
-                    <div className="flex items-center space-x-3 p-3 bg-stone-50 rounded-2xl border border-stone-200/60">
-                      <div className="w-10 h-10 rounded-full bg-stone-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    <div className="flex items-center space-x-3 p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
+                      <div className="w-10 h-10 rounded-full bg-brand-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         PM
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-stone-900">Parth (Account Desk)</div>
-                        <p className="text-[12px] text-stone-500 truncate">Senior Production Coordinator</p>
+                        <div className="text-xs font-bold text-slate-900">Parth (Account Desk)</div>
+                        <p className="text-[12px] text-slate-500 truncate">Senior Production Coordinator</p>
                         <p className="text-[12px] text-emerald-600 font-semibold mt-0.5">● Online for order queries</p>
                       </div>
                     </div>
 
-                    <p className="text-xs text-stone-500 mt-3 px-1 leading-relaxed">
+                    <p className="text-xs text-slate-500 mt-3 px-1 leading-relaxed">
                       Need custom die punching, expedited dispatch, or invoice reconciliation? Chat directly with your production lead.
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setIsMessageOpen(false);
                         if (onNavigateTab) onNavigateTab('chat');
                       }}
-                      className="flex-1 py-2 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-semibold shadow-xs cursor-pointer text-center transition-all"
+                      className="flex-1 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold shadow-xs cursor-pointer text-center transition-all"
                     >
                       Open Live Chat &rarr;
                     </button>
@@ -572,7 +571,7 @@ function DashboardV18({
                         setIsMessageOpen(false);
                         setIsSageOpen(true);
                       }}
-                      className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold cursor-pointer transition-all"
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-all"
                       title="Ask AI Assistant"
                     >
                       AI Help
@@ -592,13 +591,13 @@ function DashboardV18({
           <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4">
             <div 
               onClick={() => setIsSearchOpen(false)}
-              className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
             />
-            <div className="relative w-full max-w-2xl bg-white border border-stone-200 rounded-3xl shadow-2xl p-5 z-10 animate-fade-in text-stone-800">
+            <div className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-3xl shadow-2xl p-5 z-10 animate-fade-in text-slate-800">
               
               {/* Search Bar Input */}
-              <div className="flex items-center space-x-3 pb-3 border-b border-stone-100">
-                <svg className="w-5 h-5 text-stone-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <div className="flex items-center space-x-3 pb-3 border-b border-slate-100">
+                <svg className="w-5 h-5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
@@ -608,13 +607,13 @@ function DashboardV18({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by order ID, brand name, item name, or invoice #..."
-                  className="w-full text-sm font-medium text-stone-900 placeholder-stone-400 bg-transparent outline-hidden"
+                  className="w-full text-sm font-medium text-slate-900 placeholder-slate-400 bg-transparent outline-hidden"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="text-xs font-bold text-stone-400 hover:text-stone-700 px-2 py-1"
+                    className="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1"
                   >
                     Clear
                   </button>
@@ -622,7 +621,7 @@ function DashboardV18({
                 <button
                   type="button"
                   onClick={() => setIsSearchOpen(false)}
-                  className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center text-xs font-bold cursor-pointer"
+                  className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold cursor-pointer"
                 >
                   ✕
                 </button>
@@ -634,7 +633,7 @@ function DashboardV18({
                   <>
                     {/* Matched Orders */}
                     <div>
-                      <div className="text-[12px] font-bold text-stone-400 uppercase tracking-wider mb-2">
+                      <div className="text-[12px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                         Orders ({searchResults.matchedOrders.length})
                       </div>
                       {searchResults.matchedOrders.length > 0 ? (
@@ -646,21 +645,21 @@ function DashboardV18({
                                 setIsSearchOpen(false);
                                 if (onNavigateTab) onNavigateTab('order_register');
                               }}
-                              className="p-3 rounded-2xl bg-stone-50 hover:bg-stone-100 transition-colors cursor-pointer flex items-center justify-between"
+                              className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-between"
                             >
                               <div>
-                                <div className="text-xs font-bold text-stone-900 font-mono">
+                                <div className="text-xs font-bold text-slate-900 font-mono">
                                   #{getCustomerOrderNumber(ord)}
                                 </div>
-                                <div className="text-xs text-stone-600 font-medium">
+                                <div className="text-xs text-slate-600 font-medium">
                                   {ord.items?.[0]?.brandName || 'Custom'} &bull; {ord.items?.[0]?.name || 'Hang Tags & Labels'}
                                 </div>
                               </div>
                               <div className="text-right">
-                                <span className="text-xs font-mono font-bold text-stone-900">
+                                <span className="text-xs font-mono font-bold text-slate-900">
                                   {formatCurrency(ord.total)}
                                 </span>
-                                <span className="block text-[12px] font-semibold text-stone-500">
+                                <span className="block text-[12px] font-semibold text-slate-500">
                                   {window.uBMS.orderStageLabel(ord)}
                                 </span>
                               </div>
@@ -668,13 +667,13 @@ function DashboardV18({
                           ))}
                         </div>
                       ) : (
-                        <div className="text-xs text-stone-400 py-1 font-medium">No matching orders found</div>
+                        <div className="text-xs text-slate-400 py-1 font-medium">No matching orders found</div>
                       )}
                     </div>
 
                     {/* Matched Invoices */}
-                    <div className="pt-2 border-t border-stone-100">
-                      <div className="text-[12px] font-bold text-stone-400 uppercase tracking-wider mb-2">
+                    <div className="pt-2 border-t border-slate-100">
+                      <div className="text-[12px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                         Bills &amp; Invoices ({searchResults.matchedInvoices.length})
                       </div>
                       {searchResults.matchedInvoices.length > 0 ? (
@@ -686,26 +685,26 @@ function DashboardV18({
                                 setIsSearchOpen(false);
                                 handleOpenInvoiceModal(inv);
                               }}
-                              className="p-3 rounded-2xl bg-stone-50 hover:bg-stone-100 transition-colors cursor-pointer flex items-center justify-between"
+                              className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-between"
                             >
                               <div>
-                                <div className="text-xs font-bold text-stone-900 font-mono">
+                                <div className="text-xs font-bold text-slate-900 font-mono">
                                   #{inv.id}
                                 </div>
-                                <div className="text-xs text-stone-500 font-medium">
+                                <div className="text-xs text-slate-500 font-medium">
                                   Order Ref: #{getCustomerOrderNumber(inv.orderId) || 'Direct'}
                                 </div>
                               </div>
                               <div className="text-right flex items-center space-x-3">
                                 <div>
-                                  <div className="text-xs font-mono font-bold text-stone-900">
+                                  <div className="text-xs font-mono font-bold text-slate-900">
                                     {formatCurrency(inv.total)}
                                   </div>
                                   <div className="text-[12px] font-semibold text-amber-700">
                                     Due: {formatCurrency(inv.balanceDue || 0)}
                                   </div>
                                 </div>
-                                <span className="text-xs bg-stone-900 text-white px-2.5 py-1 rounded-lg font-semibold">
+                                <span className="text-xs bg-brand-50 text-brand-800 border border-brand-200 px-2.5 py-1 rounded-lg font-semibold">
                                   View Bill
                                 </span>
                               </div>
@@ -713,13 +712,13 @@ function DashboardV18({
                           ))}
                         </div>
                       ) : (
-                        <div className="text-xs text-stone-400 py-1 font-medium">No matching bills found</div>
+                        <div className="text-xs text-slate-400 py-1 font-medium">No matching bills found</div>
                       )}
                     </div>
                   </>
                 ) : (
                   <div className="py-6 text-center">
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-slate-500">
                       Type to search your manufacturing orders, tax invoices, and specifications.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
@@ -729,7 +728,7 @@ function DashboardV18({
                           setIsSearchOpen(false);
                           if (onNavigateTab) onNavigateTab('place_order');
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
                         + Book New Order
                       </button>
@@ -739,7 +738,7 @@ function DashboardV18({
                           setIsSearchOpen(false);
                           if (onNavigateTab) onNavigateTab('outstanding_ledger');
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
                         Outstanding Ledger
                       </button>
@@ -749,7 +748,7 @@ function DashboardV18({
                           setIsSearchOpen(false);
                           setIsSageOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
                         Ask AI Assistant
                       </button>
@@ -765,27 +764,27 @@ function DashboardV18({
         {/* ===================================================================== */}
         {/* SAMSUNG "NOW BAR" TYPE WIDGET (IMPORTANT INFO AT A GLANCE)            */}
         {/* ===================================================================== */}
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-stone-200/90 shadow-[0_4px_25px_rgba(0,0,0,0.03)] relative overflow-hidden transition-all">
+        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-[0_4px_25px_rgba(0,0,0,0.03)] relative overflow-hidden transition-all">
           
           {/* Subtle Samsung Galaxy Aura Top Glow */}
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-stone-900 via-emerald-600 to-indigo-600 opacity-80" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-brand-600" />
 
           {/* Now Bar Header Bar: Samsung Pill + Glanceable Switcher Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             
             {/* Left: Samsung Style Now Badge */}
             <div className="flex items-center space-x-2.5">
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-stone-900 text-white text-[12px] font-bold tracking-wide shadow-xs">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-800 border border-brand-200 text-[12px] font-bold tracking-wide shadow-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                 <span>✦ NOW BRIEF</span>
               </span>
-              <span className="text-xs font-medium text-stone-500 hidden md:inline">
+              <span className="text-xs font-medium text-slate-500 hidden md:inline">
                 Glanceable updates for your active orders &amp; account
               </span>
             </div>
 
             {/* Right: 3 Interactive Now Bar Switcher Pills */}
-            <div className="flex items-center space-x-1.5 bg-stone-100/90 p-1 rounded-2xl overflow-x-auto scrollbar-none">
+            <div className="flex items-center space-x-1.5 bg-slate-100/90 p-1 rounded-2xl overflow-x-auto scrollbar-none">
               
               {/* Tab 1: Last Placed Order */}
               <button
@@ -793,14 +792,14 @@ function DashboardV18({
                 onClick={() => setNowBarTab('last_order')}
                 className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   nowBarTab === 'last_order'
-                    ? 'bg-white text-stone-900 shadow-xs font-bold'
-                    : 'text-stone-600 hover:text-stone-900 hover:bg-white/60'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 <span>📦</span>
                 <span>Last Placed Order</span>
                 {lastPlacedOrder && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
                 )}
               </button>
 
@@ -810,8 +809,8 @@ function DashboardV18({
                 onClick={() => setNowBarTab('pending_review')}
                 className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   nowBarTab === 'pending_review'
-                    ? 'bg-white text-stone-900 shadow-xs font-bold'
-                    : 'text-stone-600 hover:text-stone-900 hover:bg-white/60'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 <span>⏳</span>
@@ -829,8 +828,8 @@ function DashboardV18({
                 onClick={() => setNowBarTab('last_bill')}
                 className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   nowBarTab === 'last_bill'
-                    ? 'bg-white text-stone-900 shadow-xs font-bold'
-                    : 'text-stone-600 hover:text-stone-900 hover:bg-white/60'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 <span>🧾</span>
@@ -841,7 +840,7 @@ function DashboardV18({
               </button>
 
               {/* Quick Arrow Cycler */}
-              <div className="flex items-center pl-1 space-x-0.5 border-l border-stone-200 text-stone-400">
+              <div className="flex items-center pl-1 space-x-0.5 border-l border-slate-200 text-slate-400">
                 <button
                   type="button"
                   onClick={() => {
@@ -849,7 +848,7 @@ function DashboardV18({
                     const idx = tabs.indexOf(nowBarTab);
                     setNowBarTab(tabs[(idx - 1 + tabs.length) % tabs.length]);
                   }}
-                  className="w-6 h-6 rounded-lg hover:bg-white hover:text-stone-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                  className="w-6 h-6 rounded-lg hover:bg-white hover:text-slate-800 flex items-center justify-center text-xs font-bold cursor-pointer"
                   title="Previous glance"
                 >
                   ‹
@@ -861,7 +860,7 @@ function DashboardV18({
                     const idx = tabs.indexOf(nowBarTab);
                     setNowBarTab(tabs[(idx + 1) % tabs.length]);
                   }}
-                  className="w-6 h-6 rounded-lg hover:bg-white hover:text-stone-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                  className="w-6 h-6 rounded-lg hover:bg-white hover:text-slate-800 flex items-center justify-center text-xs font-bold cursor-pointer"
                   title="Next glance"
                 >
                   ›
@@ -881,26 +880,26 @@ function DashboardV18({
                 {lastPlacedOrder ? (
                   <>
                     <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200/80 flex items-center justify-center text-xl shrink-0">
+                      <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-700 border border-brand-200/80 flex items-center justify-center text-xl shrink-0">
                         📦
                       </div>
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-[12px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md font-mono">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md font-mono">
                             Last Placed Order
                           </span>
-                          <span className="text-xs font-mono font-bold text-stone-900">
+                          <span className="text-xs font-mono font-bold text-slate-900">
                             #{getCustomerOrderNumber(lastPlacedOrder)}
                           </span>
-                          <span className="text-[12px] text-stone-400">
+                          <span className="text-[12px] text-slate-400">
                             &bull; {formatDate(lastPlacedOrder.createdAt)}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-stone-900 mt-1">
+                        <h3 className="text-base font-bold text-slate-900 mt-1">
                           {lastPlacedOrder.items?.[0]?.brandName || 'Custom'} &bull; {lastPlacedOrder.items?.[0]?.name || 'Hang Tags & Labels'}
                         </h3>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">
-                          Quantity: <span className="font-semibold text-stone-800 font-mono">{(lastPlacedOrder.items?.[0]?.quantity || 1000).toLocaleString('en-IN')} pcs</span> &bull; Value: <span className="font-semibold text-stone-900 font-mono">{formatCurrency(lastPlacedOrder.total)}</span>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          Quantity: <span className="font-semibold text-slate-800 font-mono">{(lastPlacedOrder.items?.[0]?.quantity || 1000).toLocaleString('en-IN')} pcs</span> &bull; Value: <span className="font-semibold text-slate-900 font-mono">{formatCurrency(lastPlacedOrder.total)}</span>
                         </p>
                       </div>
                     </div>
@@ -913,7 +912,7 @@ function DashboardV18({
                       <button
                         type="button"
                         onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                        className="bg-stone-900 hover:bg-black text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
+                        className="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
                       >
                         <span>Track Order</span>
                         <span>&rarr;</span>
@@ -923,18 +922,18 @@ function DashboardV18({
                 ) : (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-4">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-2xl bg-stone-100 flex items-center justify-center text-lg">
+                      <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-lg">
                         🏷️
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-stone-900">No orders placed yet</h4>
-                        <p className="text-xs text-stone-500">Configure your first bespoke hang tag or label manufacturing batch.</p>
+                        <h4 className="text-sm font-bold text-slate-900">No orders placed yet</h4>
+                        <p className="text-xs text-slate-500">Configure your first bespoke hang tag or label manufacturing batch.</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigateTab && onNavigateTab('place_order')}
-                      className="bg-stone-900 hover:bg-black text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs cursor-pointer"
+                      className="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs cursor-pointer"
                     >
                       + Book First Order
                     </button>
@@ -957,15 +956,15 @@ function DashboardV18({
                           <span className="text-[12px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md font-mono">
                             Action Required &bull; Review Needed
                           </span>
-                          <span className="text-xs font-mono font-bold text-stone-900">
+                          <span className="text-xs font-mono font-bold text-slate-900">
                             #{getCustomerOrderNumber(pendingReviewOrder)}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-stone-900 mt-1">
+                        <h3 className="text-base font-bold text-slate-900 mt-1">
                           {pendingReviewOrder.items?.[0]?.brandName || 'Custom'} &bull; {pendingReviewOrder.items?.[0]?.name || 'Manufacturing Proof'}
                         </h3>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">
-                          Order awaiting client design and commercial confirmation before print plate allocation. Value: <span className="font-semibold text-stone-900 font-mono">{formatCurrency(pendingReviewOrder.total)}</span>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          Order awaiting client design and commercial confirmation before print plate allocation. Value: <span className="font-semibold text-slate-900 font-mono">{formatCurrency(pendingReviewOrder.total)}</span>
                         </p>
                       </div>
                     </div>
@@ -974,7 +973,7 @@ function DashboardV18({
                       <button
                         type="button"
                         onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                        className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
+                        className="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
                       >
                         <span>Review &amp; Confirm</span>
                         <span>&rarr;</span>
@@ -988,14 +987,14 @@ function DashboardV18({
                         ✓
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-stone-900">All caught up!</h4>
-                        <p className="text-xs text-stone-500">All manufacturing orders are confirmed and progressing smoothly on schedule.</p>
+                        <h4 className="text-sm font-bold text-slate-900">All caught up!</h4>
+                        <p className="text-xs text-slate-500">All manufacturing orders are confirmed and progressing smoothly on schedule.</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                      className="bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
                     >
                       View Order Register
                     </button>
@@ -1018,18 +1017,18 @@ function DashboardV18({
                           <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
                             Latest Tax Invoice
                           </span>
-                          <span className="text-xs font-mono font-bold text-stone-900">
+                          <span className="text-xs font-mono font-bold text-slate-900">
                             #{lastGeneratedBill.id}
                           </span>
-                          <span className="text-[12px] text-stone-400">
+                          <span className="text-[12px] text-slate-400">
                             &bull; Issued {formatDate(lastGeneratedBill.issueDate || lastGeneratedBill.createdAt)}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-stone-900 mt-1">
+                        <h3 className="text-base font-bold text-slate-900 mt-1">
                           Commercial Bill for Order #{getCustomerOrderNumber(lastGeneratedBill.orderId) || 'Bespoke Run'}
                         </h3>
-                        <p className="text-xs text-stone-500 font-medium mt-0.5">
-                          Bill Total: <span className="font-semibold text-stone-900 font-mono">{formatCurrency(lastGeneratedBill.total)}</span> &bull; Outstanding Balance: <span className="font-semibold text-rose-700 font-mono">{formatCurrency(lastGeneratedBill.balanceDue || 0)}</span>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          Bill Total: <span className="font-semibold text-slate-900 font-mono">{formatCurrency(lastGeneratedBill.total)}</span> &bull; Outstanding Balance: <span className="font-semibold text-rose-700 font-mono">{formatCurrency(lastGeneratedBill.balanceDue || 0)}</span>
                         </p>
                       </div>
                     </div>
@@ -1038,7 +1037,7 @@ function DashboardV18({
                       <button
                         type="button"
                         onClick={() => handleOpenInvoiceModal(lastGeneratedBill)}
-                        className="bg-stone-900 hover:bg-black text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
+                        className="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center space-x-1"
                       >
                         <span>View Printable Bill</span>
                         <span>&rarr;</span>
@@ -1057,18 +1056,18 @@ function DashboardV18({
                 ) : (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-4">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-2xl bg-stone-100 flex items-center justify-center text-lg">
+                      <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-lg">
                         📄
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-stone-900">No bills generated yet</h4>
-                        <p className="text-xs text-stone-500">Commercial tax invoices are automatically issued upon order approval.</p>
+                        <h4 className="text-sm font-bold text-slate-900">No bills generated yet</h4>
+                        <p className="text-xs text-slate-500">Commercial tax invoices are automatically issued upon order approval.</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigateTab && onNavigateTab('invoice_list')}
-                      className="bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
                     >
                       View Billing Ledger
                     </button>
@@ -1080,14 +1079,14 @@ function DashboardV18({
           </div>
 
           {/* Bottom Glance Dots (Samsung One UI Touch) */}
-          <div className="flex items-center justify-center space-x-1.5 pt-4 mt-2 border-t border-stone-100/80">
+          <div className="flex items-center justify-center space-x-1.5 pt-4 mt-2 border-t border-slate-100/80">
             {['last_order', 'pending_review', 'last_bill'].map(tabKey => (
               <button
                 key={tabKey}
                 type="button"
                 onClick={() => setNowBarTab(tabKey)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  nowBarTab === tabKey ? 'w-6 bg-stone-900' : 'w-2 bg-stone-300 hover:bg-stone-400'
+                  nowBarTab === tabKey ? 'w-6 bg-brand-700' : 'w-2 bg-slate-300 hover:bg-slate-400'
                 }`}
                 title={`Switch to ${tabKey.replace('_', ' ')}`}
               />
@@ -1104,36 +1103,36 @@ function DashboardV18({
           {/* Card 1: Total Orders (with Pending and Delivered written below) */}
           <div 
             onClick={() => onNavigateTab && onNavigateTab('order_register')}
-            className="bg-white rounded-3xl p-6 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:border-stone-400/80 hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between"
+            className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:border-slate-400/80 hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm font-bold">
+                  <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-sm font-bold">
                     📦
                   </div>
-                  <span className="text-[12px] font-bold uppercase tracking-wider text-stone-400">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
                     Total Orders
                   </span>
                 </div>
-                <span className="text-xs text-stone-400 group-hover:text-stone-800 font-semibold transition-colors">
+                <span className="text-xs text-slate-400 group-hover:text-slate-800 font-semibold transition-colors">
                   View Register &rarr;
                 </span>
               </div>
 
               {/* Large Metric */}
               <div className="mt-3">
-                <div className="text-4xl font-extrabold font-mono text-stone-900">
+                <div className="text-4xl font-extrabold font-mono text-slate-900">
                   {totalOrders}
                 </div>
-                <p className="text-xs text-stone-500 font-medium mt-0.5">
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
                   Total manufacturing runs booked with uBMS
                 </p>
               </div>
             </div>
 
             {/* Written below in card: Pending and Delivered */}
-            <div className="mt-5 pt-4 border-t border-stone-100 space-y-3">
+            <div className="mt-5 pt-4 border-t border-slate-100 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 {/* Pending */}
                 <div className="bg-amber-50/70 border border-amber-200/60 rounded-2xl p-3">
@@ -1165,14 +1164,14 @@ function DashboardV18({
               </div>
 
               {/* Segmented visual progress bar */}
-              <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden flex">
+              <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden flex">
                 <div 
                   className="bg-emerald-500 h-full transition-all" 
                   style={{ width: `${totalOrders > 0 ? (deliveredOrders / totalOrders) * 100 : 0}%` }} 
                   title={`Delivered: ${deliveredOrders}`}
                 />
                 <div 
-                  className="bg-sky-500 h-full transition-all" 
+                  className="bg-brand-500 h-full transition-all" 
                   style={{ width: `${totalOrders > 0 ? (inProductionOrders / totalOrders) * 100 : 0}%` }} 
                   title={`In Production: ${inProductionOrders}`}
                 />
@@ -1188,20 +1187,20 @@ function DashboardV18({
           {/* Card 2: Outstanding Card */}
           <div 
             onClick={() => onNavigateTab && onNavigateTab('outstanding_ledger')}
-            className="bg-[#415b4e] rounded-3xl p-6 text-white shadow-[0_6px_25px_rgba(65,91,78,0.25)] hover:shadow-[0_8px_30px_rgba(65,91,78,0.35)] hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between"
+            className="bg-brand-800 rounded-3xl p-6 text-white shadow-[0_6px_25px_rgba(30,64,175,0.25)] hover:shadow-[0_8px_30px_rgba(30,64,175,0.35)] hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#4d6a5c] text-emerald-100 flex items-center justify-center text-sm font-bold">
+                  <div className="w-8 h-8 rounded-xl bg-brand-700 text-brand-100 flex items-center justify-center text-sm font-bold">
                     💰
                   </div>
-                  <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-200">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-brand-200">
                     Outstanding Dues
                   </span>
                 </div>
-                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#4e6b5d] text-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-brand-700 text-brand-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-300 animate-pulse" />
                   <span>Live Ledger</span>
                 </span>
               </div>
@@ -1211,20 +1210,20 @@ function DashboardV18({
                 <div className="text-4xl font-extrabold font-mono text-white">
                   {formatCurrency(outstandingAmount)}
                 </div>
-                <p className="text-xs text-emerald-100/80 font-medium mt-0.5">
+                <p className="text-xs text-brand-100/80 font-medium mt-0.5">
                   Total unsettled balance across active accounts
                 </p>
               </div>
             </div>
 
             {/* Written below in card: Unsettled bills breakdown & terms */}
-            <div className="mt-5 pt-4 border-t border-[#4d6a5c] space-y-3">
-              <div className="flex items-center justify-between text-xs text-emerald-100 font-medium">
+            <div className="mt-5 pt-4 border-t border-brand-700 space-y-3">
+              <div className="flex items-center justify-between text-xs text-brand-100 font-medium">
                 <div className="flex items-center space-x-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-300" />
+                  <span className="w-2 h-2 rounded-full bg-brand-300" />
                   <span>{unsettledInvoices.length} Unsettled Invoices</span>
                 </div>
-                <span className="text-emerald-200/80 text-[12px]">
+                <span className="text-brand-200/80 text-[12px]">
                   Standard 15-day cycle
                 </span>
               </div>
@@ -1236,7 +1235,7 @@ function DashboardV18({
                     e.stopPropagation();
                     if (onNavigateTab) onNavigateTab('outstanding_ledger');
                   }}
-                  className="w-full py-2.5 rounded-2xl bg-white text-stone-900 hover:bg-stone-100 text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
+                  className="w-full py-2.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
                 >
                   View Outstanding Ledger &rarr;
                 </button>
@@ -1252,19 +1251,19 @@ function DashboardV18({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
           
           {/* Column 1: Recent Orders */}
-          <div className="bg-white rounded-3xl p-6 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col justify-between">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
-                  <h3 className="text-base font-bold text-stone-900">Recent Orders</h3>
-                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
+                  <h3 className="text-base font-bold text-slate-900">Recent Orders</h3>
+                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">
                     {orders.length}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                  className="text-xs font-semibold text-stone-600 hover:text-stone-900 cursor-pointer flex items-center space-x-1"
+                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer flex items-center space-x-1"
                 >
                   <span>View Register</span>
                   <span>&rarr;</span>
@@ -1272,33 +1271,33 @@ function DashboardV18({
               </div>
 
               {/* Order List */}
-              <div className="divide-y divide-stone-50 py-1">
+              <div className="divide-y divide-slate-50 py-1">
                 {orders.length > 0 ? (
                   orders.slice(0, 4).map(ord => (
                     <div 
                       key={ord.id}
                       onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                      className="py-3 flex items-center justify-between hover:bg-stone-50/80 px-2 rounded-2xl transition-colors cursor-pointer group"
+                      className="py-3 flex items-center justify-between hover:bg-slate-50/80 px-2 rounded-2xl transition-colors cursor-pointer group"
                     >
                       <div className="min-w-0 pr-3">
                         <div className="flex items-center space-x-2">
-                          <span className="text-xs font-bold font-mono text-stone-900">
+                          <span className="text-xs font-bold font-mono text-slate-900">
                             #{getCustomerOrderNumber(ord)}
                           </span>
-                          <span className="text-[12px] text-stone-400">
+                          <span className="text-[12px] text-slate-400">
                             &bull; {formatDate(ord.createdAt)}
                           </span>
                         </div>
-                        <div className="text-xs font-semibold text-stone-700 truncate mt-0.5">
+                        <div className="text-xs font-semibold text-slate-700 truncate mt-0.5">
                           {ord.items?.[0]?.brandName || 'Custom Brand'} &bull; {ord.items?.[0]?.name || 'Hang Tags & Labels'}
                         </div>
-                        <div className="text-[12px] text-stone-400 font-mono">
+                        <div className="text-[12px] text-slate-400 font-mono">
                           {(ord.items?.[0]?.quantity || 1000).toLocaleString('en-IN')} pcs
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className="text-xs font-mono font-bold text-stone-900">
+                        <div className="text-xs font-mono font-bold text-slate-900">
                           {formatCurrency(ord.total)}
                         </div>
                         <span className={`inline-block mt-1 text-[12px] font-bold px-2 py-0.5 rounded-md ${window.uBMS.orderStageTone(ord)}`}>
@@ -1309,11 +1308,11 @@ function DashboardV18({
                   ))
                 ) : (
                   <div className="py-10 text-center">
-                    <p className="text-xs text-stone-400 font-medium">No manufacturing orders placed yet</p>
+                    <p className="text-xs text-slate-400 font-medium">No manufacturing orders placed yet</p>
                     <button
                       type="button"
                       onClick={() => onNavigateTab && onNavigateTab('place_order')}
-                      className="mt-3 text-xs bg-stone-900 hover:bg-black text-white px-4 py-2 rounded-xl font-semibold shadow-xs cursor-pointer"
+                      className="mt-3 text-xs bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 rounded-xl font-semibold shadow-xs cursor-pointer"
                     >
                       + Place Your First Order
                     </button>
@@ -1322,11 +1321,11 @@ function DashboardV18({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-stone-100">
+            <div className="pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => onNavigateTab && onNavigateTab('order_register')}
-                className="w-full text-center text-xs text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
+                className="w-full text-center text-xs text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
               >
                 Inspect all past &amp; active production jobs &rarr;
               </button>
@@ -1334,19 +1333,19 @@ function DashboardV18({
           </div>
 
           {/* Column 2: Recent Bills */}
-          <div className="bg-white rounded-3xl p-6 border border-stone-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col justify-between">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
-                  <h3 className="text-base font-bold text-stone-900">Recent Bills</h3>
-                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
+                  <h3 className="text-base font-bold text-slate-900">Recent Bills</h3>
+                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">
                     {invoiceList.length}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigateTab && onNavigateTab('invoice_list')}
-                  className="text-xs font-semibold text-stone-600 hover:text-stone-900 cursor-pointer flex items-center space-x-1"
+                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer flex items-center space-x-1"
                 >
                   <span>View Invoices</span>
                   <span>&rarr;</span>
@@ -1354,33 +1353,33 @@ function DashboardV18({
               </div>
 
               {/* Bills List */}
-              <div className="divide-y divide-stone-50 py-1">
+              <div className="divide-y divide-slate-50 py-1">
                 {invoiceList.length > 0 ? (
                   invoiceList.slice(0, 4).map(inv => (
                     <div 
                       key={inv.id}
-                      className="py-3 flex items-center justify-between hover:bg-stone-50/80 px-2 rounded-2xl transition-colors group"
+                      className="py-3 flex items-center justify-between hover:bg-slate-50/80 px-2 rounded-2xl transition-colors group"
                     >
                       <div className="min-w-0 pr-3">
                         <div className="flex items-center space-x-2">
-                          <span className="text-xs font-bold font-mono text-stone-900">
+                          <span className="text-xs font-bold font-mono text-slate-900">
                             #{inv.id}
                           </span>
-                          <span className="text-[12px] text-stone-400">
+                          <span className="text-[12px] text-slate-400">
                             &bull; {formatDate(inv.issueDate || inv.createdAt)}
                           </span>
                         </div>
-                        <div className="text-xs font-semibold text-stone-700 truncate mt-0.5">
+                        <div className="text-xs font-semibold text-slate-700 truncate mt-0.5">
                           Order Ref: #{getCustomerOrderNumber(inv.orderId) || 'Direct Run'}
                         </div>
-                        <div className="text-[12px] text-stone-400 font-mono">
+                        <div className="text-[12px] text-slate-400 font-mono">
                           Due: {formatDate(inv.dueDate || inv.expectedDelivery)}
                         </div>
                       </div>
 
                       <div className="text-right shrink-0 flex items-center space-x-3">
                         <div>
-                          <div className="text-xs font-mono font-bold text-stone-900">
+                          <div className="text-xs font-mono font-bold text-slate-900">
                             {formatCurrency(inv.total)}
                           </div>
                           <span className={`inline-block mt-0.5 text-[12px] font-bold px-2 py-0.5 rounded-md ${
@@ -1395,7 +1394,7 @@ function DashboardV18({
                         <button
                           type="button"
                           onClick={() => handleOpenInvoiceModal(inv)}
-                          className="bg-stone-900 hover:bg-black text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                          className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                         >
                           View Bill
                         </button>
@@ -1404,18 +1403,18 @@ function DashboardV18({
                   ))
                 ) : (
                   <div className="py-10 text-center">
-                    <p className="text-xs text-stone-400 font-medium">No billing invoices issued yet</p>
-                    <p className="text-[12px] text-stone-400 mt-1">Invoices appear here once orders are confirmed.</p>
+                    <p className="text-xs text-slate-400 font-medium">No billing invoices issued yet</p>
+                    <p className="text-[12px] text-slate-400 mt-1">Invoices appear here once orders are confirmed.</p>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="pt-3 border-t border-stone-100">
+            <div className="pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => onNavigateTab && onNavigateTab('outstanding_ledger')}
-                className="w-full text-center text-xs text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
+                className="w-full text-center text-xs text-slate-500 hover:text-slate-900 font-medium cursor-pointer"
               >
                 View full customer ledger &amp; tax statements &rarr;
               </button>
@@ -1431,10 +1430,10 @@ function DashboardV18({
           <button
             type="button"
             onClick={() => setIsSageOpen(prev => !prev)}
-            className="flex items-center space-x-2.5 bg-[#18181b] hover:bg-black text-white px-4 py-2.5 rounded-full shadow-2xl border border-stone-700/60 cursor-pointer hover:scale-105 active:scale-95 transition-all group"
+            className="flex items-center space-x-2.5 bg-brand-700 hover:bg-brand-800 text-white px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700/60 cursor-pointer hover:scale-105 active:scale-95 transition-all group"
             title="Ask uBMS AI Assistant"
           >
-            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center">
+            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center">
               <div className="flex space-x-0.5">
                 <span className="w-0.5 h-1.5 bg-white rounded-full sage-eye-blink" />
                 <span className="w-0.5 h-1.5 bg-white rounded-full sage-eye-blink" />
@@ -1451,32 +1450,32 @@ function DashboardV18({
           <div className="fixed inset-y-0 right-0 z-50 flex items-stretch">
             <div 
               onClick={() => setIsSageOpen(false)}
-              className="fixed inset-0 bg-stone-900/20 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 bg-slate-900/20 backdrop-blur-xs transition-opacity"
             />
 
-            <div className="relative w-full max-w-[420px] bg-white border-l border-stone-200/90 shadow-2xl flex flex-col justify-between p-6 z-10 animate-fade-in">
+            <div className="relative w-full max-w-[420px] bg-white border-l border-slate-200/90 shadow-2xl flex flex-col justify-between p-6 z-10 animate-fade-in">
               {/* Header */}
-              <div className="flex items-center justify-between pb-4 border-b border-stone-100">
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center">
                     <div className="flex space-x-0.5">
                       <span className="w-0.5 h-2 bg-white rounded-full sage-eye-blink" />
                       <span className="w-0.5 h-2 bg-white rounded-full sage-eye-blink" />
                     </div>
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-stone-900 leading-none">uBMS Assistant</h3>
-                    <p className="text-[12px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
+                    <h3 className="text-sm font-bold text-slate-900 leading-none">uBMS Assistant</h3>
+                    <p className="text-[12px] text-slate-400 font-medium mt-1 flex items-center space-x-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       <span>Live Client Assistant</span>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-1.5 text-stone-400">
+                <div className="flex items-center space-x-1.5 text-slate-400">
                   <button 
                     onClick={() => setIsSageOpen(false)}
-                    className="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-xs font-bold text-stone-700 transition-colors"
+                    className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-700 transition-colors"
                   >
                     ✕
                   </button>
@@ -1486,14 +1485,14 @@ function DashboardV18({
               {/* Content & Suggestions */}
               <div className="flex-1 overflow-y-auto py-5 space-y-4">
                 <div className="flex flex-col items-center text-center pt-2 pb-4">
-                  <div className="w-18 h-18 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center shadow-xl mb-3">
+                  <div className="w-18 h-18 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center shadow-xl mb-3">
                     <div className="flex items-center space-x-1.5">
                       <span className="w-1.5 h-4 bg-white rounded-full sage-eye-blink" />
                       <span className="w-1.5 h-4 bg-white rounded-full sage-eye-blink" />
                     </div>
                   </div>
-                  <h4 className="text-base font-bold text-stone-900">How can I assist your operations?</h4>
-                  <p className="text-xs text-stone-500 max-w-xs mt-1">
+                  <h4 className="text-base font-bold text-slate-900">How can I assist your operations?</h4>
+                  <p className="text-xs text-slate-500 max-w-xs mt-1">
                     Ask about order statuses, outstanding balances, or recent bills generated.
                   </p>
                 </div>
@@ -1509,7 +1508,7 @@ function DashboardV18({
                       key={idx}
                       type="button"
                       onClick={() => handleSageAsk(chip.text)}
-                      className="p-2.5 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-left text-[12px] font-medium text-stone-700 transition-all cursor-pointer flex items-center space-x-2"
+                      className="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-left text-[12px] font-medium text-slate-700 transition-all cursor-pointer flex items-center space-x-2"
                     >
                       <span>{chip.icon}</span>
                       <span className="truncate">{chip.text}</span>
@@ -1526,8 +1525,8 @@ function DashboardV18({
                     >
                       <div className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed ${
                         msg.sender === 'user'
-                          ? 'bg-[#18181b] text-white font-medium shadow-xs'
-                          : 'bg-stone-100 text-stone-800 border border-stone-200/60 shadow-2xs'
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-medium shadow-xs'
+                          : 'bg-slate-100 text-slate-800 border border-slate-200/60 shadow-2xs'
                       }`}>
                         {msg.text}
                       </div>
@@ -1537,24 +1536,24 @@ function DashboardV18({
               </div>
 
               {/* Input Form */}
-              <div className="pt-3 border-t border-stone-100">
+              <div className="pt-3 border-t border-slate-100">
                 <form 
                   onSubmit={(e) => {
                     e.preventDefault();
                     handleSageAsk();
                   }}
-                  className="flex items-center bg-stone-100 rounded-full pl-4 pr-1.5 py-1.5"
+                  className="flex items-center bg-slate-100 rounded-full pl-4 pr-1.5 py-1.5"
                 >
                   <input
                     type="text"
                     value={sageQuery}
                     onChange={(e) => setSageQuery(e.target.value)}
                     placeholder="Ask about orders, dues, bills..."
-                    className="bg-transparent border-none text-xs text-stone-900 placeholder-stone-400 flex-1 outline-hidden"
+                    className="bg-transparent border-none text-xs text-slate-900 placeholder-slate-400 flex-1 outline-hidden"
                   />
                   <button
                     type="submit"
-                    className="w-7 h-7 rounded-full bg-stone-800 hover:bg-black text-white flex items-center justify-center text-xs font-bold cursor-pointer transition-all shrink-0"
+                    className="w-7 h-7 rounded-xl bg-brand-700 hover:bg-brand-800 text-white flex items-center justify-center text-xs font-bold cursor-pointer transition-all shrink-0"
                   >
                     ↑
                   </button>
@@ -1572,12 +1571,12 @@ function DashboardV18({
   // VIEW: ADMIN PORTAL DASHBOARD (PRESERVED FOR ENTERPRISE STAFF)
   // ---------------------------------------------------------------------------
   return (
-    <div className="relative min-h-[calc(100vh-6rem)] w-full text-stone-800 pb-16 font-sans">
+    <div className="relative min-h-[calc(100vh-6rem)] w-full text-slate-800 pb-16 font-sans">
       
       {/* TOP HEADER BAR */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 pt-1">
         <div className="flex items-center space-x-3.5">
-          <div className="w-9 h-9 flex items-center justify-center text-stone-800 shrink-0">
+          <div className="w-9 h-9 flex items-center justify-center text-slate-800 shrink-0">
             <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="12" cy="12" r="2.2" />
               <path d="M12 2.5 C12.6 2.5, 13 3, 13 3.6 L13 6.5 C13 7.1, 12.6 7.5, 12 7.5 C11.4 7.5, 11 7.1, 11 6.5 L11 3.6 C11 3, 11.4 2.5, 12 2.5 Z" />
@@ -1591,10 +1590,10 @@ function DashboardV18({
             </svg>
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Welcome, {persona?.name || 'Administrator'}!
             </h1>
-            <p className="text-xs text-stone-500 font-medium">
+            <p className="text-xs text-slate-500 font-medium">
               Enterprise Operations &amp; Production Management
             </p>
           </div>
@@ -1603,12 +1602,12 @@ function DashboardV18({
         <div className="flex items-center space-x-2.5">
           <div 
             onClick={() => setIsSageOpen(true)}
-            className="flex items-center bg-white border border-stone-200/80 rounded-full pl-4 pr-1 py-1 shadow-xs hover:border-stone-400 transition-all cursor-pointer group"
+            className="flex items-center bg-white border border-slate-200/80 rounded-full pl-4 pr-1 py-1 shadow-xs hover:border-slate-400 transition-all cursor-pointer group"
           >
-            <span className="text-xs text-stone-400 group-hover:text-stone-600 pr-3 font-normal">
+            <span className="text-xs text-slate-400 group-hover:text-slate-600 pr-3 font-normal">
               Search orders, invoices...
             </span>
-            <div className="w-7 h-7 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center">
+            <div className="w-7 h-7 rounded-full bg-brand-700 text-white flex items-center justify-center">
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -1619,7 +1618,7 @@ function DashboardV18({
           <button
             type="button"
             onClick={() => onNavigateTab && onNavigateTab('place_order')}
-            className="inline-flex items-center space-x-1.5 bg-stone-900 hover:bg-black text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xs cursor-pointer transition-all"
+            className="inline-flex items-center space-x-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs cursor-pointer transition-all"
           >
             <span>+</span>
             <span>New Order</span>
@@ -1631,62 +1630,62 @@ function DashboardV18({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div 
           onClick={() => onNavigateTab && onNavigateTab('all_orders')}
-          className="bg-white rounded-3xl p-5 border border-stone-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
+          className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
         >
           <div>
-            <p className="text-xs text-stone-500 font-medium">Orders Placed</p>
-            <h3 className="text-2xl font-bold font-mono text-stone-900 mt-1">{totalOrders}</h3>
-            <p className="text-[12px] text-stone-400 mt-0.5">{inProductionOrders} in production</p>
+            <p className="text-xs text-slate-500 font-medium">Orders Placed</p>
+            <h3 className="text-2xl font-bold font-mono text-slate-900 mt-1">{totalOrders}</h3>
+            <p className="text-[12px] text-slate-400 mt-0.5">{inProductionOrders} in production</p>
           </div>
           <div className="flex items-end space-x-1.5 h-10">
-            <span className="w-1.5 bg-stone-800 rounded-full h-4" />
-            <span className="w-1.5 bg-stone-800 rounded-full h-7" />
-            <span className="w-1.5 bg-stone-800 rounded-full h-10" />
-            <span className="w-1.5 bg-stone-800 rounded-full h-5" />
-            <span className="w-1.5 bg-stone-800 rounded-full h-8" />
+            <span className="w-1.5 bg-brand-700 rounded-full h-4" />
+            <span className="w-1.5 bg-brand-700 rounded-full h-7" />
+            <span className="w-1.5 bg-brand-700 rounded-full h-10" />
+            <span className="w-1.5 bg-brand-700 rounded-full h-5" />
+            <span className="w-1.5 bg-brand-700 rounded-full h-8" />
           </div>
         </div>
 
         <div 
           onClick={() => onNavigateTab && onNavigateTab('all_orders')}
-          className="bg-white rounded-3xl p-5 border border-stone-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
+          className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
         >
           <div>
-            <p className="text-xs text-stone-500 font-medium">Client Accounts</p>
-            <h3 className="text-2xl font-bold font-mono text-stone-900 mt-0.5">{totalCustomers}</h3>
-            <p className="text-[12px] text-stone-400">Registered brands</p>
+            <p className="text-xs text-slate-500 font-medium">Client Accounts</p>
+            <h3 className="text-2xl font-bold font-mono text-slate-900 mt-0.5">{totalCustomers}</h3>
+            <p className="text-[12px] text-slate-400">Registered brands</p>
           </div>
-          <svg className="w-16 h-8 text-stone-700" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className="w-16 h-8 text-slate-700" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M0,25 Q20,10 40,25 T80,12" />
           </svg>
         </div>
 
         <div 
           onClick={() => onNavigateTab && onNavigateTab('invoice_list')}
-          className="bg-white rounded-3xl p-5 border border-stone-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
+          className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
         >
           <div>
-            <p className="text-xs text-stone-500 font-medium">Order Revenue</p>
-            <h3 className="text-2xl font-bold font-mono text-stone-900 mt-0.5">{formatCurrency(totalRevenue)}</h3>
-            <p className="text-[12px] text-stone-400">Booked value</p>
+            <p className="text-xs text-slate-500 font-medium">Order Revenue</p>
+            <h3 className="text-2xl font-bold font-mono text-slate-900 mt-0.5">{formatCurrency(totalRevenue)}</h3>
+            <p className="text-[12px] text-slate-400">Booked value</p>
           </div>
-          <div className="w-10 h-10 rounded-2xl bg-[#f7eedf] flex items-center justify-center text-[#8d693f]">
+          <div className="w-10 h-10 rounded-2xl bg-brand-50 flex items-center justify-center text-brand-700">
             ₹
           </div>
         </div>
 
         <div 
           onClick={() => onNavigateTab && onNavigateTab('outstanding_ledger')}
-          className="bg-[#415b4e] rounded-3xl p-5 text-white shadow-[0_6px_25px_rgba(65,91,78,0.25)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
+          className="bg-brand-800 rounded-3xl p-5 text-white shadow-[0_6px_25px_rgba(30,64,175,0.25)] flex items-center justify-between hover:-translate-y-1 transition-all cursor-pointer"
         >
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-xs font-semibold text-emerald-100">Live Ledger</span>
+              <span className="text-xs font-semibold text-brand-100">Live Ledger</span>
             </div>
             <h3 className="text-2xl font-bold font-mono text-white mt-1">{formatCurrency(outstandingAmount)}</h3>
-            <p className="text-[12px] text-emerald-100/70 mt-0.5 font-medium">Unsettled Balance</p>
+            <p className="text-[12px] text-brand-100/70 mt-0.5 font-medium">Unsettled Balance</p>
           </div>
-          <svg className="w-20 h-10 text-emerald-200" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <svg className="w-20 h-10 text-brand-200" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M0,28 Q15,5 30,22 T60,10 T80,24" />
           </svg>
         </div>
@@ -1694,12 +1693,12 @@ function DashboardV18({
 
       {/* ADMIN RECENT ACTIVITY */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5">
-        <div className="bg-white rounded-3xl p-6 border border-stone-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-            <h3 className="text-base font-bold text-stone-900">Recent Manufacturing Orders</h3>
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="text-base font-bold text-slate-900">Recent Manufacturing Orders</h3>
             <button
               onClick={() => onNavigateTab && onNavigateTab('all_orders')}
-              className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
             >
               All Orders &rarr;
             </button>
@@ -1709,27 +1708,27 @@ function DashboardV18({
               orders.slice(0, 4).map(ord => (
                 <div key={ord.id} className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-stone-900 font-mono">#{ord.id}</div>
-                    <div className="text-xs text-stone-500">{ord.customerCompany || ord.customerName}</div>
+                    <div className="text-xs font-bold text-slate-900 font-mono">#{ord.id}</div>
+                    <div className="text-xs text-slate-500">{ord.customerCompany || ord.customerName}</div>
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-mono font-bold">{formatCurrency(ord.total)}</div>
-                    <span className="text-[12px] font-semibold text-stone-500">{window.uBMS.orderStageLabel(ord)}</span>
+                    <span className="text-[12px] font-semibold text-slate-500">{window.uBMS.orderStageLabel(ord)}</span>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-xs text-stone-400 py-4 text-center">No orders currently active</div>
+              <div className="text-xs text-slate-400 py-4 text-center">No orders currently active</div>
             )}
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-stone-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-            <h3 className="text-base font-bold text-stone-900">Recent Invoices</h3>
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/70 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="text-base font-bold text-slate-900">Recent Invoices</h3>
             <button
               onClick={() => onNavigateTab && onNavigateTab('invoice_list')}
-              className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
             >
               All Invoices &rarr;
             </button>
@@ -1739,17 +1738,17 @@ function DashboardV18({
               invoiceList.slice(0, 4).map(inv => (
                 <div key={inv.id} className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-stone-900 font-mono">#{inv.id}</div>
-                    <div className="text-xs text-stone-500">Order: #{inv.orderId}</div>
+                    <div className="text-xs font-bold text-slate-900 font-mono">#{inv.id}</div>
+                    <div className="text-xs text-slate-500">Order: #{inv.orderId}</div>
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-mono font-bold">{formatCurrency(inv.total)}</div>
-                    <span className="text-[12px] font-semibold text-stone-500">{window.uBMS.invoiceStatusLabel(inv)}</span>
+                    <span className="text-[12px] font-semibold text-slate-500">{window.uBMS.invoiceStatusLabel(inv)}</span>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-xs text-stone-400 py-4 text-center">No invoices generated yet</div>
+              <div className="text-xs text-slate-400 py-4 text-center">No invoices generated yet</div>
             )}
           </div>
         </div>
@@ -1760,9 +1759,9 @@ function DashboardV18({
         <button
           type="button"
           onClick={() => setIsSageOpen(prev => !prev)}
-          className="flex items-center space-x-2.5 bg-[#18181b] hover:bg-black text-white px-4 py-2.5 rounded-full shadow-2xl border border-stone-700/60 cursor-pointer hover:scale-105 active:scale-95 transition-all group"
+          className="flex items-center space-x-2.5 bg-brand-700 hover:bg-brand-800 text-white px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700/60 cursor-pointer hover:scale-105 active:scale-95 transition-all group"
         >
-          <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center">
+          <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center">
             <div className="flex space-x-0.5">
               <span className="w-0.5 h-1.5 bg-white rounded-full sage-eye-blink" />
               <span className="w-0.5 h-1.5 bg-white rounded-full sage-eye-blink" />
@@ -1777,31 +1776,31 @@ function DashboardV18({
         <div className="fixed inset-y-0 right-0 z-50 flex items-stretch">
           <div 
             onClick={() => setIsSageOpen(false)}
-            className="fixed inset-0 bg-stone-900/20 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/20 backdrop-blur-xs transition-opacity"
           />
 
-          <div className="relative w-full max-w-[420px] bg-white border-l border-stone-200/90 shadow-2xl flex flex-col justify-between p-6 z-10 animate-fade-in">
-            <div className="flex items-center justify-between pb-4 border-b border-stone-100">
+          <div className="relative w-full max-w-[420px] bg-white border-l border-slate-200/90 shadow-2xl flex flex-col justify-between p-6 z-10 animate-fade-in">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center space-x-2.5">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center">
                   <div className="flex space-x-0.5">
                     <span className="w-0.5 h-2 bg-white rounded-full sage-eye-blink" />
                     <span className="w-0.5 h-2 bg-white rounded-full sage-eye-blink" />
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-stone-900 leading-none">uBMS Assistant</h3>
-                  <p className="text-[12px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
+                  <h3 className="text-sm font-bold text-slate-900 leading-none">uBMS Assistant</h3>
+                  <p className="text-[12px] text-slate-400 font-medium mt-1 flex items-center space-x-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     <span>Real-time local numbers</span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center space-x-1.5 text-stone-400">
+              <div className="flex items-center space-x-1.5 text-slate-400">
                 <button 
                   onClick={() => setIsSageOpen(false)}
-                  className="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-xs font-bold text-stone-700 transition-colors"
+                  className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-700 transition-colors"
                 >
                   ✕
                 </button>
@@ -1810,14 +1809,14 @@ function DashboardV18({
 
             <div className="flex-1 overflow-y-auto py-5 space-y-4">
               <div className="flex flex-col items-center text-center pt-2 pb-4">
-                <div className="w-18 h-18 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 sage-orb-glow flex items-center justify-center shadow-xl mb-3">
+                <div className="w-18 h-18 rounded-full bg-gradient-to-tr from-brand-500 via-brand-500 to-brand-500 sage-orb-glow flex items-center justify-center shadow-xl mb-3">
                   <div className="flex items-center space-x-1.5">
                     <span className="w-1.5 h-4 bg-white rounded-full sage-eye-blink" />
                     <span className="w-1.5 h-4 bg-white rounded-full sage-eye-blink" />
                   </div>
                 </div>
-                <h4 className="text-base font-bold text-stone-900">How can I assist your operations?</h4>
-                <p className="text-xs text-stone-500 max-w-xs mt-1">
+                <h4 className="text-base font-bold text-slate-900">How can I assist your operations?</h4>
+                <p className="text-xs text-slate-500 max-w-xs mt-1">
                   Query order statuses, outstanding balances, and production fulfillment.
                 </p>
               </div>
@@ -1830,8 +1829,8 @@ function DashboardV18({
                   >
                     <div className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed ${
                       msg.sender === 'user'
-                        ? 'bg-[#18181b] text-white font-medium shadow-xs'
-                        : 'bg-stone-100 text-stone-800 border border-stone-200/60 shadow-2xs'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-medium shadow-xs'
+                        : 'bg-slate-100 text-slate-800 border border-slate-200/60 shadow-2xs'
                     }`}>
                       {msg.text}
                     </div>
@@ -1840,24 +1839,24 @@ function DashboardV18({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-stone-100">
+            <div className="pt-3 border-t border-slate-100">
               <form 
                 onSubmit={(e) => {
                   e.preventDefault();
                   handleSageAsk();
                 }}
-                className="flex items-center bg-stone-100 rounded-full pl-4 pr-1.5 py-1.5"
+                className="flex items-center bg-slate-100 rounded-full pl-4 pr-1.5 py-1.5"
               >
                 <input
                   type="text"
                   value={sageQuery}
                   onChange={(e) => setSageQuery(e.target.value)}
                   placeholder="Ask about orders, dues, production..."
-                  className="bg-transparent border-none text-xs text-stone-900 placeholder-stone-400 flex-1 outline-hidden"
+                  className="bg-transparent border-none text-xs text-slate-900 placeholder-slate-400 flex-1 outline-hidden"
                 />
                 <button
                   type="submit"
-                  className="w-7 h-7 rounded-full bg-stone-800 hover:bg-black text-white flex items-center justify-center text-xs font-bold cursor-pointer transition-all shrink-0"
+                  className="w-7 h-7 rounded-xl bg-brand-700 hover:bg-brand-800 text-white flex items-center justify-center text-xs font-bold cursor-pointer transition-all shrink-0"
                 >
                   ↑
                 </button>

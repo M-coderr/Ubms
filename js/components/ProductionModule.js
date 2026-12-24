@@ -5,7 +5,7 @@ window.uBMS = window.uBMS || {};
   const { inr, num, fmtDate, fmtDateTime, fmtTime, localInput, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
 
   const STEP_LABEL = { cutting: 'Paper Cutting', printing: 'Printing', punching: 'Punching', done: 'Production done' };
-  const STEP_TONE = { cutting: 'amber', printing: 'blue', punching: 'purple', done: 'green' };
+  const STEP_TONE = { cutting: 'blue', printing: 'blue', punching: 'blue', done: 'green' };
   const can = (me, ...p) => !!(me && p.some(x => (me.permissions || []).includes(x)));
 
   function downloadCsv(name, rows) {
@@ -629,7 +629,7 @@ window.uBMS = window.uBMS || {};
     const s = job[step] || {};
     const field = { cutting: 'goodSheetsCut', printing: 'goodSheetsPrinted', punching: 'goodSheetsPunched' }[step];
     const st = s.status === 'completed' ? 'done' : s.running ? 'working' : job.stage === step ? 'next' : 'wait';
-    const cls = st === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : st === 'working' ? 'bg-sky-50 border-sky-300 text-sky-800' : st === 'next' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-400';
+    const cls = st === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : st === 'working' ? 'bg-brand-50 border-brand-300 text-brand-800' : st === 'next' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-400';
     return (
       <div className={`border rounded-lg px-2 py-1 text-[12px] ${cls}`}>
         <div className="font-bold">{STEP_LABEL[step]}</div>
@@ -682,7 +682,7 @@ window.uBMS = window.uBMS || {};
       const run = j[j.stage] && j[j.stage].running;
       if (run) {
         const mine = run.startedById === me.profileId || canPlan;
-        return mine ? <Btn onClick={() => setModal({ kind: 'end', job: j })}>End {STEP_LABEL[j.stage]}</Btn> : <span className="text-xs text-sky-700">Running — {run.startedBy}</span>;
+        return mine ? <Btn onClick={() => setModal({ kind: 'end', job: j })}>End {STEP_LABEL[j.stage]}</Btn> : <span className="text-xs text-brand-700">Running — {run.startedBy}</span>;
       }
       return <Btn onClick={() => setModal({ kind: 'start', job: j })}>Start {STEP_LABEL[j.stage]}</Btn>;
     };
@@ -711,7 +711,7 @@ window.uBMS = window.uBMS || {};
 
         <div className="flex flex-wrap items-center gap-2 mb-4">
           {['active', 'cutting', 'printing', 'punching', 'hold', 'done'].map(k => (
-            <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${filter === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>
+            <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${filter === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200 text-slate-700'}`}>
               {k === 'active' ? 'All active' : k === 'hold' ? 'On hold' : STEP_LABEL[k]} ({groups.filter(g => match(g, k)).length})
             </button>
           ))}
@@ -865,8 +865,8 @@ window.uBMS = window.uBMS || {};
           <Stat label="Job cards" value={num(jobs.length)} />
         </div>
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <button onClick={() => setByOrder(false)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${!byOrder ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>Per job card</button>
-          <button onClick={() => setByOrder(true)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${byOrder ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>Per order</button>
+          <button onClick={() => setByOrder(false)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${!byOrder ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>Per job card</button>
+          <button onClick={() => setByOrder(true)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${byOrder ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>Per order</button>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-full sm:w-56" />
         </div>
         <Card>

@@ -95,7 +95,7 @@ function PaperCatalogCombobox({
                     setSearchQuery('');
                   }}
                   className={`w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer border-b border-slate-50 last:border-0 ${
-                    isSelected ? 'bg-indigo-50/80 font-bold' : ''
+                    isSelected ? 'bg-brand-50/80 font-bold' : ''
                   }`}
                 >
                   <div className="flex items-center space-x-2 truncate mr-2">
@@ -152,7 +152,7 @@ function TabMenu({ label, tabs, activeTab, onPick }) {
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all flex items-center gap-1 ${
-          current ? 'bg-slate-900 text-white font-medium shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          current ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-medium shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
         }`}
       >
         <span>{current ? `${label}: ${current.label}` : label}</span>
@@ -2931,7 +2931,7 @@ function AdminPortal({
       onClick={() => setActiveTab(tab.key)}
       className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all ${
         activeTab === tab.key
-          ? 'bg-slate-900 text-white font-medium shadow-xs'
+          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-medium shadow-xs'
           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-normal'
       }`}
     >
@@ -3013,10 +3013,10 @@ function AdminPortal({
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   Place Order
                 </h1>
-                <span className="text-xs bg-slate-900 text-white font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Auto-generated sequential Order ID">
+                <span className="text-xs bg-brand-50 text-brand-800 border border-brand-200 font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Auto-generated sequential Order ID">
                   {adminPartyMismatch ? 'Party not selected' : currentAdminOrderId}
                 </span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-800 border border-brand-200 font-medium">
                   Admin Entry Console
                 </span>
               </div>
@@ -3027,7 +3027,7 @@ function AdminPortal({
                 type="button"
                 onClick={handleAdminSubmitOrder}
                 disabled={adminIsSubmitting}
-                className="bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center space-x-2 cursor-pointer"
+                className="bg-brand-700 hover:bg-brand-800 disabled:bg-slate-400 text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center space-x-2 cursor-pointer"
               >
                 {adminIsSubmitting ? (
                   <span>Booking Order...</span>
@@ -3098,7 +3098,7 @@ function AdminPortal({
                               handleSelectCustomerParty(c);
                             }}
                             className={`w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer border-b border-slate-50 last:border-0 ${
-                              selectedCust?.id === c.id ? 'bg-indigo-50/70' : ''
+                              selectedCust?.id === c.id ? 'bg-brand-50/70' : ''
                             }`}
                           >
                             <div>
@@ -3155,7 +3155,7 @@ function AdminPortal({
                       <div className="flex justify-end gap-2">
                         <button type="button" onClick={() => setAdminAddParty(null)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 rounded-lg border border-slate-200 bg-white">Cancel</button>
                         <button type="button" disabled={adminAddPartyBusy || !String(adminAddParty.company || '').trim()} onClick={handleAddNewParty}
-                          className="px-3 py-1.5 text-xs font-bold text-white rounded-lg bg-emerald-600 disabled:opacity-50">{adminAddPartyBusy ? 'Adding…' : 'Add party & select'}</button>
+                          className="px-3 py-1.5 text-xs font-bold text-white rounded-lg bg-brand-700 disabled:opacity-50">{adminAddPartyBusy ? 'Adding…' : 'Add party & select'}</button>
                       </div>
                     </div>
                   )}
@@ -3308,7 +3308,7 @@ function AdminPortal({
                                       setAdminRepeatInputFocused(false);
                                     }}
                                     className={`w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer border-b border-slate-50 last:border-0 ${
-                                      isSelected ? 'bg-indigo-50/70' : ''
+                                      isSelected ? 'bg-brand-50/70' : ''
                                     }`}
                                   >
                                     <div className="flex items-center space-x-3 overflow-hidden">
@@ -3702,7 +3702,7 @@ function AdminPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminDoriOption === 'none'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3716,7 +3716,7 @@ function AdminPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminDoriOption === 'reg'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3727,7 +3727,7 @@ function AdminPortal({
                           onClick={() => setAdminDoriOption('custom')}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminDoriOption === 'custom'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3762,7 +3762,7 @@ function AdminPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminPlasticOption === 'none'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3776,7 +3776,7 @@ function AdminPortal({
                           }}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminPlasticOption === 'reg'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3787,7 +3787,7 @@ function AdminPortal({
                           onClick={() => setAdminPlasticOption('custom')}
                           className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
                             adminPlasticOption === 'custom'
-                              ? 'bg-slate-900 text-white shadow-xs'
+                              ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs'
                               : 'text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white'
                           }`}
                         >
@@ -3973,7 +3973,7 @@ function AdminPortal({
                         <button
                           type="button"
                           onClick={() => setAdminShowCropModal(true)}
-                          className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+                          className="bg-brand-700 hover:bg-brand-800 text-white px-3 py-1.5 rounded-xl font-semibold text-xs transition-colors flex items-center space-x-1 cursor-pointer"
                         >
                           <span>Crop &amp; Frame</span>
                         </button>
@@ -4017,7 +4017,7 @@ function AdminPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Production Job Ticket</h3>
                   </div>
                   <div>
-                    <span className="text-[12px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
+                    <span className="text-[12px] bg-brand-50 text-brand-800 border border-brand-200 px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
                       {adminPartyMismatch ? 'Party not selected' : currentAdminOrderId}
                     </span>
                   </div>
@@ -4075,7 +4075,7 @@ function AdminPortal({
                   type="button"
                   onClick={handleAdminSubmitOrder}
                   disabled={adminIsSubmitting}
-                  className="w-full bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white py-3.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+                  className="w-full bg-brand-700 hover:bg-brand-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white py-3.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer"
                 >
                   {adminIsSubmitting ? (
                     <span>Booking Manufacturing Order...</span>
@@ -4108,7 +4108,7 @@ function AdminPortal({
                 onClick={() => setCatalogSubTab('catalogs')}
                 className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs ${
                   catalogSubTab === 'catalogs'
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300'
                     : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -4119,7 +4119,7 @@ function AdminPortal({
                 onClick={() => setCatalogSubTab('types')}
                 className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs ${
                   catalogSubTab === 'types'
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300'
                     : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -4131,7 +4131,7 @@ function AdminPortal({
               <button
                 type="button"
                 onClick={handleOpenAddCatalog}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-xs flex items-center space-x-1.5 transition-all self-start sm:self-auto"
+                className="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-xs flex items-center space-x-1.5 transition-all self-start sm:self-auto"
               >
                 <span>+ Add New Paper Catalog</span>
               </button>
@@ -4263,7 +4263,7 @@ function AdminPortal({
 
                   <button
                     type="submit"
-                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl shadow-xs transition-all"
+                    className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl shadow-xs transition-all"
                   >
                     Add Type to Catalog
                   </button>
@@ -4305,7 +4305,7 @@ function AdminPortal({
 
                   <button
                     type="submit"
-                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl shadow-xs transition-all"
+                    className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl shadow-xs transition-all"
                   >
                     Add Material to {addMatTargetType}
                   </button>
@@ -4367,7 +4367,7 @@ function AdminPortal({
               <div className="flex items-center space-x-3">
                 <span className="flex h-2.5 w-2.5 relative">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-900"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-700"></span>
                 </span>
                 <span className="font-semibold text-slate-900 text-xs">
                   <strong className="text-slate-900 font-mono text-sm">{selectedOrderIds.length}</strong> Order(s) Selected for Bulk Movement
@@ -4378,7 +4378,7 @@ function AdminPortal({
                 <button
                   type="button"
                   onClick={() => handleBulkStatusChange('approved')}
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
+                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
                 >
                   <span>Bulk Approve</span>
                 </button>
@@ -4394,7 +4394,7 @@ function AdminPortal({
                     }
                     handleOpenMoveToProduction(selectedOrdersList);
                   }}
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
+                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
                 >
                   <span>Bulk Start Production</span>
                 </button>
@@ -4423,7 +4423,7 @@ function AdminPortal({
                   <button
                     type="button"
                     onClick={() => handleBulkStatusChange(bulkTargetStatus)}
-                    className="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all"
+                    className="bg-brand-700 hover:bg-brand-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all"
                   >
                     Move
                   </button>
@@ -4493,13 +4493,13 @@ function AdminPortal({
                 <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 ml-1">
                   <button
                     onClick={() => setViewMode('table')}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'table' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'table' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
                   >
                     Table View
                   </button>
                   <button
                     onClick={() => setViewMode('kanban')}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'kanban' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'kanban' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
                   >
                     Kanban View
                   </button>
@@ -4796,24 +4796,24 @@ function AdminPortal({
                           <td className="py-4 px-3 w-36 align-top text-xs space-y-1">
                             <div
                               onClick={() => handleOpenOrderReview(o)}
-                              className="bg-slate-50 hover:bg-indigo-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-indigo-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group"
+                              className="bg-slate-50 hover:bg-brand-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-brand-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group"
                               title="Click to review order and customize handwork rates"
                             >
                               <span>Dori: <strong className="text-slate-900">{firstItem.dori || 'Reg.'}</strong></span>
-                              {typeof firstItem.doriRate === 'number' ? <span className="text-[12px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.doriRate).toFixed(2)}</span> : null}
+                              {typeof firstItem.doriRate === 'number' ? <span className="text-[12px] text-brand-700 font-mono font-bold">₹{Number(firstItem.doriRate).toFixed(2)}</span> : null}
                             </div>
                             <div
                               onClick={() => handleOpenOrderReview(o)}
-                              className="bg-slate-50 hover:bg-indigo-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-indigo-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group mt-1"
+                              className="bg-slate-50 hover:bg-brand-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-brand-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group mt-1"
                               title="Click to review order and customize handwork rates"
                             >
                               <span>Plastic: <strong className="text-slate-900">{firstItem.plastic || 'Reg.'}</strong></span>
-                              {typeof firstItem.plasticRate === 'number' ? <span className="text-[12px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.plasticRate).toFixed(2)}</span> : null}
+                              {typeof firstItem.plasticRate === 'number' ? <span className="text-[12px] text-brand-700 font-mono font-bold">₹{Number(firstItem.plasticRate).toFixed(2)}</span> : null}
                             </div>
                             <button
                               type="button"
                               onClick={() => handleOpenOrderReview(o)}
-                              className="text-[12px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer block text-right w-full pt-0.5"
+                              className="text-[12px] text-brand-600 hover:text-brand-800 font-semibold cursor-pointer block text-right w-full pt-0.5"
                             >
                               Review Rates ↗
                             </button>
@@ -4859,7 +4859,7 @@ function AdminPortal({
                                   <button
                                     type="button"
                                     onClick={() => handleOpenOrderReview(o)}
-                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
+                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
                                     title="Review order specifications and verify/override handwork piece rates"
                                   >
                                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -4872,7 +4872,7 @@ function AdminPortal({
                                     <button
                                       type="button"
                                       onClick={() => handleApproveOrder(o)}
-                                      className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all flex items-center justify-center space-x-1 cursor-pointer"
+                                      className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-700 hover:bg-brand-800 text-white shadow-2xs transition-all flex items-center justify-center space-x-1 cursor-pointer"
                                       title="Approve order (unlocks Start Production)"
                                     >
                                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -4895,7 +4895,7 @@ function AdminPortal({
                                   <button
                                     type="button"
                                     onClick={() => handleOpenMoveToProduction(o)}
-                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
+                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-700 hover:bg-brand-800 text-white shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
                                     title="Create job card & start production"
                                   >
                                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -4919,7 +4919,7 @@ function AdminPortal({
                                   <button
                                     type="button"
                                     onClick={() => setActiveTab('prod_floor')}
-                                    className="w-full px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors flex items-center justify-center space-x-1"
+                                    className="w-full px-2.5 py-1 rounded-xl text-xs font-medium bg-brand-700 hover:bg-brand-800 text-white shadow-xs transition-colors flex items-center justify-center space-x-1"
                                     title="View this job in production flow"
                                   >
                                     <span>Production Flow &rarr;</span>
@@ -5047,7 +5047,7 @@ function AdminPortal({
                                 <button 
                                   type="button" 
                                   onClick={() => handleOpenMoveToProduction(o)} 
-                                  className="text-[12px] bg-slate-900 hover:bg-slate-800 text-white px-2 py-0.5 rounded font-medium shadow-xs"
+                                  className="text-[12px] bg-brand-700 hover:bg-brand-800 text-white px-2 py-0.5 rounded font-medium shadow-xs"
                                   title="Create Job Card &amp; Start Production"
                                 >
                                   Start Production
@@ -5055,8 +5055,8 @@ function AdminPortal({
                               )}
                               {o.status !== 'approved' && o.status !== 'in_production' && (
                                 <>
-                                  <button onClick={() => handleOpenOrderReview(o)} className="text-[12px] bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-0.5 rounded font-medium shadow-xs" title="Review order & adjust handwork rates">Review</button>
-                                  <button onClick={() => handleApproveOrder(o)} className="text-[12px] bg-emerald-700 text-white px-2 py-0.5 rounded font-medium">Approve</button>
+                                  <button onClick={() => handleOpenOrderReview(o)} className="text-[12px] bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-2 py-0.5 rounded font-medium shadow-xs" title="Review order & adjust handwork rates">Review</button>
+                                  <button onClick={() => handleApproveOrder(o)} className="text-[12px] bg-brand-700 text-white px-2 py-0.5 rounded font-medium">Approve</button>
                                 </>
                               )}
                               {o.status !== 'rejected' && o.status !== 'in_production' && (
@@ -5127,7 +5127,7 @@ function AdminPortal({
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                     Create Invoice
                   </h1>
-                  <span className="text-xs bg-slate-900 text-white font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Auto-generated Invoice ID">
+                  <span className="text-xs bg-brand-50 text-brand-800 border border-brand-200 font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Auto-generated Invoice ID">
                     {nextInvoiceId}
                   </span>
                   <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-medium border border-slate-200">
@@ -5161,7 +5161,7 @@ function AdminPortal({
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
-                  <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-brand-700 text-white text-[12px] font-bold flex items-center justify-center">
                     1
                   </span>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -5186,7 +5186,7 @@ function AdminPortal({
                         value={invPartySearch}
                         onChange={(e) => setInvPartySearch(e.target.value)}
                         placeholder="Search company (MG Creation) or brand (Denim Club, Rasam)..."
-                        className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-brand-600 focus:outline-none"
                       />
                       {invPartySearch && (
                         <button
@@ -5207,7 +5207,7 @@ function AdminPortal({
                     <select
                       value={invCustomerId}
                       onChange={(e) => setInvCustomerId(e.target.value)}
-                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-medium focus:ring-2 focus:ring-slate-900 focus:outline-none"
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-medium focus:ring-2 focus:ring-brand-600 focus:outline-none"
                     >
                       {filteredCustomers.map(c => (
                         <option key={c.id} value={c.id}>
@@ -5288,7 +5288,7 @@ function AdminPortal({
                 <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div className="flex items-center space-x-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-brand-700 text-white text-[12px] font-bold flex items-center justify-center">
                         2
                       </span>
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -5344,7 +5344,7 @@ function AdminPortal({
                       <button
                         type="button"
                         onClick={() => setInvOnlyReady(false)}
-                        className="mt-1 px-3 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                        className="mt-1 px-3 py-1 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-xs font-semibold cursor-pointer"
                       >
                         Show All Items Across Orders
                       </button>
@@ -5359,7 +5359,7 @@ function AdminPortal({
                         return (
                           <div
                             key={item.uniqueKey}
-                            className={`p-3.5 rounded-xl border transition-all ${isChecked ? "bg-indigo-50/40 border-indigo-300 ring-1 ring-indigo-200" : "bg-white border-slate-200 hover:border-slate-300"}`}
+                            className={`p-3.5 rounded-xl border transition-all ${isChecked ? "bg-brand-50/40 border-brand-300 ring-1 ring-brand-200" : "bg-white border-slate-200 hover:border-slate-300"}`}
                           >
                             <div className="flex items-start gap-3">
                               {/* Checkbox */}
@@ -5368,7 +5368,7 @@ function AdminPortal({
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() => handleToggleItemSelect(item.uniqueKey)}
-                                  className="w-4 h-4 rounded text-slate-900 border-slate-300 focus:ring-slate-900 cursor-pointer"
+                                  className="w-4 h-4 rounded text-slate-900 border-slate-300 focus:ring-brand-600 cursor-pointer"
                                 />
                               </div>
 
@@ -5445,7 +5445,7 @@ function AdminPortal({
                                       min="1"
                                       value={currentFinalQty}
                                       onChange={(e) => handleUpdateItemFinalQty(item.uniqueKey, e.target.value)}
-                                      className="w-24 text-right font-mono font-bold text-xs bg-slate-50 border border-slate-300 rounded-md px-2 py-1 text-slate-900 focus:bg-white focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                                      className="w-24 text-right font-mono font-bold text-xs bg-slate-50 border border-slate-300 rounded-md px-2 py-1 text-slate-900 focus:bg-white focus:ring-1 focus:ring-brand-600 focus:outline-none"
                                     />
                                     <span className="text-[12px] text-slate-400">pcs</span>
                                     <span className="text-[12px] text-slate-400 ml-1">(Ordered: {item.orderedQty})</span>
@@ -5536,7 +5536,7 @@ function AdminPortal({
                   {/* STEP 3: INVOICE TERMS */}
                   <div className="pt-3 border-t border-slate-200 space-y-4">
                     <div className="flex items-center space-x-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-brand-700 text-white text-[12px] font-bold flex items-center justify-center">
                         3
                       </span>
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -5553,7 +5553,7 @@ function AdminPortal({
                           type="date"
                           value={invIssueDate}
                           onChange={(e) => setInvIssueDate(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -5564,7 +5564,7 @@ function AdminPortal({
                           type="date"
                           value={invDueDate}
                           onChange={(e) => setInvDueDate(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -5577,7 +5577,7 @@ function AdminPortal({
                         <select
                           value={invTaxRate}
                           onChange={(e) => setInvTaxRate(Number(e.target.value))}
-                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                         >
                           <option value={0}>0% (Tax Exempt / Nil Rated - Default)</option>
                           <option value={5}>5% (Concessional Goods)</option>
@@ -5595,7 +5595,7 @@ function AdminPortal({
                           min="0"
                           value={invShipping}
                           onChange={(e) => setInvShipping(Number(e.target.value))}
-                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -5609,7 +5609,7 @@ function AdminPortal({
                         value={invNotes}
                         onChange={(e) => setInvNotes(e.target.value)}
                         placeholder="e.g. Due within 10 days of invoice date. NEFT / RTGS or UPI accepted."
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -5621,7 +5621,7 @@ function AdminPortal({
                 <div className="bg-white border-2 border-slate-900 rounded-2xl p-6 shadow-md space-y-4 sticky top-6">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                     <span className="font-extrabold text-slate-900 text-sm">Invoice Summary</span>
-                    <span className="font-mono font-bold text-xs bg-slate-900 text-white px-2 py-0.5 rounded shadow-xs">
+                    <span className="font-mono font-bold text-xs bg-brand-50 text-brand-800 border border-brand-200 px-2 py-0.5 rounded shadow-xs">
                       {nextInvoiceId}
                     </span>
                   </div>
@@ -5679,7 +5679,7 @@ function AdminPortal({
                     <button
                       type="button"
                       onClick={(e) => handleCreateInvoiceSubmit(e, false)}
-                      className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl transition-all shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
+                      className="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs py-3 rounded-xl transition-all shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
                     >
                       <span>✓ Generate Invoice</span>
                     </button>
@@ -5719,7 +5719,7 @@ function AdminPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab('create_invoice')}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                className="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
               >
                 <span>+ Create Invoice</span>
               </button>
@@ -5798,7 +5798,7 @@ function AdminPortal({
                     onClick={() => setInvListStatusFilter(tab.key)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       invListStatusFilter === tab.key
-                        ? 'bg-slate-900 text-white shadow-2xs'
+                        ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -5854,7 +5854,7 @@ function AdminPortal({
                           <button
                             type="button"
                             onClick={() => setActiveTab('create_invoice')}
-                            className="mt-3.5 inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer"
+                            className="mt-3.5 inline-flex items-center space-x-1.5 px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer"
                           >
                             <span>+ Create Invoice</span>
                           </button>
@@ -5944,11 +5944,8 @@ function AdminPortal({
                             )}
                             <button
                               type="button"
-                              onClick={() => {
-                                const orderToOpen = orders.find(o => o.id === inv.orderId) || { ...inv, priority: 'standard', shippingAddress: 'Client Registered Godown' };
-                                onOpenInvoice(orderToOpen);
-                              }}
-                              className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                              onClick={() => onOpenInvoice(inv)}
+                              className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                             >
                               Print / PDF
                             </button>
@@ -6023,7 +6020,7 @@ function AdminPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab('create_invoice')}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3.5 py-1.5 rounded-xl transition-all shadow-xs cursor-pointer"
+                className="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs px-3.5 py-1.5 rounded-xl transition-all shadow-xs cursor-pointer"
               >
                 + Create Invoice
               </button>
@@ -6218,7 +6215,7 @@ function AdminPortal({
                         <button
                           type="button"
                           onClick={() => setActiveTab('create_invoice')}
-                          className="mt-3.5 inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer"
+                          className="mt-3.5 inline-flex items-center space-x-1.5 px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer"
                         >
                           <span>+ Create Invoice</span>
                         </button>
@@ -6378,11 +6375,8 @@ function AdminPortal({
                           )}
                           <button
                             type="button"
-                            onClick={() => {
-                              const orderToOpen = orders.find(o => o.id === inv.orderId) || { ...inv, priority: 'standard', shippingAddress: 'Client Registered Godown' };
-                              onOpenInvoice(orderToOpen);
-                            }}
-                            className="bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                            onClick={() => onOpenInvoice(inv)}
+                            className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                           >
                             Print
                           </button>
@@ -6438,7 +6432,7 @@ function AdminPortal({
                       setPayCustId(e.target.value);
                       setPayInvId('');
                     }}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   >
                     {users.customers.map(c => (
                       <option key={c.id} value={c.id}>{c.company} ({c.name})</option>
@@ -6458,7 +6452,7 @@ function AdminPortal({
                         if (matchedInv) setPayAmount(String(matchedInv.balanceDue || matchedInv.total));
                       }
                     }}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   >
                     <option value="">General On-Account Advance</option>
                     {custPendingInvoices.map(inv => (
@@ -6493,7 +6487,7 @@ function AdminPortal({
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
                     placeholder="Enter amount in ₹"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono font-bold focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono font-bold focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   />
                 </div>
 
@@ -6502,7 +6496,7 @@ function AdminPortal({
                   <select
                     value={payMode}
                     onChange={(e) => setPayMode(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   >
                     <option value="NEFT / Bank Transfer">NEFT / RTGS</option>
                     <option value="UPI (Corporate)">UPI (Corporate)</option>
@@ -6519,7 +6513,7 @@ function AdminPortal({
                     value={payRefNo}
                     onChange={(e) => setPayRefNo(e.target.value)}
                     placeholder="e.g. UTR-202610294812"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   />
                 </div>
 
@@ -6530,13 +6524,13 @@ function AdminPortal({
                     value={payNotes}
                     onChange={(e) => setPayNotes(e.target.value)}
                     placeholder="e.g. Advance settlement for Diwali batch"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2.5 rounded-xl transition-all shadow-xs mt-2 cursor-pointer"
+                  className="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs py-2.5 rounded-xl transition-all shadow-xs mt-2 cursor-pointer"
                 >
                   Post Payment In Receipt
                 </button>
@@ -6642,7 +6636,7 @@ function AdminPortal({
                 <select
                   value={selectedLedgerPartyId}
                   onChange={(e) => setSelectedLedgerPartyId(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-medium focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                  className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-medium focus:ring-1 focus:ring-brand-600 focus:outline-none"
                 >
                   {users.customers.map(c => (
                     <option key={c.id} value={c.id}>{c.company} ({c.name})</option>
@@ -6661,7 +6655,7 @@ function AdminPortal({
                   onClick={() => setSelectedLedgerPartyId(c.id)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     selectedLedgerPartyId === c.id
-                      ? 'bg-slate-900 text-white font-bold shadow-2xs'
+                      ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-bold shadow-2xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -6757,7 +6751,7 @@ function AdminPortal({
               <select
                 value={outstandingPartyFilter}
                 onChange={(e) => setOutstandingPartyFilter(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-medium focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-medium focus:ring-1 focus:ring-brand-600 focus:outline-none"
               >
                 <option value="all">All Customer Parties</option>
                 {users.customers.map(c => (
@@ -6816,7 +6810,7 @@ function AdminPortal({
                 {formatCurrency(globalOutstanding.totalBillsDue)}
               </div>
               <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
-                <span className="font-semibold text-rose-600">{globalOutstanding.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-sky-700">{globalOutstanding.partialBills.length} Partial Paid</span>
+                <span className="font-semibold text-rose-600">{globalOutstanding.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-brand-700">{globalOutstanding.partialBills.length} Partial Paid</span>
               </div>
             </div>
 
@@ -6926,7 +6920,7 @@ function AdminPortal({
                       onClick={() => setAdminOutstandingTypeFilter('all')}
                       className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                         adminOutstandingTypeFilter === 'all'
-                          ? 'bg-slate-900 text-white shadow-xs font-bold'
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                       }`}
                     >
@@ -6937,7 +6931,7 @@ function AdminPortal({
                       onClick={() => setAdminOutstandingTypeFilter('unpaid')}
                       className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                         adminOutstandingTypeFilter === 'unpaid'
-                          ? 'bg-slate-900 text-white shadow-xs font-bold'
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                       }`}
                     >
@@ -6948,7 +6942,7 @@ function AdminPortal({
                       onClick={() => setAdminOutstandingTypeFilter('partial')}
                       className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                         adminOutstandingTypeFilter === 'partial'
-                          ? 'bg-slate-900 text-white shadow-xs font-bold'
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                       }`}
                     >
@@ -6959,7 +6953,7 @@ function AdminPortal({
                       onClick={() => setAdminOutstandingTypeFilter('payment_on_account')}
                       className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                         adminOutstandingTypeFilter === 'payment_on_account'
-                          ? 'bg-slate-900 text-white shadow-xs font-bold'
+                          ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                       }`}
                     >
@@ -7020,7 +7014,7 @@ function AdminPortal({
                               <td className="py-3.5 px-4">
                                 {isBill ? (
                                   item.billType === 'partial' ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-brand-50 text-brand-700 border border-brand-200">
                                       Partial Paid Bill
                                     </span>
                                   ) : (
@@ -7098,7 +7092,7 @@ function AdminPortal({
                                   <button
                                     type="button"
                                     onClick={() => handleInitiatePaymentForInvoice(item)}
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer"
+                                    className="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs px-3 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer"
                                   >
                                     Record Payment
                                   </button>
@@ -7201,7 +7195,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('all')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'all' 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7216,7 +7210,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('cutting')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'cutting' 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7231,7 +7225,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('printing')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'printing' 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7246,7 +7240,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('punching')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'punching' 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7261,7 +7255,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('handwork')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'handwork' 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7276,7 +7270,7 @@ function AdminPortal({
                 onClick={() => setProductionFilterStage('dispatch')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 ${
                   productionFilterStage === 'dispatch' || productionFilterStage === 'godown'
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
@@ -7408,7 +7402,7 @@ function AdminPortal({
                               <span className="text-slate-500">Party:</span>
                               <span className="font-bold text-slate-900">{displayPartyName}</span>
                               {job.isMultiCardComponent && (
-                                <span className="text-[12px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
+                                <span className="text-[12px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 px-2 py-0.5 rounded-full">
                                   Component: {job.cardTitle || `Card #${job.cardIndex || 1}`} ({job.cardIndex || 1} of {job.totalCardsInSet || 2})
                                 </span>
                               )}
@@ -7430,7 +7424,7 @@ function AdminPortal({
                             {job.cycleName || jobCycle.name}
                           </span>
                           {displayImage && (
-                            <label className="text-[12px] text-indigo-600 hover:text-indigo-800 cursor-pointer font-medium underline">
+                            <label className="text-[12px] text-brand-600 hover:text-brand-800 cursor-pointer font-medium underline">
                               Change Image
                               <input
                                 type="file"
@@ -7464,7 +7458,7 @@ function AdminPortal({
 
                           <div>
                             <span className="text-[12px] text-slate-400 block font-medium">Paper Name</span>
-                            <span className="font-bold text-slate-900 truncate block text-indigo-950" title={displayPaperName}>
+                            <span className="font-bold text-slate-900 truncate block text-brand-950" title={displayPaperName}>
                               {displayPaperName}
                             </span>
                           </div>
@@ -7540,7 +7534,7 @@ function AdminPortal({
                             return (
                               <div 
                                 key={step.key} 
-                                className={`h-full ${isDone ? 'bg-emerald-600' : isCurrent ? 'bg-slate-900' : 'bg-slate-200'}`}
+                                className={`h-full ${isDone ? 'bg-emerald-600' : isCurrent ? 'bg-brand-700' : 'bg-slate-200'}`}
                               ></div>
                             );
                           })}
@@ -7583,7 +7577,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleStartCutting(job)}
-                                className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
+                                className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
                               >
                                 Start Paper Cutting
                               </button>
@@ -7634,7 +7628,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleCompleteCutting(job)}
-                                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
+                                className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
                               >
                                 <span>Complete Cutting &amp; Forward to Next Process</span>
                               </button>
@@ -7670,7 +7664,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleStartPrinting(job)}
-                                className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
+                                className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
                               >
                                 Start Printing
                               </button>
@@ -7726,7 +7720,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleCompletePrinting(job)}
-                                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
+                                className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
                               >
                                 <span>Complete Printing &amp; Forward to Next Process</span>
                               </button>
@@ -7769,7 +7763,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleStartPunching(job)}
-                                className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
+                                className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs px-4 py-2 rounded-xl transition-colors"
                               >
                                 Start Punching
                               </button>
@@ -7821,7 +7815,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={() => handleCompletePunching(job)}
-                                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
+                                className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors flex items-center justify-center space-x-1.5"
                               >
                                 <span>Complete Punching &amp; Forward to Next Process</span>
                               </button>
@@ -7888,7 +7882,7 @@ function AdminPortal({
                                 <button
                                   type="button"
                                   onClick={() => handleAssignHandwork(job)}
-                                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-3 rounded-xl transition-colors"
+                                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-3 rounded-xl transition-colors"
                                 >
                                   Assign Batch
                                 </button>
@@ -7913,7 +7907,7 @@ function AdminPortal({
                                 <button
                                   type="button"
                                   onClick={() => handleStartHandwork(job)}
-                                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors"
+                                  className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors"
                                 >
                                   Start Handwork Assembly
                                 </button>
@@ -7966,7 +7960,7 @@ function AdminPortal({
                                   <button
                                     type="button"
                                     onClick={() => handleCompleteHandwork(job)}
-                                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors"
+                                    className="w-full bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 rounded-xl transition-colors"
                                   >
                                     Mark Complete &amp; Move to Dispatch
                                   </button>
@@ -8037,7 +8031,9 @@ function AdminPortal({
                               type="button"
                               onClick={() => {
                                 const parent = orders.find(o => o.id === job.orderId);
-                                if (parent) onOpenInvoice(parent);
+                                const bill = parent && (parent.items || []).map((it, i) => window.uBMS.findInvoiceForItem(invoices, parent, it, i)).find(Boolean);
+                                if (bill) onOpenInvoice(bill);
+                                else if (showToast) showToast('This order has no bill yet.', 'warning');
                               }}
                               className="bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs py-2 px-3 rounded-xl border border-slate-300 transition-colors"
                             >
@@ -8047,7 +8043,7 @@ function AdminPortal({
                             <button
                               type="button"
                               onClick={() => handleCompleteDispatch(job)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs py-2 px-4 rounded-xl transition-colors shadow-xs"
+                              className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-4 rounded-xl transition-colors shadow-xs"
                             >
                               Complete Dispatch
                             </button>
@@ -8108,7 +8104,7 @@ function AdminPortal({
                   setRestockQty('');
                   setRestockSupplier(inventory[0]?.supplier || '');
                 }}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-4 rounded-xl transition-colors"
+                className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-4 rounded-xl transition-colors"
               >
                 Inward Stock Receipt / Restock
               </button>
@@ -8171,7 +8167,7 @@ function AdminPortal({
                 onClick={() => setInventoryFilter(cat.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
                   inventoryFilter === cat.id
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -8377,7 +8373,7 @@ function AdminPortal({
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700">
+                <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-700">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
@@ -8407,7 +8403,7 @@ function AdminPortal({
             {(() => {
               const o = reviewModalOrder;
               const setRow = (i, k, v) => setReviewRows(rows => rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
-              const inputCls = 'w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white text-slate-900 border-slate-300 focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-100 disabled:text-slate-400';
+              const inputCls = 'w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white text-slate-900 border-slate-300 focus:ring-1 focus:ring-brand-400 disabled:bg-slate-100 disabled:text-slate-400';
               return (
                 <div className="space-y-4">
                   <div className="text-[12px] text-slate-500">
@@ -8468,8 +8464,8 @@ function AdminPortal({
                         className={`w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white ${reviewDiscountBad ? 'border-rose-400' : 'border-slate-300'}`} />
                     </label>
                     <div className="text-right">
-                      <span className="text-[12px] text-indigo-700 block font-semibold">Order value (before GST)</span>
-                      <span className="font-mono font-bold text-indigo-900 text-base">{formatCurrency(Math.max(0, reviewSubtotal - (Number(reviewDiscount) || 0)))}</span>
+                      <span className="text-[12px] text-brand-700 block font-semibold">Order value (before GST)</span>
+                      <span className="font-mono font-bold text-brand-900 text-base">{formatCurrency(Math.max(0, reviewSubtotal - (Number(reviewDiscount) || 0)))}</span>
                     </div>
                   </div>
                   {reviewMissingRates > 0 && (
@@ -8500,7 +8496,7 @@ function AdminPortal({
                           type="button"
                           onClick={handleApproveFromReview}
                           disabled={reviewMissingRates > 0 || reviewDiscountBad}
-                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
+                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-700 hover:bg-brand-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
                           title="Approve order with verified handwork piece rates"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -8512,7 +8508,7 @@ function AdminPortal({
                         <button
                           type="button"
                           onClick={handleStartProductionFromReview}
-                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
+                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-700 hover:bg-brand-800 transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
                           title="Save rates and launch sheet allocation & production job ticket"
                         >
                           <span>Start Production &rarr;</span>
@@ -8577,7 +8573,7 @@ function AdminPortal({
               <button
                 type="button"
                 onClick={() => handleResolveShortageAlert('accept_short')}
-                className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 px-4 rounded-xl transition-colors"
+                className="w-full sm:w-auto bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2.5 px-4 rounded-xl transition-colors"
               >
                 Accept Short Delivery ({shortageAlertJob.printedSheets} pcs)
               </button>
@@ -8646,7 +8642,7 @@ function AdminPortal({
                 </button>
                 <button
                   type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
+                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
                 >
                   Confirm Dispatch
                 </button>
@@ -8717,7 +8713,7 @@ function AdminPortal({
                 </button>
                 <button
                   type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
+                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
                 >
                   Add To Inventory
                 </button>
@@ -8837,7 +8833,7 @@ function AdminPortal({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-xs transition-all"
+                  className="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold shadow-xs transition-all"
                 >
                   {editingCatalog ? 'Save Changes' : 'Create Paper Catalog'}
                 </button>
@@ -8968,7 +8964,7 @@ function AdminPortal({
                 </button>
                 <button
                   type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
+                  className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs py-2 px-5 rounded-xl transition-colors"
                 >
                   Save New Cycle
                 </button>

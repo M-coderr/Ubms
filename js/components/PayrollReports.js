@@ -375,7 +375,7 @@ window.uBMS = window.uBMS || {};
         <div className="flex flex-wrap gap-2 mb-4">
           {REPORTS.map(x => (
             <button key={x.key} onClick={() => setKey(x.key)} aria-pressed={key === x.key}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${key === x.key ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-400'}`}>
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${key === x.key ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-400'}`}>
               {x.title}
             </button>
           ))}

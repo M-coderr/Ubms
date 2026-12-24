@@ -476,7 +476,7 @@ function AttendancePayrollSection({
           <PageHeader
             title="Daily Attendance"
             subtitle="Punches for one day. Click an IN or OUT time to correct it; hours, overtime and late status update by themselves."
-            actions={<button type="button" onClick={() => setShowManualPunchModal(true)} className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer">+ Add punch</button>}
+            actions={<button type="button" onClick={() => setShowManualPunchModal(true)} className="bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer">+ Add punch</button>}
           />
 
           {/* FILTER CONTROLS BAR */}
@@ -489,7 +489,7 @@ function AttendancePayrollSection({
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-white border border-slate-200 text-xs rounded-xl px-3 py-1.5 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  className="bg-white border border-slate-200 text-xs rounded-xl px-3 py-1.5 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600"
                 />
               </div>
 
@@ -605,7 +605,7 @@ function AttendancePayrollSection({
                           {multi ? (
                             <div className="pt-1">
                               {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{ptime(pr.in)}</div>)}
-                              {pairs.length > 2 && <button type="button" onClick={() => setOpenPunches(o => ({ ...o, [att.staffId]: !o[att.staffId] }))} className="mt-0.5 text-[12px] font-semibold text-indigo-700 hover:underline">{openPunches[att.staffId] ? 'Show less ▴' : `+${pairs.length - 2} more ▾`}</button>}
+                              {pairs.length > 2 && <button type="button" onClick={() => setOpenPunches(o => ({ ...o, [att.staffId]: !o[att.staffId] }))} className="mt-0.5 text-[12px] font-semibold text-brand-700 hover:underline">{openPunches[att.staffId] ? 'Show less ▴' : `+${pairs.length - 2} more ▾`}</button>}
                             </div>
                           ) : isEditingIn ? (
                             <div className="flex items-center space-x-1.5 animate-fade-in">
@@ -620,7 +620,7 @@ function AttendancePayrollSection({
                                     setEditingPunch(null);
                                   }
                                 }}
-                                className="w-24 bg-white border-2 border-indigo-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 focus:outline-none shadow-xs"
+                                className="w-24 bg-white border-2 border-brand-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 focus:outline-none shadow-xs"
                                 autoFocus
                               />
                               <button
@@ -629,7 +629,7 @@ function AttendancePayrollSection({
                                   const val = document.getElementById(`editIn_${att.staffId}`).value;
                                   handleQuickEditPunch(att.staffId, 'checkIn', val);
                                 }}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-2 py-1 rounded-lg cursor-pointer"
+                                className="bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs px-2 py-1 rounded-xl cursor-pointer"
                               >
                                 Save
                               </button>
@@ -644,11 +644,11 @@ function AttendancePayrollSection({
                           ) : (
                             <div
                               onClick={() => setEditingPunch({ staffId: att.staffId, field: 'checkIn', value: att.checkIn })}
-                              className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition-all"
+                              className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-brand-50 border border-transparent hover:border-brand-200 transition-all"
                               title="Click to edit Check-In time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkIn || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[12px] font-bold">Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-brand-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -673,7 +673,7 @@ function AttendancePayrollSection({
                                     setEditingPunch(null);
                                   }
                                 }}
-                                className="w-24 bg-white border-2 border-indigo-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 focus:outline-none shadow-xs"
+                                className="w-24 bg-white border-2 border-brand-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 focus:outline-none shadow-xs"
                                 autoFocus
                               />
                               <button
@@ -682,7 +682,7 @@ function AttendancePayrollSection({
                                   const val = document.getElementById(`editOut_${att.staffId}`).value;
                                   handleQuickEditPunch(att.staffId, 'checkOut', val);
                                 }}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-2 py-1 rounded-lg cursor-pointer"
+                                className="bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs px-2 py-1 rounded-xl cursor-pointer"
                               >
                                 Save
                               </button>
@@ -697,11 +697,11 @@ function AttendancePayrollSection({
                           ) : (
                             <div
                               onClick={() => setEditingPunch({ staffId: att.staffId, field: 'checkOut', value: att.checkOut })}
-                              className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition-all"
+                              className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-brand-50 border border-transparent hover:border-brand-200 transition-all"
                               title="Click to edit Check-Out time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkOut || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[12px] font-bold">Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-brand-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -718,8 +718,8 @@ function AttendancePayrollSection({
                           <div className="flex items-center space-x-1.5">
                             <span className={`text-[12px] px-2 py-0.5 rounded-full font-semibold ${
                               (att.punchMethod || '').includes('Face')
-                                ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                ? 'bg-brand-50 text-brand-700 border border-brand-200'
+                                : 'bg-brand-50 text-brand-700 border border-brand-200'
                             }`}>
                               {att.punchMethod || 'Face Scan'}
                             </span>
@@ -730,7 +730,7 @@ function AttendancePayrollSection({
                           <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
                             att.status === 'Present' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             att.status === 'Late' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                            att.status === 'Half-Day' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                            att.status === 'Half-Day' ? 'bg-brand-50 text-brand-700 border border-brand-200' :
                             'bg-rose-50 text-rose-700 border border-rose-200'
                           }`}>
                             {att.status}
@@ -816,7 +816,7 @@ function AttendancePayrollSection({
                         handleQuickEditPunch(selStaffId, 'checkOut', outVal);
                         setShowManualPunchModal(false);
                       }}
-                      className="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl shadow-xs cursor-pointer"
+                      className="px-4 py-2 text-xs font-bold bg-brand-700 text-white rounded-xl shadow-xs cursor-pointer"
                     >
                       Save Punch
                     </button>
@@ -838,7 +838,7 @@ function AttendancePayrollSection({
           <PageHeader
             title="Shifts"
             subtitle="Working hours, grace time and break for each shift. People are put on a shift in Employees."
-            actions={<button type="button" onClick={() => setShowNewShiftModal(true)} className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer">+ New shift</button>}
+            actions={<button type="button" onClick={() => setShowNewShiftModal(true)} className="bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer">+ New shift</button>}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -944,7 +944,7 @@ function AttendancePayrollSection({
                         setShowNewShiftModal(false);
                         showLocalToast(`Created shift "${name}" (${shiftTypeRadio})`);
                       }}
-                      className="px-4 py-2 font-bold bg-slate-900 text-white rounded-xl shadow-xs cursor-pointer"
+                      className="px-4 py-2 font-bold bg-brand-700 text-white rounded-xl shadow-xs cursor-pointer"
                     >
                       Save Shift
                     </button>
@@ -978,7 +978,7 @@ function AttendancePayrollSection({
               <button
                 type="button"
                 onClick={() => setShowGrantLoanModal(true)}
-                className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer"
+                className="shrink-0 bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs py-1.5 px-3.5 rounded-xl transition-colors cursor-pointer"
               >
                 + New loan
               </button>
@@ -1108,7 +1108,7 @@ function AttendancePayrollSection({
                           disbursedDate: dt
                         });
                       }}
-                      className="px-4 py-2 font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs cursor-pointer"
+                      className="px-4 py-2 font-bold bg-brand-700 hover:bg-brand-800 text-white rounded-xl shadow-xs cursor-pointer"
                     >
                       Grant Loan
                     </button>
@@ -1154,7 +1154,7 @@ function AttendancePayrollSection({
                         const note = document.getElementById('manualRepayNote').value;
                         handleRecordManualEmi(collectingLoanEmi.loanId, amt, note);
                       }}
-                      className="px-4 py-2 font-bold bg-emerald-600 text-white rounded-xl shadow-xs cursor-pointer"
+                      className="px-4 py-2 font-bold bg-brand-700 text-white rounded-xl shadow-xs cursor-pointer"
                     >
                       Confirm Repayment
                     </button>
@@ -1215,7 +1215,7 @@ function AttendancePayrollSection({
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 flex justify-end">
-                    <button onClick={() => setViewingLoanLedger(null)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold cursor-pointer">Close</button>
+                    <button onClick={() => setViewingLoanLedger(null)} className="px-4 py-2 bg-brand-700 text-white rounded-xl text-xs font-bold cursor-pointer">Close</button>
                   </div>
                 </div>
               </div>

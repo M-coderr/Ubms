@@ -100,7 +100,7 @@ window.uBMS = window.uBMS || {};
     const tabs = [['details', 'Details & bank'], ['salary', 'Salary history'], ['leave', 'Leave'], ...(can(me, 'payroll.manage') && emp.active ? [['fnf', 'Full & final']] : [])];
     return (
       <Modal title={`${emp.name}${emp.active ? '' : ' (left)'}`} onClose={onClose} wide>
-        <div className="flex flex-wrap gap-2 mb-4">{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${tab === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}>{l}</button>)}</div>
+        <div className="flex flex-wrap gap-2 mb-4">{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${tab === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-slate-100 text-slate-700'}`}>{l}</button>)}</div>
         {tab === 'details' && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -180,7 +180,7 @@ window.uBMS = window.uBMS || {};
         <PageHeader title="Employees" subtitle="Click a person for joining date, bank details, salary changes, leave and full & final settlement. New people are added with their login in Settings, Users & Access."
           actions={can(me, 'users.manage') && <Btn onClick={() => setTab('users_access')}>+ Add employee</Btn>} />
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          {[['active', 'Working', data.employees.filter(e => e.active).length], ['left', 'Left', data.employees.filter(e => !e.active).length], ['all', 'All', data.employees.length]].map(([k, l, n]) => <button key={k} onClick={() => setShow(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${show === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l} ({n})</button>)}
+          {[['active', 'Working', data.employees.filter(e => e.active).length], ['left', 'Left', data.employees.filter(e => !e.active).length], ['all', 'All', data.employees.length]].map(([k, l, n]) => <button key={k} onClick={() => setShow(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${show === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>{l} ({n})</button>)}
           <span className="text-xs text-slate-600 ml-2">Monthly salary bill <b className="text-slate-900">{inr(data.employees.filter(e => e.active && e.wageType === 'Monthly Basis').reduce((a, e) => a + e.monthlySalary, 0), 0)}</b>{missingBank ? <> &middot; <span className="text-amber-700">{missingBank} without bank / UPI</span></> : null}</span>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
         </div>
@@ -234,7 +234,7 @@ window.uBMS = window.uBMS || {};
         <PageHeader title="Leave & Requests" subtitle="Leave and punch corrections asked for by staff from their phones. Approving updates attendance."
           actions={canEdit && <Btn onClick={() => setAdd({ staffId: '', type: types[0] ? types[0].key : '', from: today(), to: today(), reason: '' })}>+ Enter leave for someone</Btn>} />
         <div className="flex flex-wrap gap-2 mb-4">
-          {[['pending', `Waiting (${pendingLeave.length + pendingCorr.length})`], ['balances', 'Leave balances'], ['all', 'All requests'], ['policy', 'Leave types & quota']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${view === k ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{l}</button>)}
+          {[['pending', `Waiting (${pendingLeave.length + pendingCorr.length})`], ['balances', 'Leave balances'], ['all', 'All requests'], ['policy', 'Leave types & quota']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${view === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>{l}</button>)}
         </div>
         {view === 'pending' && (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

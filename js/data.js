@@ -46,12 +46,13 @@ function orderGroup(order) {
   return s === 'dispatched' ? 'shipped' : s;
 }
 
+// Meaning of the colours: see js/theme.js
 const STAGE_TONES = {
   pending: 'bg-amber-50 text-amber-800 border border-amber-200',
-  approved: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  in_production: 'bg-sky-50 text-sky-700 border border-sky-200',
-  ready_dispatch: 'bg-purple-50 text-purple-700 border border-purple-200',
-  shipped: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+  approved: 'bg-brand-50 text-brand-700 border border-brand-200',
+  in_production: 'bg-brand-50 text-brand-700 border border-brand-200',
+  ready_dispatch: 'bg-brand-50 text-brand-700 border border-brand-200',
+  shipped: 'bg-brand-50 text-brand-700 border border-brand-200',
   delivered: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
   rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
   cancelled: 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -64,13 +65,13 @@ const invoiceStatusLabel = (inv) => INVOICE_LABELS[inv && inv.status] || (inv &&
 const ROLES = {
   admin: {
     name: 'Super Admin / Owner',
-    badge: 'bg-purple-100 text-purple-800 border-purple-200',
+    badge: 'bg-brand-100 text-brand-800 border-brand-200',
     description: 'Full access to all orders, invoices, financial ledgers, staff payroll, and system settings.',
     permissions: ['all']
   },
   manager: {
     name: 'Operations Manager',
-    badge: 'bg-blue-100 text-blue-800 border-blue-200',
+    badge: 'bg-brand-100 text-brand-800 border-brand-200',
     description: 'Manage all orders, create invoices, assign staff, production flow, and handle chat.',
     permissions: ['orders_all', 'invoices_manage', 'production_manage', 'chat_manage', 'assign_staff']
   },
@@ -88,7 +89,7 @@ const ROLES = {
   },
   printing: {
     name: 'Printing Press Operator',
-    badge: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    badge: 'bg-brand-100 text-brand-800 border-brand-200',
     description: 'Mobile operator view: Start printing, record printed sheets & wastage.',
     permissions: ['printing_operator']
   },

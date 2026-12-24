@@ -265,7 +265,7 @@ window.uBMS = window.uBMS || {};
       <div>
         <PageHeader title="Cash & Bank Book" subtitle="Every receipt and payment in one place: customer receipts, expenses, supplier payments, salaries and manual entries." actions={<RangePicker range={range} setRange={setRange} />} />
         <div className="flex gap-2 mb-3">
-          {['cash', 'bank'].map(a => <button key={a} onClick={() => setAcc(a)} className={`px-4 py-1.5 rounded-xl text-xs font-semibold ${acc === a ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}`}>{a === 'cash' ? 'Cash book' : 'Bank book'}</button>)}
+          {['cash', 'bank'].map(a => <button key={a} onClick={() => setAcc(a)} className={`px-4 py-1.5 rounded-xl text-xs font-semibold ${acc === a ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200'}`}>{a === 'cash' ? 'Cash book' : 'Bank book'}</button>)}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <Stat label="Opening" value={inr(book.opening, 0)} />

@@ -161,17 +161,17 @@ function LeftSidebarStrip({
   };
 
   return (
-    <aside aria-label="Main menu" className={`hidden md:flex flex-col bg-white text-stone-800 my-4 ml-3 rounded-3xl py-3 px-2 w-24 ${narrow ? '' : 'lg:w-48'} border border-stone-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)] z-40 sticky top-4 h-[calc(100vh-2rem)] shrink-0 select-none no-print`}>
+    <aside aria-label="Main menu" className={`hidden md:flex flex-col bg-white text-slate-800 my-4 ml-3 rounded-3xl py-3 px-2 w-24 ${narrow ? '' : 'lg:w-48'} border border-slate-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)] z-40 sticky top-4 h-[calc(100vh-2rem)] shrink-0 select-none no-print`}>
       
       {/* Top: Compact Brand Asterisk */}
       <div className="flex flex-col items-center">
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
-          className="w-8 h-8 flex items-center justify-center text-stone-800 hover:scale-105 active:scale-95 transition-all group relative cursor-pointer"
+          className="w-8 h-8 flex items-center justify-center text-slate-800 hover:scale-105 active:scale-95 transition-all group relative cursor-pointer"
           title="uBMS Dashboard"
         >
-          <svg className="w-5.5 h-5.5 text-stone-900" viewBox="0 0 24 24" fill="currentColor">
+          <svg className="w-5.5 h-5.5 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="12" cy="12" r="2.2" />
             <path d="M12 2.5 C12.6 2.5, 13 3, 13 3.6 L13 6.5 C13 7.1, 12.6 7.5, 12 7.5 C11.4 7.5, 11 7.1, 11 6.5 L11 3.6 C11 3, 11.4 2.5, 12 2.5 Z" />
             <path d="M12 16.5 C12.6 16.5, 13 17, 13 17.5 L13 20.4 C13 21, 12.6 21.5, 12 21.5 C11.4 21.5, 11 21, 11 20.4 L11 17.5 C11 17, 11.4 16.5, 12 16.5 Z" />
@@ -196,7 +196,7 @@ function LeftSidebarStrip({
               onClick={() => handleGroupSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center rounded-xl transition-colors cursor-pointer ${row} ${
-                isActive ? 'bg-[#18181b] text-white' : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                isActive ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               <span className="shrink-0" aria-hidden="true">{item.icon}</span>
@@ -207,12 +207,12 @@ function LeftSidebarStrip({
       </nav>
 
       {/* Bottom: width switch and account */}
-      <div className="pt-2 border-t border-stone-100">
+      <div className="pt-2 border-t border-slate-100">
         <button
           type="button"
           onClick={toggleNarrow}
           aria-label={narrow ? 'Widen menu' : 'Narrow menu'}
-          className="hidden lg:flex w-full items-center justify-center rounded-xl py-1.5 mb-1 text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+          className="hidden lg:flex w-full items-center justify-center rounded-xl py-1.5 mb-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
         >
           <svg className={`w-4 h-4 ${narrow ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="11 17 6 12 11 7" /><polyline points="18 17 13 12 18 7" /></svg>
         </button>
@@ -224,33 +224,33 @@ function LeftSidebarStrip({
               setShowPersonaPopover(prev => !prev);
             }}
             className={`w-full flex items-center rounded-xl cursor-pointer transition-colors ${row} ${
-              currentTab === 'profile' ? 'bg-stone-100' : 'hover:bg-stone-100'
+              currentTab === 'profile' ? 'bg-slate-100' : 'hover:bg-slate-100'
             }`}
           >
-            <span className="w-8 h-8 shrink-0 rounded-full border border-stone-200 overflow-hidden flex items-center justify-center">
+            <span className="w-8 h-8 shrink-0 rounded-full border border-slate-200 overflow-hidden flex items-center justify-center">
             {activePersona?.avatar ? (
-              <span className="font-bold text-[12px] text-stone-700">{activePersona.avatar}</span>
+              <span className="font-bold text-[12px] text-slate-700">{activePersona.avatar}</span>
             ) : (
-              <svg className="w-full h-full text-stone-700 bg-stone-100 p-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg className="w-full h-full text-slate-700 bg-slate-100 p-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
             )}
             </span>
-            <span className={`font-semibold text-stone-800 max-w-full truncate ${nameSize}`}>{activePersona?.name || 'Profile'}</span>
+            <span className={`font-semibold text-slate-800 max-w-full truncate ${nameSize}`}>{activePersona?.name || 'Profile'}</span>
           </button>
 
           {/* Account menu */}
           {showPersonaPopover && (
-            <div className="absolute left-full bottom-0 ml-3 w-60 bg-white border border-stone-200 rounded-2xl shadow-2xl p-3 z-50 text-stone-800 animate-fade-in">
-              <div className="flex items-start justify-between pb-2 border-b border-stone-100 mb-2">
+            <div className="absolute left-full bottom-0 ml-3 w-60 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 z-50 text-slate-800 animate-fade-in">
+              <div className="flex items-start justify-between pb-2 border-b border-slate-100 mb-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-stone-900 truncate">{me?.name}</div>
-                  <div className="text-[12px] text-stone-500 truncate">{me?.roleLabel} &bull; {me?.username}</div>
+                  <div className="text-xs font-bold text-slate-900 truncate">{me?.name}</div>
+                  <div className="text-[12px] text-slate-500 truncate">{me?.roleLabel} &bull; {me?.username}</div>
                 </div>
-                <button type="button" onClick={(e) => { e.stopPropagation(); setShowPersonaPopover(false); }} className="text-stone-400 hover:text-stone-800 text-xs px-1" aria-label="Close">✕</button>
+                <button type="button" onClick={(e) => { e.stopPropagation(); setShowPersonaPopover(false); }} className="text-slate-400 hover:text-slate-800 text-xs px-1" aria-label="Close">✕</button>
               </div>
-              <button type="button" onClick={() => { setShowPersonaPopover(false); onChangePassword && onChangePassword(); }} className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-stone-700 hover:bg-stone-100">Change password</button>
+              <button type="button" onClick={() => { setShowPersonaPopover(false); onChangePassword && onChangePassword(); }} className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-100">Change password</button>
               <button type="button" onClick={() => { setShowPersonaPopover(false); onSignOut && onSignOut(); }} className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-rose-700 hover:bg-rose-50 font-semibold">Sign out</button>
             </div>
           )}
