@@ -4,6 +4,12 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.43: jurisdiction sentence removed from bills
+
+- Owner: drop only "Subject to Ahmedabad jurisdiction." from the terms in `InvoiceModal.js`; the rest stays.
+
+---
+
 ## [2026-12-24] — v4.42: company details on bills come from Company Settings
 
 - The printed bill had a made-up company in the code ("uBMS Enterprises Ltd.", Ahmedabad address, CIN, support@ubms.internal). `InvoiceModal` now reads name, address, phone, email and GSTIN from `GET /api/company` each time a bill is opened; the signature line uses the same name. The CIN is gone (there is no such setting).

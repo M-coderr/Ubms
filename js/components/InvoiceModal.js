@@ -186,7 +186,7 @@ function InvoiceModal({ order, isOffice = false, onClose }) {
                 {payStatus === 'paid' ? 'Paid in Full' : payStatus === 'partial' ? 'Partly Paid' : 'Awaiting Payment'}
               </span>
               <p className="mt-3 text-[10px] text-slate-500 leading-normal">
-                Standard terms: Goods manufactured against approved order specifications. Subject to Ahmedabad jurisdiction.
+                Standard terms: Goods manufactured against approved order specifications.
               </p>
             </div>
 

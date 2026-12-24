@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.42  
+**Version**: 4.43  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -119,6 +119,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.43 — December 24, 2026
+- Printed bills no longer say "Subject to Ahmedabad jurisdiction"; the rest of the terms is unchanged.
 
 ### Version 4.42 — December 24, 2026
 - Printed bills show your own company name, address, phone, email and GSTIN from Settings → Company & Rates, instead of made-up details. Empty fields are left out, and the office sees a note naming them.
