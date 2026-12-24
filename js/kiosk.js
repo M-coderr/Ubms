@@ -11,6 +11,10 @@
     cooldown: new Map(),  // staffId → time until which the person is ignored
     lastFrameMs: 0,
   };
+  // Start downloading the face models at once (usually from the tablet's
+  // cache), while the page is still asking the server who is signed in.
+  const modelsReady = F.load().then(() => F.warmUp());
+  modelsReady.catch(() => {});
 
   async function api(method, url, body) {
     const res = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Ubms': '1' }, body: body ? JSON.stringify(body) : undefined });
@@ -20,23 +24,34 @@
   }
 
   // ------------------------------------------------------------------ login
+  function field(label, input) {
+    const l = document.createElement('label'); l.textContent = label; l.append(input); return l;
+  }
+  function cardLogo() {
+    const d = document.createElement('div'); d.className = 'card-logo';
+    d.innerHTML = '<svg width="44" height="44" aria-hidden="true"><use href="#face" /></svg>';
+    return d;
+  }
+
   function showLogin(msg) {
     $('stage').classList.add('hidden');
+    $('boot').classList.add('hidden');
     const box = $('login');
     box.classList.remove('hidden');
     box.replaceChildren();
-    const form = document.createElement('form');
+    const form = document.createElement('form'); form.className = 'card';
     const h = document.createElement('h2'); h.textContent = 'Gate tablet sign-in';
     const p = document.createElement('p'); p.className = 'hint';
-    p.textContent = 'Gate tablet: use the gate tablet login (uBMS → Attendance & Payroll → Setup → Face Punch). To register faces, sign in with an HR or manager login. This tablet stays signed in.';
-    form.append(h, p);
+    p.textContent = 'Use the gate tablet login (uBMS → Attendance & Payroll → Setup → Face Punch). To only register faces, use an HR or manager login. This tablet stays signed in.';
+    form.append(cardLogo(), h, p);
     if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
-    const u = document.createElement('input'); u.autocomplete = 'username'; u.placeholder = 'Username'; u.setAttribute('aria-label', 'Username');
-    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = 'Password'; pw.setAttribute('aria-label', 'Password');
-    const b = document.createElement('button'); b.type = 'submit'; b.textContent = 'Sign in';
-    form.append(u, pw, b);
+    const u = document.createElement('input'); u.autocomplete = 'username'; u.autocapitalize = 'none';
+    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'current-password';
+    const b = document.createElement('button'); b.type = 'submit'; b.className = 'go'; b.textContent = 'Sign in';
+    form.append(field('Username', u), field('Password', pw), b);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      b.disabled = true; b.textContent = 'Signing in…';
       try {
         const r = await api('POST', '/api/auth/login', { username: u.value.trim(), password: pw.value });
         if (!r.me.permissions.includes('kiosk.use')) {
@@ -85,9 +100,12 @@
       const d = await api('GET', '/api/face/kiosk');
       state.people = d.people; state.settings = d.settings;
       $('status').textContent = `${d.people.length} people registered • strictness ${d.settings.matchThreshold}`;
+      return true;
     } catch (e) {
-      if (e.status === 401) return showLogin();
+      if (e.status === 401) { showLogin(); return 'signed-out'; }
       $('status').textContent = `Connection problem: ${e.message}`;
+      setTimeout(refreshPeople, 30 * 1000);
+      return false;
     }
   }
 
@@ -186,19 +204,38 @@
   }
 
   // ------------------------------------------------------------------ start
+  function mark(id, cls) { $(id).className = cls; }
+  function bootFail(title, msg) {
+    $('boot').classList.add('failed');
+    $('bootTitle').textContent = title;
+    $('bootSub').textContent = msg;
+    $('bootRetry').classList.remove('hidden');
+  }
+  $('bootRetry').addEventListener('click', () => location.reload());
+
+  // The camera, the face models and the staff list load at the same time.
   async function start() {
     $('login').classList.add('hidden');
-    $('stage').classList.remove('hidden');
+    const boot = $('boot');
+    boot.classList.remove('hidden', 'gone', 'failed');
+    $('bootSub').textContent = 'Getting the gate ready…';
+    $('steps').classList.remove('hidden');
     tickClock(); setInterval(tickClock, 1000);
-    say('Starting camera…', 'Loading face recognition (first time can take a minute)');
-    try {
-      state.stream = await F.startCamera($('video'), 'user');
-    } catch (e) {
-      say('Camera not available', F.cameraHelp(e));
-      return;
-    }
-    try { await F.load(); } catch (e) { say('Could not load face recognition', e.message); return; }
-    await refreshPeople();
+    const camera = F.startCamera($('video'), 'user').then(
+      (s) => { state.stream = s; mark('stCamera', 'done'); },
+      (e) => { mark('stCamera', 'fail'); throw e; });
+    const models = modelsReady.then(
+      () => mark('stModels', 'done'),
+      (e) => { mark('stModels', 'fail'); throw e; });
+    const people = refreshPeople().then((ok) => { mark('stPeople', ok ? 'done' : 'fail'); return ok; });
+    camera.catch(() => {}); models.catch(() => {});
+    try { await camera; } catch (e) { return bootFail('Camera not available', F.cameraHelp(e)); }
+    try { await models; } catch (e) { return bootFail('Could not load face recognition', `${e.message}. Check the connection to the uBMS server.`); }
+    if ((await people) === 'signed-out') return;
+    $('stage').classList.remove('hidden');
+    say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
+    boot.classList.add('gone');
+    setTimeout(() => boot.classList.add('hidden'), 300);
     setInterval(refreshPeople, 5 * 60 * 1000);
     if (navigator.wakeLock) {
       const lock = () => navigator.wakeLock.request('screen').catch(() => {});
@@ -215,19 +252,19 @@
     const box = $('admin');
     box.classList.remove('hidden');
     box.replaceChildren();
-    const form = document.createElement('form');
+    const form = document.createElement('form'); form.className = 'card';
     const h = document.createElement('h2'); h.id = 'adminTitle'; h.textContent = 'Register faces';
     const p = document.createElement('p'); p.className = 'hint';
     p.textContent = 'HR, accountant, manager or owner: sign in with your own uBMS login. You are signed out again when you go back to punching, or after 15 minutes.';
-    form.append(h, p);
+    form.append(cardLogo(), h, p);
     if (msg) { const e = document.createElement('p'); e.className = 'err'; e.setAttribute('role', 'alert'); e.textContent = msg; form.append(e); }
-    const u = document.createElement('input'); u.autocomplete = 'off'; u.placeholder = 'Your username'; u.setAttribute('aria-label', 'Your username');
-    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'off'; pw.placeholder = 'Your password'; pw.setAttribute('aria-label', 'Your password');
+    const u = document.createElement('input'); u.autocomplete = 'off'; u.autocapitalize = 'none';
+    const pw = document.createElement('input'); pw.type = 'password'; pw.autocomplete = 'off';
     const row = document.createElement('div'); row.className = 'row';
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
-    const ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = 'Continue';
+    const ok = document.createElement('button'); ok.type = 'submit'; ok.className = 'go'; ok.textContent = 'Continue';
     row.append(cancel, ok);
-    form.append(u, pw, row);
+    form.append(field('Your username', u), field('Your password', pw), row);
     cancel.addEventListener('click', closeAdmin);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -254,7 +291,7 @@
   if (window.uBMSNative) {
     $('fs').classList.add('hidden');
     let hold = null;
-    const clock = $('clock').parentElement;
+    const clock = $('clockBox');
     clock.addEventListener('pointerdown', () => { hold = setTimeout(() => window.uBMSNative.openSettings(), 3000); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) clock.addEventListener(ev, () => clearTimeout(hold));
   }

@@ -4,6 +4,17 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.28: faster start for uBMS Face, new start-up screens
+
+- Owner: the face app is slow to start and the first loading screen does not look good.
+- Cause: `lib/face` (face-api.js 1.3 MB + models 7 MB) was served with `max-age=300` and no validators, so almost every start downloaded it all again; the app also checked the server before opening the page, and the kiosk started the camera, then the models, one after the other.
+- `server/app.js` `serveStatic`: ETag + Last-Modified with 304 answers, gzip for text files (kept in memory per file version; face-api.js 1.3 MB → ~0.3 MB), `lib/` cached for 30 days, `Content-Length`, HEAD.
+- Android (`MainActivity`): opens the last working address at once and probes all saved addresses in parallel (3.5 s); the first in preference order that answers wins, so leaving the office Wi-Fi switches to the outside address without waiting for the page to time out. Errors from a replaced attempt are ignored. Cover hidden at `onPageCommitVisible` with a fade. New cover screens (dark gradient, icon in a circle with a pulse, thin progress bar, version; error screen with red ring, technical detail in small mono, rounded buttons). Launch theme `Theme.Ubms.Launch` with `drawable/splash` (and Android 12 splash attributes in `values-v31`) so the app opens on the icon, not a blank window.
+- Kiosk (`kiosk.html`, `kiosk.js` v5, `faceEngine.js` v2): models start loading before the sign-in check; camera / models / staff list in parallel with a step list on a start-up screen; `uBMSFace.warmUp()` runs the detector, landmarks and descriptor once on a blank picture; staff list retried after 30 s on a connection problem; dark sign-in and Register face cards with labels; prompt in a blurred card, circle moved up so they do not overlap.
+- Tests: `server/tests/static.test.js` (month cache + 304 for models, gzip round trip for face-api.js, kiosk page `no-cache` + 304). 63/63 pass. Checked in a browser: sign-in card, start-up steps (camera fails as expected in the test pane), punch screen, Register face dialog. APKs built; not yet tried on a tablet.
+
+---
+
 ## [2026-12-23] — v4.27: Face Registration list redesign
 
 - Owner asked to improve the tablet Face Registration screen (buttons jumped around, filter pills wrapped onto two lines, long "Back to punching" button).

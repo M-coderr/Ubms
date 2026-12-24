@@ -5,64 +5,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>uBMS Face Punch</title>
   <meta name="theme-color" content="#0f172a" />
+  <link rel="preload" href="/lib/face/face-api.js" as="script" />
   <style>
-    :root { --ink: #0f172a; --muted: #94a3b8; --good: #10b981; --out: #3b82f6; --bad: #f43f5e; }
+    :root { --ink: #0f172a; --night: #0b1120; --card: #1e293b; --edge: #334155; --muted: #94a3b8; --good: #10b981; --out: #3b82f6; --bad: #f43f5e; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: #0b1120; color: #fff; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: var(--night); color: #fff; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    button { font: inherit; cursor: pointer; }
+
+    /* start-up screen: same look as the app's own loading screen */
+    #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: linear-gradient(var(--ink), var(--night)); transition: opacity .25s; }
+    #boot.gone { opacity: 0; pointer-events: none; }
+    .logo { width: 132px; height: 132px; border-radius: 50%; background: var(--card); border: 2px solid var(--edge); display: grid; place-items: center; animation: pulse 1.8s ease-in-out infinite; }
+    #boot.failed .logo { animation: none; border-color: var(--bad); }
+    @keyframes pulse { 50% { transform: scale(1.06); } }
+    #boot h1 { margin: 22px 0 4px; font-size: 26px; }
+    #bootSub { color: var(--muted); font-size: 15px; max-width: 460px; }
+    #steps { list-style: none; padding: 0; margin: 28px 0 0; width: min(340px, 86vw); text-align: left; }
+    #steps li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-top: 8px; border-radius: 14px; background: rgba(30,41,59,.7); border: 1px solid var(--edge); color: #cbd5e1; }
+    #steps .dot { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2.5px solid var(--edge); border-top-color: var(--good); animation: spin .8s linear infinite; }
+    #steps li.done { color: #fff; }
+    #steps li.done .dot { animation: none; border: 0; background: var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%230b1120' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+    #steps li.fail .dot { animation: none; border: 0; background: var(--bad); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #bootRetry { margin-top: 26px; padding: 14px 40px; border: 0; border-radius: 14px; background: var(--good); color: var(--night); font-weight: 800; font-size: 16px; }
+
+    /* punching */
     #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
     video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: brightness(.9); }
-    #frame { position: relative; width: min(62vw, 62vh); height: min(62vw, 62vh); border-radius: 50%; border: 6px solid rgba(255,255,255,.55); box-shadow: 0 0 0 100vmax rgba(11,17,32,.55); transition: border-color .2s; }
+    #frame { position: relative; width: min(64vw, 54vh); height: min(64vw, 54vh); margin-bottom: 9vh; border-radius: 50%; border: 6px solid rgba(255,255,255,.55); box-shadow: 0 0 0 100vmax rgba(11,17,32,.6); transition: border-color .2s, transform .2s; }
     #frame.found { border-color: #fde047; }
-    #frame.ok { border-color: var(--good); }
-    #top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; }
-    .clock { font-size: clamp(28px, 5vw, 52px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
-    .date { color: #cbd5e1; font-size: 15px; margin-top: 4px; }
-    #prompt { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; padding: 0 20px; }
+    #frame.ok { border-color: var(--good); transform: scale(1.03); }
+    #top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px; background: linear-gradient(rgba(11,17,32,.7), transparent); }
+    .clock { font-size: clamp(30px, 5vw, 54px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; user-select: none; }
+    .date { color: #cbd5e1; font-size: 15px; margin-top: 6px; }
+    #prompt { position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; padding: 16px 30px; border-radius: 22px; background: rgba(15,23,42,.72); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
     #prompt .big { font-size: clamp(24px, 4.2vw, 44px); font-weight: 800; }
-    #prompt .small { color: #cbd5e1; font-size: clamp(14px, 2vw, 20px); margin-top: 6px; }
-    #result { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; }
+    #prompt .small { color: #cbd5e1; font-size: clamp(14px, 2vw, 20px); margin-top: 4px; }
+    #prompt .small:empty { display: none; }
+    #result { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; animation: pop .18s ease-out; }
+    @keyframes pop { from { opacity: 0; transform: scale(.98); } }
     #result.in { display: flex; background: rgba(4, 120, 87, .96); }
     #result.out { display: flex; background: rgba(29, 78, 216, .96); }
     #result.err { display: flex; background: rgba(159, 18, 57, .96); }
     #result .kind { font-size: clamp(40px, 9vw, 110px); font-weight: 900; letter-spacing: .02em; }
     #result .who { font-size: clamp(26px, 5vw, 56px); font-weight: 800; margin-top: 4px; }
-    #result .when { font-size: clamp(18px, 3vw, 30px); margin-top: 8px; opacity: .9; }
-    #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #f4f2ec; color: var(--ink); }
-    #login form { background: #fff; padding: 22px; border-radius: 18px; width: min(380px, 92vw); }
-    #login input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; margin: 6px 0 12px; }
-    #login button, .btn { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; }
-    .err { color: #b91c1c; font-weight: 600; }
-    .hint { color: #64748b; font-size: 13px; }
-    #status { position: fixed; bottom: 8px; left: 12px; font-size: 11px; color: var(--muted); }
+    #result .when { font-size: clamp(18px, 3vw, 30px); margin-top: 8px; opacity: .9; max-width: 900px; }
+    #status { position: fixed; bottom: 10px; left: 14px; font-size: 12px; color: var(--muted); }
     #fs { position: fixed; bottom: 8px; right: 12px; background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
-    #reg { position: fixed; top: 18px; right: 22px; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 700; }
-    #admin { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(11,17,32,.85); z-index: 10; }
-    #admin form { background: #fff; color: var(--ink); padding: 22px; border-radius: 18px; width: min(400px, 92vw); }
-    #admin h2 { margin: 0 0 6px; }
-    #admin input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; margin: 6px 0 12px; }
-    #admin .row { display: flex; gap: 10px; }
-    #admin .row button { flex: 1; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 16px; border: 1px solid #cbd5e1; background: #fff; color: var(--ink); }
-    #admin .row button[type=submit] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    #reg { display: flex; align-items: center; gap: 8px; background: rgba(15,23,42,.6); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 14px; padding: 11px 18px; font-size: 15px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    #reg:active { background: rgba(255,255,255,.2); }
+
+    /* sign-in cards (gate login, and HR login to register faces) */
+    #login, #admin { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+    #login { background: linear-gradient(var(--ink), var(--night)); }
+    #admin { background: rgba(11,17,32,.88); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .card { background: var(--card); border: 1px solid var(--edge); color: #fff; padding: 26px; border-radius: 22px; width: min(420px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+    .card h2 { margin: 0 0 6px; font-size: 22px; }
+    .card label { display: block; font-size: 13px; color: var(--muted); margin-top: 12px; }
+    .card input { width: 100%; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--night); color: #fff; font-size: 17px; margin-top: 6px; outline: none; }
+    .card input:focus { border-color: var(--good); box-shadow: 0 0 0 3px rgba(16,185,129,.25); }
+    .card .go { width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 12px; background: var(--good); color: var(--night); font-weight: 800; font-size: 16px; }
+    .card .go:disabled { opacity: .6; }
+    .card .row { display: flex; gap: 10px; margin-top: 20px; }
+    .card .row button { flex: 1; padding: 14px; border-radius: 12px; font-weight: 700; font-size: 16px; border: 1px solid var(--edge); background: transparent; color: #fff; }
+    .card .row .go { margin: 0; border: 0; background: var(--good); color: var(--night); font-weight: 800; }
+    .card-logo { width: 64px; height: 64px; border-radius: 50%; background: var(--night); border: 1px solid var(--edge); display: grid; place-items: center; margin-bottom: 14px; }
+    .err { color: #fda4af; font-weight: 600; background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.35); border-radius: 10px; padding: 10px 12px; margin: 10px 0 0; }
+    .hint { color: var(--muted); font-size: 14px; margin: 0; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="face" viewBox="18 18 72 72">
+      <path d="M34,44 L34,34 L44,34 M64,34 L74,34 L74,44 M74,64 L74,74 L64,74 M44,74 L34,74 L34,64" fill="none" stroke="#10B981" stroke-width="4" stroke-linecap="round" />
+      <ellipse cx="54" cy="54" rx="13" ry="15" fill="none" stroke="#F4F2EC" stroke-width="3.5" />
+      <circle cx="49" cy="51" r="2" fill="#F4F2EC" /><circle cx="59" cy="51" r="2" fill="#F4F2EC" />
+      <path d="M48,60 Q54,65 60,60" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" />
+    </symbol>
+  </svg>
+  <div id="boot" role="status" aria-live="polite">
+    <div class="logo"><svg width="88" height="88" aria-hidden="true"><use href="#face" /></svg></div>
+    <h1 id="bootTitle">uBMS Face</h1>
+    <div id="bootSub">Getting the gate ready…</div>
+    <ul id="steps" class="hidden">
+      <li id="stCamera"><span class="dot"></span>Camera</li>
+      <li id="stModels"><span class="dot"></span>Face recognition</li>
+      <li id="stPeople"><span class="dot"></span>Registered staff</li>
+    </ul>
+    <button id="bootRetry" type="button" class="hidden">Try again</button>
+  </div>
   <div id="stage" class="hidden">
     <video id="video" autoplay muted playsinline></video>
     <div id="frame" aria-hidden="true"></div>
     <div id="top">
-      <div><div class="clock" id="clock"></div><div class="date" id="date"></div></div>
+      <div id="clockBox"><div class="clock" id="clock"></div><div class="date" id="date"></div></div>
+      <button id="reg" type="button"><svg width="22" height="22" aria-hidden="true"><use href="#face" /></svg>Register face</button>
     </div>
-    <div id="prompt" role="status" aria-live="polite"><div class="big" id="pBig">Loading…</div><div class="small" id="pSmall"></div></div>
+    <div id="prompt" role="status" aria-live="polite"><div class="big" id="pBig">Look at the camera to punch</div><div class="small" id="pSmall"></div></div>
     <div id="result" role="alert"><div class="kind" id="rKind"></div><div class="who" id="rWho"></div><div class="when" id="rWhen"></div></div>
     <div id="status"></div>
     <button id="fs" type="button">Full screen</button>
-    <button id="reg" type="button">Register face</button>
     <div id="admin" class="hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitle"></div>
   </div>
   <div id="login" class="hidden"></div>
   <script src="/js/native.js?v=1"></script>
-  <script src="/js/faceEngine.js?v=1"></script>
-  <script src="/js/kiosk.js?v=4"></script>
+  <script src="/js/faceEngine.js?v=2"></script>
+  <script src="/js/kiosk.js?v=5"></script>
 </body>
 </html>

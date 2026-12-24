@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const db = require('./db');
 const auth = require('./auth');
 const access = require('./access');
@@ -33,6 +34,11 @@ const MIME = {
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream',
 };
 
+// Text files are sent gzipped (face-api.js shrinks from 1.3 MB to about 0.3 MB);
+// the compressed copy is kept in memory until the file changes.
+const GZIP_EXT = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg']);
+const gzipCache = new Map(); // file -> { tag, body }
+
 function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
   if (rel === '') rel = 'index.html';
@@ -42,12 +48,30 @@ function serveStatic(req, res, urlPath) {
   const top = rel.split('/')[0];
   if (!(STATIC_FILES.includes(rel) || (STATIC_ROOTS.includes(top) && rel.includes('/')))) return false;
   const file = path.normalize(path.join(db.ROOT, rel));
-  if (!file.startsWith(db.ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  if (!file.startsWith(db.ROOT + path.sep) || !fs.existsSync(file)) return false;
+  const stat = fs.statSync(file);
+  if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
-  res.writeHead(200, {
-    'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' || rel === 'sw.js' ? 'no-cache' : 'public, max-age=300',
-  });
+  const tag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+  // lib/ holds third-party files and face models that never change between
+  // updates: the tablets keep them for a month (and check with the ETag after).
+  const cache = ext === '.html' || rel === 'sw.js' ? 'no-cache'
+    : top === 'lib' ? 'public, max-age=2592000' : 'public, max-age=300';
+  const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, ETag: tag, 'Last-Modified': stat.mtime.toUTCString() };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, headers); res.end(); return true; }
+  const gzip = GZIP_EXT.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  if (gzip) {
+    let hit = gzipCache.get(file);
+    if (!hit || hit.tag !== tag) {
+      hit = { tag, body: zlib.gzipSync(fs.readFileSync(file), { level: 6 }) };
+      gzipCache.set(file, hit);
+    }
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': hit.body.length, Vary: 'Accept-Encoding' });
+    res.end(req.method === 'HEAD' ? undefined : hit.body);
+    return true;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': stat.size, ...(GZIP_EXT.has(ext) ? { Vary: 'Accept-Encoding' } : {}) });
+  if (req.method === 'HEAD') { res.end(); return true; }
   fs.createReadStream(file).pipe(res);
   return true;
 }

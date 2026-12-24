@@ -95,7 +95,7 @@ Run **`start-tunnel.bat`** after the server is started. It uses [Cloudflare Tunn
 
 The PC must stay on while people use uBMS. Moving to a cloud server later is a copy of the folder plus `server-data/`, then `node server/index.js` there.
 
-### Android apps (v4.16)
+### Android apps (v4.16, faster start in v4.28)
 
 Two installed apps instead of browser pages. Both show the screens from the uBMS server, so **updating the server updates the apps**; a new APK is only needed when the app itself changes.
 
@@ -106,7 +106,8 @@ Two installed apps instead of browser pages. Both show the screens from the uBMS
 
 **Server addresses.** On first start the app asks for:
 - **Office Wi-Fi address**: the "Android apps" line in the server window, e.g. `https://192.168.1.5:8443`. Typing just `192.168.1.5` is enough. The server makes its own certificate on first start (`server-data/tls/`). The app shows a **check code** once; it must match the "App check code" in the server window. Then press *It matches*.
-- **Outside address** (optional): your fixed https address (named Cloudflare tunnel on your own domain). The app tries the office address first, then the outside one.
+- **Outside address** (optional): your fixed https address (named Cloudflare tunnel on your own domain). The app opens the address that worked last time straight away and checks both at the same time, so moving between the office Wi-Fi and mobile data switches over in a few seconds.
+- **Start-up speed**: the face-recognition files (about 8 MB) are downloaded once and kept on the tablet for a month; after that the face app usually opens in a few seconds.
 - On the face tablet, an optional **Settings PIN**. Settings open from the "Can't reach uBMS" screen, or on the kiosk by **holding the clock for 3 seconds**; *Sign this tablet out* there switches a tablet between gate and registration mode.
 
 The camera only works over **https**, which is why the server now also listens on port **8443** (`HTTPS_PORT`, `0` = off). The office https address and the outside address keep separate logins, so a phone that uses both signs in once on each.

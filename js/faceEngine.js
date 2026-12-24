@@ -32,6 +32,24 @@
     return loading;
   }
 
+  // The first detection on a tablet compiles the graphics-card programs and
+  // can take several seconds. Doing it once on a blank picture while the
+  // camera starts means the first person at the gate is not kept waiting.
+  let warmed = null;
+  function warmUp() {
+    if (warmed) return warmed;
+    warmed = (async () => {
+      const fa = await load();
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 160;
+      const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 160, 160);
+      for (const inputSize of SIZES) await fa.detectAllFaces(c, new fa.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.5 }));
+      await fa.nets.faceLandmark68Net.detectLandmarks(c);
+      await fa.computeFaceDescriptor(c);
+    })().catch(() => {});
+    return warmed;
+  }
+
   // All faces in the frame, each with landmarks and a 128-number descriptor.
   // The detector works best when the face is a certain size in the frame, so
   // it tries a few scales (people stand at different distances from the tablet).
@@ -130,5 +148,5 @@
     return `Camera problem: ${err ? err.message : 'unknown'}`;
   }
 
-  window.uBMSFace = { load, detectAll, match, dist, eyeOpenness, headYaw, livenessTracker, snapshot, startCamera, stopCamera, cameraHelp };
+  window.uBMSFace = { load, warmUp, detectAll, match, dist, eyeOpenness, headYaw, livenessTracker, snapshot, startCamera, stopCamera, cameraHelp };
 })();

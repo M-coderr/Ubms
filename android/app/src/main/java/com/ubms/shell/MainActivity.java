@@ -1,6 +1,9 @@
 package com.ubms.shell;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -9,8 +12,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
@@ -34,11 +39,13 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
 
 /**
  * The whole app: a full-screen view of the uBMS server's screens, with the
@@ -63,6 +70,11 @@ public class MainActivity extends Activity {
     private boolean isFace;
     private int connectRun;
     private boolean mainFrameFailed;
+    private boolean probing;           // addresses still being checked in the background
+    private Pinning.Result[] probeResults;
+    private String[] probeList;
+    private ObjectAnimator pulse;
+    private TextView loadingText;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -72,7 +84,7 @@ public class MainActivity extends Activity {
         if (isFace) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(getColor(R.color.paper));
+        root.setBackgroundColor(getColor(R.color.night));
         web = buildWebView();
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -84,7 +96,7 @@ public class MainActivity extends Activity {
 
         if (!cfg.isSet()) {
             startActivityForResult(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_FIRST_RUN, true), REQ_SETTINGS);
-            showMessage("Set up uBMS", "Enter the server address to start.", false);
+            showMessage("Set up uBMS", "Enter the server address to start.", "", false);
         } else {
             connect();
         }
@@ -121,6 +133,11 @@ public class MainActivity extends Activity {
                 mainFrameFailed = false;
             }
 
+            @Override public void onPageCommitVisible(WebView view, String url) {
+                // the page has painted: show it now rather than after every script loads
+                if (cfg.isOurs(url) && !mainFrameFailed) hideCover();
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 pageUrl = url;
                 if (cfg.isOurs(url) && !mainFrameFailed) hideCover();
@@ -133,15 +150,18 @@ public class MainActivity extends Activity {
                     handler.proceed();
                 } else {
                     handler.cancel();
+                    if (!isCurrent(error.getUrl())) return; // an earlier attempt, already replaced
                     mainFrameFailed = true;
-                    showMessage("Server not trusted", "The office server's certificate has changed. Open Settings and check the code shown in the uBMS server window.", true);
+                    if (probing) return; // the background check decides what to show
+                    showMessage("Server not trusted", "The office server's certificate has changed. Open Settings and check the code shown in the uBMS server window.", "", true);
                 }
             }
 
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (!req.isForMainFrame()) return;
+                if (!req.isForMainFrame() || !isCurrent(req.getUrl().toString())) return;
                 mainFrameFailed = true;
-                showMessage("Can't reach uBMS", "Check the Wi-Fi or mobile data, and that the uBMS server is running.\n(" + err.getDescription() + ")", true);
+                if (probing) return; // the background check decides what to show
+                showMessage("Can't reach uBMS", "Check the Wi-Fi or mobile data, and that the uBMS server is running.", String.valueOf(err.getDescription()), true);
             }
         });
 
@@ -191,38 +211,75 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ connecting
-    /** Tries the office address, then the outside one, and opens the first that answers. */
+    /**
+     * Opens the address that worked last time straight away, and meanwhile
+     * checks every saved address at the same time. If the last one no longer
+     * answers (for example the tablet left the office Wi-Fi), the next one
+     * that does is opened instead, without waiting for the page to time out.
+     */
     private void connect() {
         final int run = ++connectRun;
-        showLoading();
         final String[] list = cfg.candidates();
+        if (list.length == 0) { showMessage("Set up uBMS", "No server address saved yet.", "", true); return; }
+        final String last = cfg.lastGood();
+        final boolean direct = !last.isEmpty() && Arrays.asList(list).contains(last);
+        showLoading(direct ? "Opening " + getString(R.string.app_name) + "…" : "Finding the uBMS server…");
+        probing = true;
+        probeList = list;
+        probeResults = new Pinning.Result[list.length];
+        base = "";
+        if (direct) open(last);
         final String pin = cfg.officePin();
-        new Thread(() -> {
-            StringBuilder why = new StringBuilder();
-            boolean untrusted = false;
-            for (String b : list) {
-                Pinning.Result r = Pinning.probe(b, pin, 4000);
-                if (r.ok) {
-                    runOnUiThread(() -> { if (run == connectRun) open(b); });
-                    return;
-                }
-                if (!r.untrustedFp.isEmpty()) untrusted = true;
-                why.append("\n• ").append(b).append(" — ").append(r.error);
+        for (int i = 0; i < list.length; i++) {
+            final int k = i;
+            new Thread(() -> {
+                Pinning.Result r = Pinning.probe(list[k], pin, 3500);
+                runOnUiThread(() -> {
+                    if (run != connectRun) return;
+                    probeResults[k] = r;
+                    decide();
+                });
+            }, "probe-" + k).start();
+        }
+    }
+
+    /** The first address in preference order that answered wins; earlier ones must have failed. */
+    private void decide() {
+        if (!probing) return;
+        for (int i = 0; i < probeList.length; i++) {
+            Pinning.Result r = probeResults[i];
+            if (r == null) return; // still waiting for a preferred address
+            if (r.ok) {
+                probing = false;
+                if (!probeList[i].equals(base) || mainFrameFailed) open(probeList[i]);
+                else if (loadingText != null) loadingText.setText("Loading screens…");
+                return;
             }
-            final boolean u = untrusted;
-            runOnUiThread(() -> {
-                if (run != connectRun) return;
-                if (list.length == 0) showMessage("Set up uBMS", "No server address saved yet.", true);
-                else if (u) showMessage("Server not trusted", "The office server's certificate is new or has changed. Open Settings, press Test & save, and compare the check code with the uBMS server window." + why, true);
-                else showMessage("Can't reach uBMS", "Check the Wi-Fi or mobile data, and that the uBMS server is running." + why, true);
-            });
-        }, "connect").start();
+        }
+        probing = false;
+        boolean untrusted = false;
+        StringBuilder why = new StringBuilder();
+        for (int i = 0; i < probeList.length; i++) {
+            if (!probeResults[i].untrustedFp.isEmpty()) untrusted = true;
+            if (why.length() > 0) why.append('\n');
+            why.append(probeList[i]).append("  —  ").append(probeResults[i].error);
+        }
+        if (cover == null && !mainFrameFailed) return; // the page is up after all
+        web.stopLoading();
+        if (untrusted) showMessage("Server not trusted", "The office server's certificate is new or has changed. Open Settings, press Test & save, and compare the check code with the uBMS server window.", why.toString(), true);
+        else showMessage("Can't reach uBMS", "Check the Wi-Fi or mobile data, and that the uBMS server is running.", why.toString(), true);
     }
 
     private void open(String b) {
         base = b;
+        mainFrameFailed = false;
         cfg.setLastGood(b);
         web.loadUrl(b + BuildConfig.START_PATH);
+    }
+
+    /** Is this URL on the address being opened now (not one tried earlier)? */
+    private boolean isCurrent(String url) {
+        return !base.isEmpty() && ServerConfig.originOf(url).equals(ServerConfig.originOf(base));
     }
 
     String currentBase() { return base; }
@@ -235,29 +292,56 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ cover screens
-    private void showLoading() {
+    // Shown while connecting and when something is wrong. Same colours and
+    // icon as the start-up splash, so opening the app looks like one screen.
+    private void showLoading(String label) {
         LinearLayout box = coverBox();
-        ProgressBar p = new ProgressBar(this);
-        box.addView(p);
-        box.addView(text("Connecting to uBMS…", 17, true));
-        setCover(box);
+        ImageView logo = logo(false);
+        box.addView(logo);
+        box.addView(text(getString(R.string.app_name), 26, true, Color.WHITE, 22));
+        loadingText = text(label, 15, false, getColor(R.color.slate), 6);
+        box.addView(loadingText);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);
+        bar.setIndeterminateTintList(ColorStateList.valueOf(getColor(R.color.good)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(180), dp(4));
+        lp.topMargin = dp(26);
+        box.addView(bar, lp);
+        setCover(wrap(box));
+        pulse = ObjectAnimator.ofPropertyValuesHolder(logo,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.06f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.06f));
+        pulse.setDuration(900);
+        pulse.setRepeatMode(ValueAnimator.REVERSE);
+        pulse.setRepeatCount(ValueAnimator.INFINITE);
+        pulse.start();
     }
 
-    private void showMessage(String title, String detail, boolean withButtons) {
+    private void showMessage(String title, String detail, String technical, boolean withButtons) {
         LinearLayout box = coverBox();
-        box.addView(text(title, 22, true));
-        TextView d = text(detail, 15, false);
-        d.setTextColor(getColor(R.color.muted));
+        box.addView(logo(true));
+        box.addView(text(title, 24, true, Color.WHITE, 22));
+        TextView d = text(detail, 16, false, getColor(R.color.slate), 8);
+        d.setMaxWidth(dp(460));
+        d.setLineSpacing(0, 1.15f);
         box.addView(d);
+        if (technical != null && !technical.isEmpty()) {
+            TextView t = text(technical, 12, false, getColor(R.color.muted), 14);
+            t.setTypeface(Typeface.MONOSPACE);
+            t.setMaxWidth(dp(520));
+            box.addView(t);
+        }
         if (withButtons) {
             Button retry = button("Try again", true);
             retry.setOnClickListener(v -> connect());
             Button settings = button("Settings", false);
             settings.setOnClickListener(v -> openSettingsGuarded());
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) retry.getLayoutParams();
+            lp.topMargin = dp(28);
             box.addView(retry);
             box.addView(settings);
         }
-        setCover(box);
+        setCover(wrap(box));
     }
 
     private LinearLayout coverBox() {
@@ -266,19 +350,44 @@ public class MainActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         int pad = dp(28);
         box.setPadding(pad, pad, pad, pad);
-        box.setBackgroundColor(getColor(R.color.paper));
-        box.setClickable(true);
         return box;
     }
 
-    private TextView text(String s, int sp, boolean bold) {
+    /** Full-screen background with the version in the corner. */
+    private View wrap(LinearLayout box) {
+        FrameLayout f = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { getColor(R.color.ink), getColor(R.color.night) });
+        f.setBackground(bg);
+        f.setClickable(true);
+        f.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        TextView v = text("v" + BuildConfig.VERSION_NAME, 12, false, getColor(R.color.muted), 0);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = dp(18);
+        f.addView(v, lp);
+        return f;
+    }
+
+    private ImageView logo(boolean problem) {
+        ImageView i = new ImageView(this);
+        i.setImageResource(R.drawable.ic_launcher_foreground);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(getColor(R.color.card));
+        circle.setStroke(dp(2), getColor(problem ? R.color.bad : R.color.card_edge));
+        i.setBackground(circle);
+        i.setLayoutParams(new LinearLayout.LayoutParams(dp(132), dp(132)));
+        return i;
+    }
+
+    private TextView text(String s, int sp, boolean bold, int color, int topDp) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(sp);
-        t.setTextColor(getColor(R.color.ink));
+        t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(10), 0, dp(6));
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        t.setPadding(0, dp(topDp), 0, 0);
         return t;
     }
 
@@ -287,22 +396,38 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(16);
-        b.setTextColor(primary ? Color.WHITE : getColor(R.color.ink));
-        b.setBackgroundColor(primary ? getColor(R.color.ink) : Color.WHITE);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(240), dp(52));
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        b.setTextColor(primary ? getColor(R.color.night) : Color.WHITE);
+        b.setStateListAnimator(null);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(14));
+        shape.setColor(primary ? getColor(R.color.good) : Color.TRANSPARENT);
+        if (!primary) shape.setStroke(dp(1), getColor(R.color.card_edge));
+        b.setBackground(shape);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(54));
         lp.topMargin = dp(12);
         b.setLayoutParams(lp);
         return b;
     }
 
     private void setCover(View v) {
+        stopPulse();
         if (cover != null) root.removeView(cover);
         cover = v;
         root.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private void hideCover() {
-        if (cover != null) { root.removeView(cover); cover = null; }
+        if (cover == null) return;
+        stopPulse();
+        final View c = cover;
+        cover = null;
+        loadingText = null;
+        c.animate().alpha(0f).setDuration(220).withEndAction(() -> root.removeView(c)).start();
+    }
+
+    private void stopPulse() {
+        if (pulse != null) { pulse.cancel(); pulse = null; }
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
