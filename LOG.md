@@ -4,6 +4,14 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.29: new party on Place Order no longer booked for MG Creation
+
+- Owner (admin): typed a new party in Place Order; the order was saved under MG Creation with no error.
+- Cause: the party box only changed its text; the order used `selectedCust` = chosen customer id, which falls back to the first customer (MG Creation) and never changed unless a suggestion was clicked. Nothing compared the typed name with the party booked; the order number and job ticket kept showing MG Creation.
+- `AdminPortal.js`: `adminPartyMismatch` (typed name ≠ selected party); exact name typed → selects that party; suggestions list ends with "+ Add new party …" → inline form → `POST /api/admin/customers` → selects the new party at once (kept in `adminNewParty` until the customer list reloads); red notice under the box; "Party not selected" in the order number badges and job ticket; `handleAdminSubmitOrder` refuses while mismatched.
+- `server/app.js` `addCustomer`: refuses a company name already saved (409, case / spaces ignored); `POST /api/admin/customers` allowed for users.manage or orders.create, but creating a login still needs users.manage.
+- Tests: flow test for add / duplicate / operator & customer refused / sales adds without login (64 pass). Checked in the browser: typed new party → booking refused, no order saved; Add party & select → "Booking for Shree Ganesh Tags [SGT]".
+
 ## [2026-12-24] — v4.28: faster start for uBMS Face, new start-up screens
 
 - Owner: the face app is slow to start and the first loading screen does not look good.

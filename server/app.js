@@ -287,6 +287,10 @@ function addStaff(ctx, b) {
 
 function addCustomer(ctx, b) {
   if (!b.company && !b.name) throw httpError(400, 'Company or contact name is required');
+  if (b.username && !can(ctx, 'users.manage')) throw httpError(403, 'Your role cannot create logins');
+  const key = (v) => String(v || '').trim().toLowerCase();
+  const same = db.list('users.customers').find(c => key(c.company) && key(c.company) === key(b.company || b.name));
+  if (same) throw httpError(409, `${same.company} is already a party`);
   return db.tx(() => {
     const id = `CUST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const c = {
@@ -637,7 +641,7 @@ route('POST', '/api/admin/accounts/:id', async (req, res, { ctx, body, params })
   send(res, 200, out);
 });
 route('POST', '/api/admin/staff', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addStaff(ctx, body)); });
-route('POST', '/api/admin/customers', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addCustomer(ctx, body)); });
+route('POST', '/api/admin/customers', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage', 'orders.create'); send(res, 200, addCustomer(ctx, body)); });
 route('POST', '/api/admin/backup', async (req, res, { ctx }) => { requireStaff(ctx, 'settings.manage'); send(res, 200, { file: path.basename(db.backup()) }); });
 
 // --- legacy collection reads: GET /api/{collection} -------------------------------
