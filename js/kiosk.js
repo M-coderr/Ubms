@@ -96,21 +96,39 @@
     return { hello: `Thank you, ${first}`, line: 'Good night, get home safe!' };
   }
 
+  // The voice: calm, slightly deep British man, a little slow (in the style of
+  // a film butler-assistant). Google's British male voices first; the female
+  // ones are skipped. Changing this needs only a server restart, not a new APK.
+  const VOICE = {
+    lang: 'en-GB',
+    voices: ['en-gb-x-rjs-local', 'en-gb-x-gbd-local', 'en-gb-x-gbb-local', 'en-gb-x-rjs-network', 'en-gb-x-gbd-network', 'en-gb-x-gbb-network'],
+    avoid: ['gba', 'gbc', 'gbg', 'female'],
+    pitch: 0.85,
+    rate: 0.92,
+  };
+  const BROWSER_MALE = /UK English Male|George|Ryan|Daniel|Arthur|Thomas|Oliver|Brian/i;
+
   // Spoken with the tablet's own voice in the uBMS Face app, else the browser's.
   function speak(text) {
     if (!state.settings || state.settings.speakGreeting === false || !text) return;
     const N = window.uBMSNative;
-    try { if (N && N.speak && N.canSpeak && N.canSpeak()) { N.speak(text); return; } } catch (e) { /* fall through */ }
+    try {
+      if (N && N.canSpeak && N.canSpeak()) {
+        if (N.speakWith) N.speakWith(text, JSON.stringify(VOICE)); else N.speak(text);
+        return;
+      }
+    } catch (e) { /* fall through */ }
     const S = window.speechSynthesis;
     if (!S || !window.SpeechSynthesisUtterance) return;
     try {
       S.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const voices = S.getVoices();
-      const v = voices.find(x => /en[-_]IN/i.test(x.lang)) || voices.find(x => /^en/i.test(x.lang));
+      const gb = voices.filter(x => /en[-_]GB/i.test(x.lang));
+      const v = gb.find(x => BROWSER_MALE.test(x.name)) || gb[0] || voices.find(x => /^en/i.test(x.lang));
       if (v) u.voice = v;
-      u.lang = v ? v.lang : 'en-IN';
-      u.rate = 0.95;
+      u.lang = v ? v.lang : 'en-GB';
+      u.pitch = VOICE.pitch; u.rate = VOICE.rate;
       S.speak(u);
     } catch (e) { /* no voice on this device */ }
   }
@@ -269,13 +287,12 @@
       const missed = (r.missedOut || []).length
         ? ` — You forgot to punch OUT on ${r.missedOut.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })).join(', ')}. Ask HR or use the staff app.`
         : '';
-      const voice = `${g.hello}. ${g.line}${missed ? ' Please see HR about a missed punch.' : ''}`;
-      await showResult(r.type, g.hello, when + missed, missed ? 7000 : 3500, voice);
+      // only the greeting is spoken; the rest is on the screen
+      await showResult(r.type, g.hello, when + missed, missed ? 7000 : 3500, `${g.hello}.`);
     } catch (e) {
       if (e.status === 401) { state.busy = false; return showLogin(); }
       state.cooldown.set(id, Date.now() + 10 * 1000);
-      const first = String(c.name || '').split(/\s+/)[0];
-      await showResult('err', c.name, e.message, 4500, /Already punched/i.test(e.message) ? `${first}, you have already punched.` : `Sorry ${first}, please try again.`);
+      await showResult('err', c.name, e.message, 4500);
     } finally {
       state.busy = false;
       resetCandidate();

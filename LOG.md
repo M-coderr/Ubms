@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.34: greeting-only voice, JARVIS-style voice
+
+- Owner: keep the voice note to the greeting only; use a voice like JARVIS in Iron Man. A real actor's voice cannot be copied; chose the closest style the tablet's voices allow.
+- `kiosk.js` (v9): speaks `"${hello}."` only; no voice on errors or for missed punches (still on screen). `VOICE` = en-GB, Google British male voices first (`en-gb-x-rjs/gbd/gbb`, local then network), female ones (`gba/gbc/gbg`) skipped, pitch 0.85, rate 0.92. Browser fallback picks an en-GB male voice by name (George, Ryan, Daniel…).
+- Android `Speaker`: `speak(text, styleJson)` applies lang / preferred voice names / avoid list / pitch / rate (offline voices preferred, then quality); bridge `speakWith(text, style)`. So the voice is set by the server from now on. Older 4.33 apps keep using `speak(text)`.
+- Not heard on a tablet yet; the test browser has no voices.
+
+---
+
 ## [2026-12-24] — v4.33: spoken greeting on every punch
 
 - Owner: greet the employee like "Good Morning, Meet" with a message for the time of day, with voice, on every punch.

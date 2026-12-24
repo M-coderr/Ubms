@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.33  
+**Version**: 4.34  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.34 — December 24, 2026
+- The voice now says only the greeting ("Good morning, Meet."); the rest stays on the screen, and nothing is spoken when a punch fails. New voice: a calm, slightly deep British man, a little slower (in the style of a film AI butler; the tablet's own voices, not a copy of an actor's voice). Which voice, pitch and speed now come from the server, so future voice changes need no new APK. New APK (4.34).
 
 ### Version 4.33 — December 24, 2026
 - The gate kiosk greets each person by first name on screen and aloud after the chime, with a line for the time of day: "Good morning, Meet. Have a great day!" (Mondays: "Have a great week!"), "Good afternoon … Welcome!", "Good evening … Have a good shift!", night "Have a good night shift!"; going out "Goodbye … Take care!", "See you soon!", "Thank you … Have a lovely evening!", "Good night, get home safe!", and on Saturday afternoon "Enjoy your Sunday!". A missed OUT adds "Please see HR about a missed punch." Switch: Attendance & Payroll → Setup → Face Punch → "Greet aloud on each punch". New APK (4.33) for the tablet's own voice; without it the browser's voice is used where it has one.
