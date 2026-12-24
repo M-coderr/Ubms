@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.36  
+**Version**: 4.37  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.37 — December 24, 2026
+- Many punches in a day: Daily Attendance and the day detail show "N punches · time out" and open the full IN/OUT list on click (up to 4 punches still shown in one line).
 
 ### Version 4.36 — December 24, 2026
 - Several punches in a day: only IN→OUT pairs are paid (in 10–2, in again 4–8 = 8 h; 2–4 not paid). Time punched out counts towards the shift break, so a lunch punch-out is not cut twice. A day ending on an IN (came back, never punched out) is a missed OUT for HR. Every punch is shown in the person's day detail and on Daily Attendance with the time out. Days already punched in open months are recalculated once on restart.

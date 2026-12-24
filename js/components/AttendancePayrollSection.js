@@ -689,9 +689,19 @@ function AttendancePayrollSection({
                           {Array.isArray(att.punches) && att.punches.length > 2 && (() => {
                             const t = (x) => new Date(x.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
                             const last = att.punches[att.punches.length - 1];
+                            const out = att.outsideMinutes ? <span className="text-rose-700">{Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</span> : null;
+                            const list = (
+                              <div className="mt-1 space-y-0.5">
+                                {att.punches.map((x, i) => <div key={i} className="flex gap-2 tabular-nums"><span className={`w-7 font-semibold ${x.type === 'in' ? 'text-emerald-700' : 'text-slate-600'}`}>{x.type.toUpperCase()}</span><span>{t(x)}</span></div>)}
+                              </div>
+                            );
                             return <div className="text-[10px] text-slate-500 mt-0.5 max-w-[220px]">
-                              {att.punches.map(x => `${x.type} ${t(x)}`).join(' · ')}
-                              {att.outsideMinutes ? <span className="text-rose-700"> · {Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</span> : null}
+                              {att.punches.length <= 4
+                                ? <>{att.punches.map(x => `${x.type} ${t(x)}`).join(' · ')}{out ? <> · {out}</> : null}</>
+                                : <details>
+                                    <summary className="cursor-pointer select-none text-slate-600 font-semibold">{att.punches.length} punches{out ? <span className="font-normal"> · {out}</span> : null}</summary>
+                                    {list}
+                                  </details>}
                               {last.type === 'in' && <div className="text-amber-700 font-semibold">Back inside since {t(last)}</div>}
                             </div>;
                           })()}

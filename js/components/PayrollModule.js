@@ -175,7 +175,18 @@ window.uBMS = window.uBMS || {};
                   <td className="p-2 whitespace-nowrap">{d.date.slice(8)} {WEEKDAY[d.weekday]}</td>
                   <td className="p-2">{d.sandwich ? <Badge tone="red">Weekly off, unpaid (sandwich)</Badge> : <Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>}{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-500" title={d.note || 'Changed by HR'}> (edited)</span> : null}</td>
                   <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}
-                    {d.punches && d.punches.length > 2 && <div className="text-[10px] text-slate-500 whitespace-normal">{d.punches.map(x => `${x.type === 'in' ? 'in' : 'out'} ${x.time.replace(/^0/, '')}`).join(' · ')}{d.outsideMinutes ? <span className="text-rose-700"> · {hm(d.outsideMinutes)} out, not paid</span> : null}</div>}</td>
+                    {d.punches && d.punches.length > 2 && (() => {
+                      const out = d.outsideMinutes ? <span className="text-rose-700">{hm(d.outsideMinutes)} out, not paid</span> : null;
+                      const txt = (x) => `${x.type} ${x.time.replace(/^0/, '')}`;
+                      return <div className="text-[10px] text-slate-500 whitespace-normal">
+                        {d.punches.length <= 4
+                          ? <>{d.punches.map(txt).join(' · ')}{out ? <> · {out}</> : null}</>
+                          : <details>
+                              <summary className="cursor-pointer select-none font-semibold text-slate-600">{d.punches.length} punches{out ? <span className="font-normal"> · {out}</span> : null}</summary>
+                              <div className="mt-1 space-y-0.5">{d.punches.map((x, i) => <div key={i} className="flex gap-2"><span className={`w-7 font-semibold ${x.type === 'in' ? 'text-emerald-700' : 'text-slate-600'}`}>{x.type.toUpperCase()}</span><span>{x.time.replace(/^0/, '')}</span></div>)}</div>
+                            </details>}
+                      </div>;
+                    })()}</td>
                   <td className="p-2 text-right tabular-nums">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.lateMinutes || ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.earlyMinutes || ''}</td>

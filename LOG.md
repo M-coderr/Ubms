@@ -4,6 +4,12 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.37: punch list folds into a dropdown
+
+- Owner: 17 punches filled the OUT cell. More than 4 punches now show as a `<details>` summary ("17 punches · 2h 40m out, not paid") that opens an IN/OUT list; "Back inside since …" stays visible. Same in the Monthly Payroll day detail.
+
+---
+
 ## [2026-12-24] — v4.36: only IN→OUT pairs are paid
 
 - Owner asked how several punches a day are handled. Found: payroll used first IN → last OUT minus the break, so time punched out in the middle was paid (09–11, 15–18 = 8 h), and IN-OUT-IN with no final OUT quietly became a half day.
