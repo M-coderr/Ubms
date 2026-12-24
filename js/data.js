@@ -894,7 +894,7 @@ const ALL_ADMIN_NAV_GROUPS = [
       { key: 'employees', label: 'Employees', section: 'Staff', perm: ['payroll.view'] },
       { key: 'change_history', label: 'Change History', section: 'Staff', perm: ['payroll.view'] },
       { key: 'shift_management', label: 'Shifts', section: 'Setup', perm: ['payroll.view'] },
-      { key: 'payroll_rules', label: 'Payroll Rules & Holidays', section: 'Setup', perm: ['payroll.view', 'settings.manage'] },
+      { key: 'payroll_rules', label: 'Payroll Rules', section: 'Setup', perm: ['payroll.view', 'settings.manage'] },
       { key: 'face_enroll', label: 'Face Punch', section: 'Setup', perm: ['face.enroll', 'users.manage'] }
     ]
   },

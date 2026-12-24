@@ -57,9 +57,8 @@ const DEFAULT_SETTINGS = {
     id: 'leave_policy',
     yearStartMonth: 4,           // leave year: 4 = April–March, 1 = January–December
     types: [
-      { key: 'PL', name: 'Paid leave', paid: true, perYear: 12, encash: true },
-      { key: 'SL', name: 'Sick leave', paid: true, perYear: 6, encash: false },
-      { key: 'LWP', name: 'Leave without pay', paid: false, perYear: null, encash: false },
+      // only Sundays are paid days off: every leave is without pay
+      { key: 'LWP', name: 'Leave (no pay)', paid: false, perYear: null, encash: false },
     ],
   },
   testing: {

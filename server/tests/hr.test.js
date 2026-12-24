@@ -91,6 +91,11 @@ test('sandwich rule (off by default): Sunday unpaid when absent Saturday and Mon
 });
 
 test('leave: quota pro-rated for joining date, request from phone, HR approves', async () => {
+  // uBMS ships with no paid leave (only Sundays paid); a company can still add paid types
+  assert.deepEqual((await owner.get('/api/settings')).data.leave_policy.types.map(t => t.paid), [false]);
+  await owner.post('/api/settings/leave_policy', { yearStartMonth: 4, types: [
+    { key: 'PL', name: 'Paid leave', paid: true, perYear: 12, encash: true },
+    { key: 'LWP', name: 'Leave (no pay)', paid: false, perYear: null, encash: false }] });
   const lv = await worker.get('/api/me/leave');
   assert.equal(lv.status, 200);
   const pl = lv.data.balances.types.find(t => t.key === 'PL');
@@ -106,7 +111,7 @@ test('leave: quota pro-rated for joining date, request from phone, HR approves',
   const req = await worker.post('/api/me/leave', { type: 'PL', from, to, reason: 'Family function' });
   assert.equal(req.status, 200, JSON.stringify(req.data));
   assert.equal(req.data.days, 1);
-  assert.equal((await worker.post('/api/me/leave', { type: 'SL', from, to })).status, 409, 'overlap refused');
+  assert.equal((await worker.post('/api/me/leave', { type: 'LWP', from, to })).status, 409, 'overlap refused');
   const bal = (await worker.get('/api/me/leave')).data.balances.types.find(t => t.key === 'PL');
   assert.equal(bal.pending, 1);
   const ok = await owner.post(`/api/hr/leave/${req.data.id}/decide`, { decision: 'approve' });

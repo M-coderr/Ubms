@@ -678,6 +678,15 @@ function init() {
   });
   const seeded = auth.seedAccounts();
   engine.migrateAdvancePeriods();
+  // v4.28: only Sundays are paid off. Once: leave types -> one unpaid type, no extra holidays.
+  if (!db.getMeta('noPaidLeave', false)) {
+    db.tx(() => {
+      const pol = wf.getSetting('leave_policy');
+      db.put('settings', { ...pol, types: [{ key: 'LWP', name: 'Leave (no pay)', paid: false, perYear: null, encash: false }] }, 'system');
+      db.put('settings', { ...wf.getSetting('holidays'), list: [] }, 'system');
+      db.setMeta('noPaidLeave', true);
+    });
+  }
   return { imported, seeded };
 }
 

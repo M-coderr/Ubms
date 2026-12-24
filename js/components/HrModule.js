@@ -155,8 +155,8 @@ window.uBMS = window.uBMS || {};
         {tab === 'leave' && (
           <div>
             <p className="text-xs text-slate-600 mb-2">Leave year {emp.leave.year.label} ({fmtDate(emp.leave.year.from)} – {fmtDate(emp.leave.year.to)})</p>
-            <Table head={['Type', 'Paid', { label: 'Quota', right: true }, { label: 'Used', right: true }, { label: 'Pending', right: true }, { label: 'Left', right: true }]}>
-              {emp.leave.types.map(t => <tr key={t.key}><td className="py-1.5 pr-3 font-semibold">{t.name}</td><td className="py-1.5 pr-3">{t.paid ? 'Yes' : 'No'}</td><td className="py-1.5 pr-3 text-right">{t.quota ?? '—'}</td><td className="py-1.5 pr-3 text-right">{t.used}</td><td className="py-1.5 pr-3 text-right">{t.pending}</td><td className="py-1.5 pr-3 text-right font-bold">{t.left ?? '—'}</td></tr>)}
+            <Table head={['Type', { label: 'Quota', right: true }, { label: 'Used', right: true }, { label: 'Pending', right: true }, { label: 'Left', right: true }]}>
+              {emp.leave.types.map(t => <tr key={t.key}><td className="py-1.5 pr-3 font-semibold">{t.name}</td><td className="py-1.5 pr-3 text-right">{t.quota ?? '—'}</td><td className="py-1.5 pr-3 text-right">{t.used}</td><td className="py-1.5 pr-3 text-right">{t.pending}</td><td className="py-1.5 pr-3 text-right font-bold">{t.left ?? '—'}</td></tr>)}
             </Table>
           </div>
         )}
@@ -185,9 +185,8 @@ window.uBMS = window.uBMS || {};
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
         </div>
         <Card>
-          <Table head={['Name', 'Department', 'Joined', 'Shift', 'Salary', 'Bank / UPI', { label: 'PL left', right: true }, { label: 'Loan + advance', right: true }, 'Status']} empty={!list.length && <Empty>No employees.</Empty>}>
+          <Table head={['Name', 'Department', 'Joined', 'Shift', 'Salary', 'Bank / UPI', { label: 'Loan + advance', right: true }, 'Status']} empty={!list.length && <Empty>No employees.</Empty>}>
             {list.map(e => {
-              const pl = e.leave.types.find(t => t.paid);
               return (
                 <tr key={e.staffId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(e.staffId)}>
                   <td className="py-2 pr-3 font-semibold">{e.name}<div className="font-normal text-slate-500">{e.role}</div></td>
@@ -196,7 +195,6 @@ window.uBMS = window.uBMS || {};
                   <td className="py-2 pr-3">{e.shiftName}</td>
                   <td className="py-2 pr-3 whitespace-nowrap">{wageText(e)}{e.upcomingChange && <div><Badge tone="blue">change on {fmtDate(e.upcomingChange.from)}</Badge></div>}</td>
                   <td className="py-2 pr-3">{e.bank.accountNo ? `${e.bank.bankName || 'Bank'} ••${e.bank.accountNo.slice(-4)}` : e.upi || <span className="text-amber-700">missing</span>}</td>
-                  <td className="py-2 pr-3 text-right">{pl && pl.left !== null ? pl.left : '—'}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{e.loanBalance + e.advanceBalance ? inr(e.loanBalance + e.advanceBalance, 0) : '—'}</td>
                   <td className="py-2 pr-3">{e.active ? <Badge tone="green">working</Badge> : <Badge>left {e.leaveDate ? fmtDate(e.leaveDate) : ''}</Badge>}</td>
                 </tr>
@@ -309,14 +307,12 @@ window.uBMS = window.uBMS || {};
                   <Input className="col-span-2" label={i === 0 ? 'Code' : ''} value={t.key} disabled={!canEdit} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, key: e.target.value } : y)) }))} />
                   <Input className="col-span-4" label={i === 0 ? 'Name' : ''} value={t.name} disabled={!canEdit} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)) }))} />
                   <Input className="col-span-2" label={i === 0 ? 'Days / year' : ''} type="number" placeholder="no limit" value={t.perYear ?? ''} disabled={!canEdit} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, perYear: e.target.value === '' ? null : Number(e.target.value) } : y)) }))} />
-                  <label className="col-span-1 text-xs flex items-center gap-1 pb-2"><input type="checkbox" disabled={!canEdit} checked={!!t.paid} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, paid: e.target.checked } : y)) }))} />Paid</label>
-                  <label className="col-span-2 text-xs flex items-center gap-1 pb-2"><input type="checkbox" disabled={!canEdit} checked={!!t.encash} onChange={e => setPolicy(x => ({ ...x, types: x.types.map((y, j) => (j === i ? { ...y, encash: e.target.checked } : y)) }))} />Encash on leaving</label>
                   {canEdit && <button className="col-span-1 text-rose-600 text-xs pb-2" onClick={() => setPolicy(x => ({ ...x, types: x.types.filter((_, j) => j !== i) }))} >Remove</button>}
                 </div>
               ))}
-              <p className="text-[11px] text-slate-500">Someone who joins during the year gets the quota for the remaining months only.</p>
+              <p className="text-[11px] text-slate-500">Only Sundays are paid days off: every leave is without pay. Days / year is just a limit (empty = no limit).</p>
               {canEdit && <div className="flex gap-2">
-                <Btn kind="secondary" onClick={() => setPolicy(x => ({ ...x, types: [...x.types, { key: '', name: '', paid: true, perYear: 0, encash: false }] }))}>+ Leave type</Btn>
+                <Btn kind="secondary" onClick={() => setPolicy(x => ({ ...x, types: [...x.types, { key: '', name: '', paid: false, perYear: null, encash: false }] }))}>+ Leave type</Btn>
                 <Btn onClick={async () => { await post('/api/settings/leave_policy', policy, showToast, 'Saved'); pol.reload(true); bal.reload(true); }}>Save</Btn>
               </div>}
             </div>

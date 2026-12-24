@@ -86,10 +86,8 @@ window.uBMS = window.uBMS || {};
             <option value="present">Present (full day)</option>
             <option value="half">Half day</option>
             <option value="absent">Absent</option>
-            <option value="paid_leave">Paid leave</option>
-            <option value="unpaid_leave">Unpaid leave</option>
-            <option value="off">Weekly off</option>
-            <option value="holiday">Holiday</option>
+            <option value="unpaid_leave">Leave (no pay)</option>
+            <option value="off">Sunday / weekly off</option>
           </Select>
           <Input label="Reason (kept in the record)" value={form.note} onChange={e => set('note', e.target.value)} />
         </div>
@@ -364,12 +362,11 @@ window.uBMS = window.uBMS || {};
           </div>
         </div>
         <Card>
-          <Table head={['Name', { label: 'Paid days', right: true }, { label: 'Late/early cut', right: true }, { label: 'OT pay', right: true }, { label: 'Earned 1–15', right: true }, { label: 'Advance', right: true }, { label: 'Net', right: true }, 'Status', '']}
+          <Table head={['Name', { label: 'Late/early cut', right: true }, { label: 'OT pay', right: true }, { label: 'Earned 1–15', right: true }, { label: 'Advance', right: true }, { label: 'Net', right: true }, 'Status', '']}
             empty={!lines.length && <Empty>No one has worked days in 1–15 yet.</Empty>}>
             {lines.map(l => (
               <tr key={l.staffId}>
                 <td className="py-2 pr-3 font-semibold">{l.name}{l.issues && l.issues.length ? <span className="ml-1"><Badge tone="red">{l.issues.length} missed</Badge></span> : null}<div className="font-normal text-slate-500">{l.role}</div></td>
-                <td className="py-2 pr-3 text-right tabular-nums">{num(l.attendance.paidDays, 1)}<div className="text-slate-500">{l.attendance.absent} abs</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.deductions.lateCut + l.deductions.earlyCut ? `− ${inr(l.deductions.lateCut + l.deductions.earlyCut)}` : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.earnings.overtime ? inr(l.earnings.overtime) : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earned)}</td>
@@ -451,13 +448,12 @@ window.uBMS = window.uBMS || {};
           </div>
         </div>
         <Card>
-          <Table head={['Name', 'Basis', { label: 'Paid days', right: true }, { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Paid 1–15', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Payment', '']}
+          <Table head={['Name', 'Basis', { label: 'Late/early', right: true }, { label: 'OT', right: true }, { label: 'Gross', right: true }, { label: 'Paid 1–15', right: true }, { label: 'Advance', right: true }, { label: 'EMI', right: true }, { label: 'Net', right: true }, 'Payment', '']}
             empty={!lines.length && <Empty>No staff.</Empty>}>
             {lines.map(l => (
               <tr key={l.staffId} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(l.staffId)}>
                 <td className="py-2 pr-3 font-semibold">{l.name}{l.issues && l.issues.length ? <span className="ml-1"><Badge tone="red">{l.issues.length} missed</Badge></span> : null}<div className="font-normal text-slate-500">{l.role}</div></td>
                 <td className="py-2 pr-3">{l.wageType.replace(' Basis', '')}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{num(l.attendance.paidDays, 1)}<div className="text-slate-500">{l.attendance.absent} abs</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{l.attendance.lateMinutes + l.attendance.earlyMinutes ? `${l.attendance.lateMinutes + l.attendance.earlyMinutes} min` : '—'}<div className="text-slate-500">{l.deductions.lateCut + l.deductions.earlyCut ? `− ${inr(l.deductions.lateCut + l.deductions.earlyCut)}` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{hm(l.attendance.otApprovedMinutes)}<div className="text-slate-500">{l.attendance.otPendingMinutes ? `${hm(l.attendance.otPendingMinutes)} pending` : ''}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(l.earnings.gross)}</td>
@@ -655,13 +651,13 @@ window.uBMS = window.uBMS || {};
     const set = (k, v) => setR(x => ({ ...x, [k]: v }));
     return (
       <div>
-        <PageHeader title="Payroll Rules & Holidays" subtitle="These rules decide everyone's pay. Changes save by themselves and apply to months that are not yet approved." />
+        <PageHeader title="Payroll Rules" subtitle="These rules decide everyone's pay. Changes save by themselves and apply to months that are not yet approved." />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <Card title="Rules">
             {!isOwner && <p className="text-xs text-slate-500 mb-2">Only the owner can change the rules.</p>}
             <div className="space-y-3">
               <Select label="Monthly salary is divided by" value={r.salaryBasis} disabled={!isOwner} onChange={e => set('salaryBasis', e.target.value)}>
-                <option value="calendar">Days in the month — Sundays & holidays paid</option>
+                <option value="calendar">Days in the month — Sundays paid</option>
                 <option value="fixed26">26 working days — Sundays not paid</option>
                 <option value="fixed30">30 days, every month</option>
               </Select>
@@ -682,24 +678,10 @@ window.uBMS = window.uBMS || {};
                 <Input label="Loan EMI max % of pay" type="number" disabled={!isOwner} value={r.emiMaxPercent} onChange={e => set('emiMaxPercent', e.target.value)} />
               </div>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={r.otNeedsApproval !== false} onChange={e => set('otNeedsApproval', e.target.checked)} /> Overtime must be approved before it is paid</label>
-              <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={!!r.dailyPaidHolidays} onChange={e => set('dailyPaidHolidays', e.target.checked)} /> Pay daily-wage staff for holidays</label>
-              <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday (or holiday) is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
-              {r.sandwichRule && <label className="flex items-center gap-2 text-xs ml-5"><input type="checkbox" disabled={!isOwner} checked={r.sandwichHolidays !== false} onChange={e => set('sandwichHolidays', e.target.checked)} /> Also for holidays</label>}
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
               <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift times, break and grace time are set in Setup, Shifts.</p>
               {isOwner && <div className="h-4"><SaveState state={rulesState} /></div>}
             </div>
-          </Card>
-          <Card title="Holidays (paid)">
-            <div className="flex items-end gap-2 mb-3">
-              <Input label="Date" type="date" value={newHol.date} onChange={e => setNewHol(h => ({ ...h, date: e.target.value }))} />
-              <Input className="flex-1" label="Name" value={newHol.name} onChange={e => setNewHol(h => ({ ...h, name: e.target.value }))} />
-              <Btn kind="secondary" disabled={!newHol.date} onClick={() => { setHol(l => [...l.filter(x => x.date !== newHol.date), { ...newHol }].sort((a, b) => a.date.localeCompare(b.date))); setNewHol({ date: '', name: '' }); }}>Add</Btn>
-            </div>
-            <div className="divide-y divide-slate-100 text-xs mb-3">
-              {hol.map(h => <div key={h.date} className="flex justify-between py-1.5"><span>{fmtDate(h.date)} — {h.name}</span><button className="text-rose-600" onClick={() => setHol(l => l.filter(x => x.date !== h.date))}>Remove</button></div>)}
-              {!hol.length && <Empty>No holidays added.</Empty>}
-            </div>
-            {canHol && <div className="h-4"><SaveState state={holState} /></div>}
           </Card>
           {me && me.role === 'owner' && <TestDataCard showToast={showToast} />}
         </div>
