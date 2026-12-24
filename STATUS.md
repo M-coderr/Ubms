@@ -3,8 +3,8 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.27  
-**Last Updated**: December 23, 2026  
+**Version**: 4.28  
+**Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.28 — December 24, 2026
+- uBMS Face opens much faster: the face-recognition files (about 8 MB) are now kept on the tablet for a month instead of 5 minutes, scripts are sent compressed, and unchanged files are not downloaded again. The app opens the address that worked last time straight away (checking the others at the same time), and the camera, face models and staff list load together. The first punch no longer waits for the detector to warm up.
+- New start-up look for both apps: dark splash with the app icon, a matching loading screen, clearer "Can't reach uBMS" screen. On the kiosk: a start-up screen showing Camera / Face recognition / Registered staff as each is ready, dark sign-in cards, and the punch prompt in a card under the circle. New APKs needed (4.28).
 
 ### Version 4.27 — December 23, 2026
 - Face Registration (tablet) list redesigned: progress bar, one-line To do / Done / All filter with counts, search icon, a round initial per person (green dot when registered), buttons lined up on the right, Redo + delete icon for registered faces, shorter header button.

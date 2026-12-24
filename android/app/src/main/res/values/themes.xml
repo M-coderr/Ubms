@@ -8,4 +8,9 @@
         <item name="android:colorAccent">@color/good</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- The main screen opens on the icon at once instead of a blank window. -->
+    <style name="Theme.Ubms.Launch">
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
 </resources>
