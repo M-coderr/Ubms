@@ -836,7 +836,34 @@ window.uBMS = window.uBMS || {};
                 <Input label="Strictness (0.30 very strict – 0.55 relaxed)" type="number" step="0.01" min="0.3" max="0.6" value={face.matchThreshold} onChange={e => setFace(f => ({ ...f, matchThreshold: e.target.value }))} hint="If people often get 'Not recognised', raise slightly. If anyone is ever punched as someone else, lower it." />
                 <Input label="Must beat the next person by" type="number" step="0.01" value={face.minMargin} onChange={e => setFace(f => ({ ...f, minMargin: e.target.value }))} />
                 <Input label="Frames in a row" type="number" value={face.framesNeeded} onChange={e => setFace(f => ({ ...f, framesNeeded: e.target.value }))} />
-                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!face.requireBlink} onChange={e => setFace(f => ({ ...f, requireBlink: e.target.checked }))} /> Ask for a blink or head turn (blocks photos)</label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!face.requireBlink} onChange={e => setFace(f => ({ ...f, requireBlink: e.target.checked }))} /> Ask for a blink or head turn before punching (slower; blocks someone holding up a photo)</label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.speakGreeting !== false} onChange={e => setFace(f => ({ ...f, speakGreeting: e.target.checked }))} /> Greet aloud on each punch ("Good morning, Meet.")</label>
+                {face.speakGreeting !== false && (() => {
+                  const kv = data.kioskVoices;
+                  if (!kv) return <p className="text-[11px] text-slate-500 pl-5">The gate tablet's voices show here once it runs uBMS Face 4.35 or newer.</p>;
+                  const voices = (kv.voices || []).filter(v => v.installed !== false)
+                    .sort((x, y) => (y.male - x.male) || x.lang.localeCompare(y.lang) || x.name.localeCompare(y.name));
+                  return (
+                    <div className="pl-5 space-y-1">
+                      <label className="block text-xs font-semibold text-slate-600">Voice on the gate tablet</label>
+                      <select className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white" value={face.voiceName || ''} onChange={e => setFace(f => ({ ...f, voiceName: e.target.value }))}>
+                        <option value="">Automatic: a man's English voice{kv.chosen ? ` (now ${kv.chosen})` : ''}</option>
+                        {voices.map(v => <option key={v.name} value={v.name}>{v.male ? 'Man · ' : ''}{v.name} · {v.lang}{v.net ? ' · needs internet' : ''}</option>)}
+                      </select>
+                      {kv.maleFound && !voices.some(v => v.male && /^en-GB/i.test(v.lang)) && (
+                        <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                          Using a man's {/en-in/i.test(kv.chosen) ? 'Indian' : /en-us/i.test(kv.chosen) ? 'American' : ''} English voice: no British voice is downloaded on the gate tablet. For a British voice: Android Settings → Accessibility → Text-to-speech → Speech Services by Google → ⚙ → Install voice data → English (United Kingdom) → download; then restart the uBMS Face app. Tap the line at the bottom of the kiosk screen to hear the voice.
+                        </p>
+                      )}
+                      {!kv.maleFound && (
+                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                          The gate tablet has no man's English voice installed, so it uses a woman's voice. On the tablet: Play Store → update <b>Speech Services by Google</b>; then Android Settings → Accessibility → Text-to-speech → Preferred engine: Speech Services by Google → ⚙ → Install voice data → English (United Kingdom) → download. Restart the uBMS Face app afterwards.
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-500">Reported by {kv.device || 'the gate tablet'} on {new Date(kv.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{kv.engine ? ` · engine ${kv.engine}` : ''}. A new choice reaches the tablet within 5 minutes, or at once when the app restarts.</p>
+                    </div>
+                  );
+                })()}
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.saveSnapshot !== false} onChange={e => setFace(f => ({ ...f, saveSnapshot: e.target.checked }))} /> Save a small photo with each punch (kept 90 days)</label>
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.enabled !== false} onChange={e => setFace(f => ({ ...f, enabled: e.target.checked }))} /> Face punch switched on</label>
                 <Btn onClick={async () => { await post('/api/settings/face', face, showToast, 'Saved'); reload(true); }}>Save</Btn>

@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.29  
+**Version**: 4.36  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,29 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.36 — December 24, 2026
+- Several punches in a day: only IN→OUT pairs are paid (in 10–2, in again 4–8 = 8 h; 2–4 not paid). Time punched out counts towards the shift break, so a lunch punch-out is not cut twice. A day ending on an IN (came back, never punched out) is a missed OUT for HR. Every punch is shown in the person's day detail and on Daily Attendance with the time out. Days already punched in open months are recalculated once on restart.
+
+### Version 4.35 — December 24, 2026
+- Greeting voice is now chosen from the voices the gate tablet actually has: the first man's English voice found (Google British male voices first, offline before online). The tablet reports its voices to the server; Attendance & Payroll → Setup → Face Punch → Recognition settings shows them in a **Voice on the gate tablet** list to pick from, and explains how to download a man's voice when the tablet has none. New APK (4.35).
+
+### Version 4.34 — December 24, 2026
+- The voice now says only the greeting ("Good morning, Meet."); the rest stays on the screen, and nothing is spoken when a punch fails. New voice: a calm, slightly deep British man, a little slower (in the style of a film AI butler; the tablet's own voices, not a copy of an actor's voice). Which voice, pitch and speed now come from the server, so future voice changes need no new APK. New APK (4.34).
+
+### Version 4.33 — December 24, 2026
+- The gate kiosk greets each person by first name on screen and aloud after the chime, with a line for the time of day: "Good morning, Meet. Have a great day!" (Mondays: "Have a great week!"), "Good afternoon … Welcome!", "Good evening … Have a good shift!", night "Have a good night shift!"; going out "Goodbye … Take care!", "See you soon!", "Thank you … Have a lovely evening!", "Good night, get home safe!", and on Saturday afternoon "Enjoy your Sunday!". A missed OUT adds "Please see HR about a missed punch." Switch: Attendance & Payroll → Setup → Face Punch → "Greet aloud on each punch". New APK (4.33) for the tablet's own voice; without it the browser's voice is used where it has one.
+
+### Version 4.32 — December 24, 2026
+- Face recognition gets ready several times faster. Most of the start-up wait was the tablet's graphics chip building its programs one by one on the first detection; now they are built all at once, and one program serves every picture size. On the development PC the kiosk camera can show 0.65 s after the page opens (before: about 3.5 s), fully warmed up at 1.7 s. Registered faces match exactly as before.
+- Gap between two punches of one person is now 10 seconds (was 2 minutes; setting `minSecondsBetweenPunches` in the `punch` settings). So that someone standing at the camera after punching IN is not punched OUT 10 seconds later, the kiosk also waits until the person has stepped away.
+
+### Version 4.31 — December 24, 2026
+- Face punch no longer asks for a blink or head turn: it punches as soon as the person is recognised in 3 frames in a row. The check is switched off once on existing installs and can be turned back on in Attendance & Payroll → Setup → Face Punch.
+- Success sounds on the gate kiosk: a bright rising chime for IN, a falling one for OUT, and a soft low double tone when it did not punch. No new APK needed.
+
+### Version 4.30 — December 24, 2026
+- Fix: Place Order booked the order for MG Creation when a new party name was typed. Now the order is booked only for a party picked from the list: typing a saved party's exact name selects it; an unknown name shows "Add new party" (company, contact, phone, GSTIN, short code), which saves and selects it; until then the order number and job ticket show "Party not selected" and Confirm & Book is refused with a message. A party name already saved cannot be added twice. Order desk (sales) staff can add parties too, but not customer logins.
 
 ### Version 4.29 — December 24, 2026
 - Only Sundays are paid days off: no paid leave and no extra holidays. Leave types become one "Leave (no pay)"; the Holidays card, "Paid leave" / "Holiday" day choices, "PL left" and the holiday options in the rules are gone (existing settings switched once on restart). Setup page renamed "Payroll Rules".

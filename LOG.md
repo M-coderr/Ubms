@@ -4,6 +4,77 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.36: only IN→OUT pairs are paid
+
+- Owner asked how several punches a day are handled. Found: payroll used first IN → last OUT minus the break, so time punched out in the middle was paid (09–11, 15–18 = 8 h), and IN-OUT-IN with no final OUT quietly became a half day.
+- `rebuildAttendance` (server/payroll.js): `outsideMinutes` = sum of OUT→next IN gaps; `checkOut` only when the last punch is OUT (else null → missed OUT on past days, "at work" today); hours = pairs − (break − outside, if positive).
+- `evaluateDay`: worked = (last OUT − first IN) − max(outsideMinutes, break when > 5 h); returns `punches` and `outsideMinutes`. Late from first IN, early from last OUT, OT from paired time.
+- `migratePunchPairs()` once (meta `punchPairs`) from `app.init` for open months; HR-edited days keep HR's times.
+- UI: day detail and Daily Attendance list every punch and "Xh out, not paid"; "Back inside since …".
+- Test: 10–2/4–8 = 8 h, 9–11/3–6 = 5 h, 20 min out = 8 h (break covers it), IN-OUT-IN = missed OUT.
+
+---
+
+## [2026-12-24] — v4.35: man's voice picked from the tablet's own voice list
+
+- Owner: the greeting still sounds like a woman's voice. Likely causes: the British male voice data is not downloaded (the engine then uses its default, a woman's voice, e.g. `en-GB-language`), or another TTS engine with other voice names.
+- Android: `Speaker.voicesJson()` + bridge `voices()` → `{ engine, voices: [{ name, lang, net, installed }] }` (English only).
+- `kiosk.js` (v10): `isMale()` from Google voice ids (men: en-gb-x-rjs/gbd/gbb, en-us-x-iom/iol/tpd, en-au-x-aub/aud, en-in-x-end/ene; women skipped incl. `-language`), Samsung `SMTm..`, or "male" in the name; `maleRank()` prefers that order, offline first. `voiceName` from setup wins. The chosen exact name is sent in `speakWith`'s style; pitch 0.9 only for a man's voice. The list is reported to `POST /api/face/kiosk-voices` (gate only, stored in meta `kiosk-voices`) on start and when the choice changes; re-chosen on each 5-minute settings refresh.
+- Setup (`PayrollModule.js` ?v=4.35): "Voice on the gate tablet" list (men first), reported device / engine / time, and steps to download English (United Kingdom) voice data when no man's voice was found. `face.voiceName` setting (clipped to 80 chars).
+- Android `Speaker` now asks for Google's engine (`com.google.android.tts`); Samsung phones default to Samsung's own engine. Kiosk: tapping the bottom status line says "Good afternoon. Voice check." (setup aid); setup shows a hint when only American / Indian men's voices are installed.
+- Start-up timing (kiosk.js v13): for a minute after start-up the bottom line shows "Ready N s after sign-in (camera screen at N s)" (or "after opening" when already signed in); the same marks go to the browser console as `[uBMS timing] …` (not passed to Android's log by the release app).
+- Tried on a Samsung Galaxy M12 (USB, test server): fresh install → check-code dialog (matched the server) → gate sign-in → start-up steps → camera running. The phone reported 51 English voices: no en-GB voice downloaded (so before, the default woman's voice was used); men's voices en-us-x-iom/iol/tpd and en-in-x-end/ene installed; the kiosk picked `en-us-x-iom-local`.
+- Tests: gate reports voices, others refused (403), HR sees the list, `voiceName` reaches the kiosk. 64/64 pass.
+
+---
+
+## [2026-12-24] — v4.34: greeting-only voice, JARVIS-style voice
+
+- Owner: keep the voice note to the greeting only; use a voice like JARVIS in Iron Man. A real actor's voice cannot be copied; chose the closest style the tablet's voices allow.
+- `kiosk.js` (v9): speaks `"${hello}."` only; no voice on errors or for missed punches (still on screen). `VOICE` = en-GB, Google British male voices first (`en-gb-x-rjs/gbd/gbb`, local then network), female ones (`gba/gbc/gbg`) skipped, pitch 0.85, rate 0.92. Browser fallback picks an en-GB male voice by name (George, Ryan, Daniel…).
+- Android `Speaker`: `speak(text, styleJson)` applies lang / preferred voice names / avoid list / pitch / rate (offline voices preferred, then quality); bridge `speakWith(text, style)`. So the voice is set by the server from now on. Older 4.33 apps keep using `speak(text)`.
+- Not heard on a tablet yet; the test browser has no voices.
+
+---
+
+## [2026-12-24] — v4.33: spoken greeting on every punch
+
+- Owner: greet the employee like "Good Morning, Meet" with a message for the time of day, with voice, on every punch.
+- `kiosk.js` (v8): `greeting(type, name, at)` → hello + line by hour (IN: 4–12 morning, Monday "great week"; 12–17 afternoon; 17–22 evening shift; else night shift. OUT: morning "Take care", afternoon "See you soon", 17–21 "lovely evening", else "get home safe"; Saturday after 12 "Enjoy your Sunday!" since only Sundays are off). Result screen: big line = greeting, small line = message • IN/OUT at time. `speak()` 450 ms after the chime: `uBMSNative.speak` when `canSpeak()`, else `speechSynthesis` with an en-IN voice if the device has one. Not punched: "Sorry Meet, please try again." / "Meet, you have already punched."
+- Android: `Speaker` (TextToSpeech, en-IN → UK → US, rate 0.95, media volume), created by `MainActivity` in the face app only; bridge `speak(text)` (own pages only, 300 chars max) and `canSpeak()`; manifest `<queries>` for `TTS_SERVICE` (Android 11+).
+- Setting `face.speakGreeting` (default on; added to existing installs), sent to the kiosk, checkbox in Face Punch setup (`PayrollModule.js` ?v=4.33).
+- Checked: greetings for 10 day/time cases by script; 64/64 tests (kiosk settings carry `speakGreeting`). The voice itself not heard (no speaker / tablet here).
+
+---
+
+## [2026-12-24] — v4.32: face recognition ready faster; 10-second punch gap
+
+- Owner: face recognition still takes long on the loading screen ("other apps are instant"); later: change the 2-minute punch gap to 10 seconds for now.
+- Measured in the browser: download + parse of face-api.js and all models ≈ 0.2 s (cached); the first detection runs (detector at 3 sizes, landmarks, recognition) ≈ 3.1 s, all WebGL shader compilation, done one program at a time; after that ≈ 0.1 s per check.
+- `faceEngine.js` (v3): `WEBGL_USE_SHAPES_UNIFORMS` (one program for every input size; descriptors checked identical to the old setting); new `prepare()` runs every network once under `ENGINE_COMPILE_ONLY` and waits on `checkCompileCompletionAsync()` (KHR_parallel_shader_compile) ≈ 0.2 s; `warmUp()` now does the real first runs after that. Falls back quietly where not supported.
+- `kiosk.js` (v7): waits only for `prepare()`; the punch screen shows with "Getting ready…" while `warmUp()` finishes, then the loop starts. Kiosk page start → camera can show: 0.65 s (was ≈ 3.5 s); fully warm 1.7 s (PC; a tablet is slower). `faceRegister.js` (v6) uses `prepare()` too.
+- Punch gap: `punch.minSecondsBetweenPunches: 10` (added to existing installs by `ensureSettings`; used instead of `minMinutesBetweenPunches` when set). `payroll.punchGapSeconds()`; message "Wait 10 seconds". Kiosk cooldown follows it (sent as `settings.punchGapSeconds`), error cooldown 10 s, and the person just punched is ignored until no face has been seen for 2 s.
+- Tests: `payroll.test.js` checks the 10-second message and the kiosk setting. 64/64 pass.
+
+---
+
+## [2026-12-24] — v4.31: no blink / head-turn check, punch chimes
+
+- Owner: skip the blink and nodding check, and play a success tone on punch IN and OUT.
+- `workflow.js`: face `requireBlink` now defaults to `false`; `ensureSettings` switches it off once on existing installs (flag `liveCheckOffV428`), so turning it back on in Face Punch setup is kept. Setup label explains the trade-off (slower, but blocks a photo held up).
+- `kiosk.js` (v6): the punch records whether a blink or head turn was actually seen (`blink: live.passed`) instead of always `true`. `beep()` replaced by `chime()`: Web Audio sine notes G5-B5-E6 rising for IN, E6-B5-G5 falling for OUT, with a soft octave on top; low triangle double tone for "Not punched". The audio is unlocked at start and on the first tap.
+- Tests: `payroll.test.js` checks the default is off and that the blink check still refuses when switched on. Checked by script that an old install's `requireBlink: true` becomes false once and an owner's later choice survives a restart. 63/63 pass. The sound itself was not heard in testing (no speaker in the test pane).
+
+---
+
+## [2026-12-24] — v4.30: new party on Place Order no longer booked for MG Creation
+
+- Owner (admin): typed a new party in Place Order; the order was saved under MG Creation with no error.
+- Cause: the party box only changed its text; the order used `selectedCust` = chosen customer id, which falls back to the first customer (MG Creation) and never changed unless a suggestion was clicked. Nothing compared the typed name with the party booked; the order number and job ticket kept showing MG Creation.
+- `AdminPortal.js`: `adminPartyMismatch` (typed name ≠ selected party); exact name typed → selects that party; suggestions list ends with "+ Add new party …" → inline form → `POST /api/admin/customers` → selects the new party at once (kept in `adminNewParty` until the customer list reloads); red notice under the box; "Party not selected" in the order number badges and job ticket; `handleAdminSubmitOrder` refuses while mismatched.
+- `server/app.js` `addCustomer`: refuses a company name already saved (409, case / spaces ignored); `POST /api/admin/customers` allowed for users.manage or orders.create, but creating a login still needs users.manage.
+- Tests: flow test for add / duplicate / operator & customer refused / sales adds without login (64 pass). Checked in the browser: typed new party → booking refused, no order saved; Add party & select → "Booking for Shree Ganesh Tags [SGT]".
+
 ## [2026-12-24] — v4.29: only Sundays paid off; Paid days column removed
 
 - Owner: "remove paid days column; we give only Sundays as holiday, no other paid leaves".

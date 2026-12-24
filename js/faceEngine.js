@@ -20,6 +20,10 @@
     loading = (async () => {
       if (!window.faceapi) await loadScript('/lib/face/face-api.js');
       const fa = window.faceapi;
+      // Pass picture sizes to the graphics programs as values instead of
+      // building them into each program, so one program serves every size
+      // (same results, far fewer programs to build at start-up).
+      try { fa.tf.env().set('WEBGL_USE_SHAPES_UNIFORMS', true); } catch (e) { /* older TF */ }
       try { await fa.tf.setBackend('webgl'); } catch (e) { /* falls back to cpu */ }
       await fa.tf.ready();
       await Promise.all([
@@ -32,17 +36,53 @@
     return loading;
   }
 
-  // The first detection on a tablet compiles the graphics-card programs and
-  // can take several seconds. Doing it once on a blank picture while the
-  // camera starts means the first person at the gate is not kept waiting.
+  // Before the first detection the graphics chip has to build its programs
+  // (on a tablet this took most of the start-up time). prepare() builds them
+  // all at once, in parallel, without running anything: about 0.2 s on a PC
+  // instead of about 3 s one by one.
+  let prepared = null;
+  function prepare() {
+    if (prepared) return prepared;
+    prepared = (async () => {
+      const fa = await load();
+      const tf = fa.tf;
+      if (tf.getBackend() !== 'webgl') return fa;
+      const c = blank();
+      const outs = [];
+      try {
+        tf.env().set('ENGINE_COMPILE_ONLY', true);
+        for (const inputSize of SIZES) outs.push(await fa.nets.tinyFaceDetector.forward(c, inputSize));
+        outs.push(await fa.nets.faceLandmark68Net.forward(c));
+        outs.push(await fa.nets.faceRecognitionNet.forward(c));
+        tf.env().set('ENGINE_COMPILE_ONLY', false);
+        await tf.backend().checkCompileCompletionAsync();
+        tf.backend().getUniformLocations();
+      } catch (e) {
+        /* not supported here: the programs are built on first use instead */
+      } finally {
+        try { tf.env().set('ENGINE_COMPILE_ONLY', false); } catch (e) {}
+        for (const o of outs) { try { o.dispose(); } catch (e) {} }
+      }
+      return fa;
+    })();
+    return prepared;
+  }
+
+  function blank() {
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 160;
+    const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 160, 160);
+    return c;
+  }
+
+  // One real run of every step on a blank picture, so the first person at
+  // the gate is not kept waiting. Runs while the camera is already showing.
   let warmed = null;
   function warmUp() {
     if (warmed) return warmed;
     warmed = (async () => {
-      const fa = await load();
-      const c = document.createElement('canvas');
-      c.width = 160; c.height = 160;
-      const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 160, 160);
+      const fa = await prepare();
+      const c = blank();
       for (const inputSize of SIZES) await fa.detectAllFaces(c, new fa.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.5 }));
       await fa.nets.faceLandmark68Net.detectLandmarks(c);
       await fa.computeFaceDescriptor(c);
@@ -148,5 +188,5 @@
     return `Camera problem: ${err ? err.message : 'unknown'}`;
   }
 
-  window.uBMSFace = { load, warmUp, detectAll, match, dist, eyeOpenness, headYaw, livenessTracker, snapshot, startCamera, stopCamera, cameraHelp };
+  window.uBMSFace = { load, prepare, warmUp, detectAll, match, dist, eyeOpenness, headYaw, livenessTracker, snapshot, startCamera, stopCamera, cameraHelp };
 })();

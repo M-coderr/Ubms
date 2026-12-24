@@ -770,7 +770,13 @@ function AdminPortal({
 
   // --- MODULE 1: PRODUCTION ORDER STUDIO (ADMIN ON-BEHALF) STATE ---
   const [adminOrderCustId, setAdminOrderCustId] = React.useState(users.customers[0]?.id || '');
-  const selectedCust = users.customers.find(c => c.id === adminOrderCustId) || users.customers[0];
+  // a party just added from this form, until the customer list reloads with it
+  const [adminNewParty, setAdminNewParty] = React.useState(null);
+  const selectedCust = users.customers.find(c => c.id === adminOrderCustId)
+    || (adminNewParty && adminNewParty.id === adminOrderCustId ? adminNewParty : null)
+    || users.customers[0];
+  const [adminAddParty, setAdminAddParty] = React.useState(null); // { company, name, phone, gstin, abbr }
+  const [adminAddPartyBusy, setAdminAddPartyBusy] = React.useState(false);
 
   // Customer Party Search & Suggestion State (Identical to Brand Name Entry)
   const [adminCustomerPartyQuery, setAdminCustomerPartyQuery] = React.useState(selectedCust?.company || '');
@@ -787,6 +793,26 @@ function AdminPortal({
       return comp.includes(q) || name.includes(q) || phone.includes(q) || abbr.includes(q);
     });
   }, [users.customers, adminCustomerPartyQuery]);
+
+  const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  // The order is booked for selectedCust: the typed party must be that party.
+  const adminPartyMismatch = !!(adminCustomerPartyQuery || '').trim() && !(selectedCust && sameName(adminCustomerPartyQuery, selectedCust.company));
+  const adminPartyExact = (users.customers || []).find(c => sameName(c.company, adminCustomerPartyQuery));
+
+  const handleAddNewParty = async () => {
+    if (!adminAddParty || !String(adminAddParty.company || '').trim()) return;
+    const dup = (users.customers || []).find(c => sameName(c.company, adminAddParty.company));
+    if (dup) { handleSelectCustomerParty(dup); setAdminAddParty(null); return; }
+    setAdminAddPartyBusy(true);
+    try {
+      const out = await window.uBMS.ui.post('/api/admin/customers', { ...adminAddParty, company: adminAddParty.company.trim() }, showToast, `Party ${adminAddParty.company.trim()} added`);
+      setAdminNewParty(out.customer);
+      setAdminAddParty(null);
+      handleSelectCustomerParty(out.customer);
+      if (typeof reload === 'function') reload(true);
+    } catch (e) { /* toast shown by post */ }
+    setAdminAddPartyBusy(false);
+  };
 
   const handleSelectCustomerParty = (cust) => {
     if (!cust) return;
@@ -1265,6 +1291,14 @@ function AdminPortal({
 
     if (itemsToSubmit.length === 0) {
       if (!validateAdminOrderForm()) return;
+    }
+
+    if (!(adminCustomerPartyQuery || '').trim() || adminPartyMismatch || !selectedCust) {
+      const msg = adminPartyExact
+        ? `Select "${adminPartyExact.company}" from the party list first.`
+        : `"${(adminCustomerPartyQuery || '').trim() || 'Party'}" is not a saved party. Choose one from the list, or use "Add new party".`;
+      if (showToast) showToast(msg, 'error'); else alert(msg);
+      return;
     }
 
     setAdminIsSubmitting(true);
@@ -2969,7 +3003,7 @@ function AdminPortal({
                   Place Order
                 </h1>
                 <span className="text-xs bg-slate-900 text-white font-mono font-bold px-2.5 py-1 rounded-md shadow-xs" title="Auto-generated sequential Order ID">
-                  {currentAdminOrderId}
+                  {adminPartyMismatch ? 'Party not selected' : currentAdminOrderId}
                 </span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium">
                   Admin Entry Console
@@ -3019,8 +3053,17 @@ function AdminPortal({
                       value={adminCustomerPartyQuery}
                       onFocus={() => setAdminCustomerInputFocused(true)}
                       onChange={(e) => {
-                        setAdminCustomerPartyQuery(e.target.value);
+                        const v = e.target.value;
+                        setAdminCustomerPartyQuery(v);
                         setAdminCustomerInputFocused(true);
+                        const exact = (users.customers || []).find(c => sameName(c.company, v));
+                        if (exact && exact.id !== adminOrderCustId) {
+                          setAdminOrderCustId(exact.id);
+                          setAdminBrandName(exact.company);
+                          setAdminRepeatSelectedItemCode('');
+                          setAdminRepeatSelectedItemName('');
+                          setAdminRepeatSearchQuery('');
+                        }
                       }}
                       onBlur={() => {
                         setTimeout(() => setAdminCustomerInputFocused(false), 200);
@@ -3029,7 +3072,7 @@ function AdminPortal({
                       autoComplete="off"
                     />
                     {/* Floating Customer Suggestions */}
-                    {adminCustomerInputFocused && filteredCustomerSuggestions.length > 0 && (
+                    {adminCustomerInputFocused && (filteredCustomerSuggestions.length > 0 || (adminCustomerPartyQuery.trim() && !adminPartyExact)) && (
                       <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-56 overflow-y-auto">
                         <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
                           <span>Registered Customer Parties</span>
@@ -3058,9 +3101,53 @@ function AdminPortal({
                             </span>
                           </button>
                         ))}
+                        {adminCustomerPartyQuery.trim() && !adminPartyExact && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setAdminAddParty({ company: adminCustomerPartyQuery.trim(), name: '', phone: '', gstin: '', abbr: '' });
+                              setAdminCustomerInputFocused(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50 text-xs font-bold text-emerald-700 border-t border-slate-100"
+                          >
+                            + Add new party "{adminCustomerPartyQuery.trim()}"
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
+                  {adminPartyMismatch && !adminAddParty && (
+                    <div className="mt-1.5 text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                      {adminPartyExact
+                        ? <>Choose <b>{adminPartyExact.company}</b> from the list.</>
+                        : <>"{adminCustomerPartyQuery.trim()}" is not a saved party. Pick one from the list or{' '}
+                            <button type="button" className="underline font-bold" onClick={() => setAdminAddParty({ company: adminCustomerPartyQuery.trim(), name: '', phone: '', gstin: '', abbr: '' })}>add it as a new party</button>.
+                            {' '}The order cannot be placed until then.</>}
+                    </div>
+                  )}
+                  {!adminPartyMismatch && selectedCust && (
+                    <div className="mt-1 text-[10px] text-slate-500">Booking for <b className="text-slate-700">{selectedCust.company}</b>{selectedCust.abbr ? ` [${selectedCust.abbr}]` : ''}</div>
+                  )}
+                  {adminAddParty && (
+                    <div className="mt-2 border border-emerald-200 bg-emerald-50/40 rounded-xl p-3 space-y-2">
+                      <div className="text-[11px] font-bold text-emerald-800">New party</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[['company', 'Company / firm *'], ['name', 'Contact person'], ['phone', 'Phone'], ['gstin', 'GSTIN'], ['abbr', 'Short code (e.g. MGC)']].map(([k, label]) => (
+                          <label key={k} className={`block ${k === 'company' ? 'col-span-2' : ''}`}>
+                            <span className="block text-[10px] font-semibold text-slate-600 mb-0.5">{label}</span>
+                            <input value={adminAddParty[k]} onChange={(e) => setAdminAddParty(p => ({ ...p, [k]: e.target.value }))}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400" />
+                          </label>
+                        ))}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setAdminAddParty(null)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 rounded-lg border border-slate-200 bg-white">Cancel</button>
+                        <button type="button" disabled={adminAddPartyBusy || !String(adminAddParty.company || '').trim()} onClick={handleAddNewParty}
+                          className="px-3 py-1.5 text-xs font-bold text-white rounded-lg bg-emerald-600 disabled:opacity-50">{adminAddPartyBusy ? 'Adding…' : 'Add party & select'}</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between">
@@ -3950,7 +4037,7 @@ function AdminPortal({
                   </div>
                   <div>
                     <span className="text-[10px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
-                      {currentAdminOrderId}
+                      {adminPartyMismatch ? 'Party not selected' : currentAdminOrderId}
                     </span>
                   </div>
                 </div>
@@ -3958,7 +4045,7 @@ function AdminPortal({
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between items-start gap-2">
                     <span className="text-slate-500 text-[11px]">Customer Party:</span>
-                    <span className="font-bold text-slate-900 text-right">{selectedCust?.company}</span>
+                    <span className={`font-bold text-right ${adminPartyMismatch ? 'text-rose-600' : 'text-slate-900'}`}>{adminPartyMismatch ? 'Not selected' : selectedCust?.company}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
                     <span className="text-slate-500 text-[11px]">Brand:</span>

@@ -41,6 +41,36 @@ final class NativeBridge {
         }
     }
 
+    /** Says a short greeting aloud (gate kiosk). */
+    @JavascriptInterface
+    public void speak(String text) {
+        if (!allowed()) return;
+        Speaker s = activity.speaker();
+        if (s != null) s.speak(text);
+    }
+
+    /** Same, with the voice, pitch and speed chosen by the page (JSON, see Speaker). */
+    @JavascriptInterface
+    public void speakWith(String text, String style) {
+        if (!allowed()) return;
+        Speaker s = activity.speaker();
+        if (s != null) s.speak(text, style);
+    }
+
+    /** The tablet's English voices as JSON: { engine, voices: [{ name, lang, net, installed }] }. */
+    @JavascriptInterface
+    public String voices() {
+        Speaker s = activity.speaker();
+        return s == null || !s.ready() ? "{}" : s.voicesJson();
+    }
+
+    /** Is the tablet's voice ready? If not, the page uses the browser's own voice. */
+    @JavascriptInterface
+    public boolean canSpeak() {
+        Speaker s = activity.speaker();
+        return s != null && s.ready();
+    }
+
     @JavascriptInterface
     public void printPage(String jobName) {
         if (!allowed()) return;

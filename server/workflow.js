@@ -30,6 +30,9 @@ const DEFAULT_SETTINGS = {
   },
   punch: {
     id: 'punch', minMinutesBetweenPunches: 2,
+    // v4.32: owner wants 10 seconds for now; when set, this is used instead of
+    // the minutes above. Delete it (or set it to 120) to go back to 2 minutes.
+    minSecondsBetweenPunches: 10,
   },
   payroll_rules: {
     id: 'payroll_rules',
@@ -71,8 +74,11 @@ const DEFAULT_SETTINGS = {
     matchThreshold: 0.45,        // lower = stricter (face distance)
     minMargin: 0.06,             // best match must beat the next person by this much
     framesNeeded: 3,             // same person in this many frames in a row
-    requireBlink: true,
+    requireBlink: false,         // blink / head-turn check (off since v4.28: punching is quicker)
+    liveCheckOffV428: true,      // marks that the v4.28 switch-off below has been done
     saveSnapshot: true,
+    speakGreeting: true,         // say "Good morning, Meet" aloud on each punch (v4.33)
+    voiceName: '',               // tablet voice for the greeting; '' = automatic (a man's English voice)
   },
 };
 
@@ -89,6 +95,12 @@ function ensureSettings() {
     if (saved && id === 'punch' && ('sites' in saved || 'requireGps' in saved)) {
       const { sites, requireGps, ...rest } = saved;
       saved = rest;
+      db.put('settings', saved, 'system');
+    }
+    // v4.28: the owner asked to skip the blink / head-turn check. Switch it
+    // off once on existing installs; it can be turned back on in Face Punch setup.
+    if (saved && id === 'face' && !saved.liveCheckOffV428) {
+      saved = { ...saved, requireBlink: false, liveCheckOffV428: true };
       db.put('settings', saved, 'system');
     }
     if (saved) {

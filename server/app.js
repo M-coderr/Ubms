@@ -287,6 +287,10 @@ function addStaff(ctx, b) {
 
 function addCustomer(ctx, b) {
   if (!b.company && !b.name) throw httpError(400, 'Company or contact name is required');
+  if (b.username && !can(ctx, 'users.manage')) throw httpError(403, 'Your role cannot create logins');
+  const key = (v) => String(v || '').trim().toLowerCase();
+  const same = db.list('users.customers').find(c => key(c.company) && key(c.company) === key(b.company || b.name));
+  if (same) throw httpError(409, `${same.company} is already a party`);
   return db.tx(() => {
     const id = `CUST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const c = {
@@ -334,6 +338,7 @@ function saveSettings(ctx, id, body) {
       next.matchThreshold = Math.min(0.6, Math.max(0.3, Number(next.matchThreshold) || 0.45));
       next.minMargin = Math.min(0.3, Math.max(0, Number(next.minMargin) || 0));
       next.framesNeeded = Math.min(10, Math.max(1, Math.round(Number(next.framesNeeded) || 3)));
+      next.voiceName = String(next.voiceName || '').slice(0, 80);
     }
     if (id === 'production_steps') {
       next.steps = (body.steps || []).filter(s => wf.PROD_STEPS.includes(s.key)).map(s => ({ key: s.key, label: s.label || s.key, minStaff: Math.max(1, Number(s.minStaff) || 1) }));
@@ -572,7 +577,7 @@ route('POST', '/api/me/leave/:id/cancel', async (req, res, { ctx, params }) => {
 route('POST', '/api/me/correction', async (req, res, { ctx, body }) => { requireStaff(ctx, 'self.payroll'); send(res, 200, hr.requestCorrection(ctx, body)); });
 
 // --- face punch ---------------------------------------------------------------
-route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face') }); });
+route('GET', '/api/face/staff', async (req, res, { ctx }) => { requireStaff(ctx, 'face.enroll', 'payroll.view'); send(res, 200, { staff: face.list(), settings: wf.getSetting('face'), kioskVoices: face.kioskVoices() }); });
 route('POST', '/api/face/enroll', async (req, res, { ctx, body }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, face.enroll(ctx, body)); });
 route('DELETE', '/api/face/:staffId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'face.enroll'); send(res, 200, { deleted: face.remove(ctx, params.staffId) }); });
 // HR / manager signs in on the gate kiosk to register faces (gate login stays)
@@ -587,6 +592,7 @@ route('POST', '/api/face/kiosk-admin/end', async (req, res) => {
 route('GET', '/api/face/kiosk', async (req, res, { ctx }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskData()); });
 route('POST', '/api/face/punch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskPunch(ctx, body)); });
 route('POST', '/api/face/event', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.kioskEvent(ctx, body)); });
+route('POST', '/api/face/kiosk-voices', async (req, res, { ctx, body }) => { requireStaff(ctx, 'kiosk.use'); send(res, 200, face.reportVoices(ctx, body)); });
 route('GET', '/api/face/report', async (req, res, { ctx, url }) => { requireStaff(ctx, 'payroll.view', 'face.enroll'); send(res, 200, face.report(monthParam(url))); });
 route('GET', '/api/face/photo/:punchId', async (req, res, { ctx, params }) => { requireStaff(ctx, 'payroll.view'); send(res, 200, face.photo(params.punchId)); });
 route('POST', '/api/admin/kiosk-login', async (req, res, { ctx, body }) => {
@@ -637,7 +643,7 @@ route('POST', '/api/admin/accounts/:id', async (req, res, { ctx, body, params })
   send(res, 200, out);
 });
 route('POST', '/api/admin/staff', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addStaff(ctx, body)); });
-route('POST', '/api/admin/customers', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage'); send(res, 200, addCustomer(ctx, body)); });
+route('POST', '/api/admin/customers', async (req, res, { ctx, body }) => { requireStaff(ctx, 'users.manage', 'orders.create'); send(res, 200, addCustomer(ctx, body)); });
 route('POST', '/api/admin/backup', async (req, res, { ctx }) => { requireStaff(ctx, 'settings.manage'); send(res, 200, { file: path.basename(db.backup()) }); });
 
 // --- legacy collection reads: GET /api/{collection} -------------------------------

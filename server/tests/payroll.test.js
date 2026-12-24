@@ -360,12 +360,30 @@ test('face kiosk: separate login, consent, strict match, blink, snapshot', async
   assert.equal((await owner.get('/api/face/staff')).data.staff.find(s => s.staffId === daily).descriptors, undefined);
 
   assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.55, margin: 0.2, blink: true })).status, 400, 'weak match refused');
+  // the blink / head-turn check is off by default (v4.28) and still works when switched on
+  assert.equal(data.settings.requireBlink, false);
+  assert.equal((await owner.post('/api/settings/face', { requireBlink: true })).status, 200);
   assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: false })).status, 400, 'blink required');
   assert.equal((await kiosk.post('/api/face/punch', { staffId: monthly, distance: 0.3, margin: 0.2, blink: true })).status, 404, 'not registered');
   const ok = await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.31, margin: 0.18, blink: true, frames: 3, attempts: 1, durationMs: 1800, snapshot: 'data:image/jpeg;base64,/9j/AAAA' });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   assert.equal(ok.data.type, 'in');
-  assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: true })).status, 409, 'double punch blocked');
+  const again = await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: true });
+  assert.equal(again.status, 409, 'double punch blocked');
+  assert.match(again.data.error, /Wait 10 seconds/, 'gap is 10 seconds (v4.32)');
+  assert.equal((await kiosk.get('/api/face/kiosk')).data.settings.punchGapSeconds, 10);
+  assert.equal((await kiosk.get('/api/face/kiosk')).data.settings.speakGreeting, true, 'greets aloud by default (v4.33)');
+  // v4.35: the gate tablet reports its voices; HR sees them and can pick one
+  const voiceRep = await kiosk.post('/api/face/kiosk-voices', { engine: 'com.google.android.tts', chosen: 'en-gb-x-rjs-local', maleFound: true,
+    voices: [{ name: 'en-gb-x-rjs-local', lang: 'en-GB', net: false, installed: true, male: true }, { name: 'en-GB-language', lang: 'en-GB' }] });
+  assert.equal(voiceRep.status, 200);
+  assert.equal((await owner.post('/api/face/kiosk-voices', { voices: [] })).status, 403, 'only the gate tablet reports voices');
+  const kv = (await owner.get('/api/face/staff')).data.kioskVoices;
+  assert.equal(kv.chosen, 'en-gb-x-rjs-local');
+  assert.equal(kv.voices.length, 2);
+  assert.equal(kv.voices[0].male, true);
+  assert.equal((await owner.post('/api/settings/face', { voiceName: 'en-gb-x-gbd-network' })).status, 200);
+  assert.equal((await kiosk.get('/api/face/kiosk')).data.settings.voiceName, 'en-gb-x-gbd-network');
   await kiosk.post('/api/face/event', { type: 'unrecognised' });
   const m = ok.data.at.slice(0, 7);
   const rep = (await owner.get(`/api/face/report?month=${m}`)).data;
