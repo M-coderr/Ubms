@@ -4,7 +4,7 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
-## [2026-12-24] — v4.30: no blink / head-turn check, punch chimes
+## [2026-12-24] — v4.31: no blink / head-turn check, punch chimes
 
 - Owner: skip the blink and nodding check, and play a success tone on punch IN and OUT.
 - `workflow.js`: face `requireBlink` now defaults to `false`; `ensureSettings` switches it off once on existing installs (flag `liveCheckOffV428`), so turning it back on in Face Punch setup is kept. Setup label explains the trade-off (slower, but blocks a photo held up).
@@ -12,6 +12,14 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 - Tests: `payroll.test.js` checks the default is off and that the blink check still refuses when switched on. Checked by script that an old install's `requireBlink: true` becomes false once and an owner's later choice survives a restart. 63/63 pass. The sound itself was not heard in testing (no speaker in the test pane).
 
 ---
+
+## [2026-12-24] — v4.30: new party on Place Order no longer booked for MG Creation
+
+- Owner (admin): typed a new party in Place Order; the order was saved under MG Creation with no error.
+- Cause: the party box only changed its text; the order used `selectedCust` = chosen customer id, which falls back to the first customer (MG Creation) and never changed unless a suggestion was clicked. Nothing compared the typed name with the party booked; the order number and job ticket kept showing MG Creation.
+- `AdminPortal.js`: `adminPartyMismatch` (typed name ≠ selected party); exact name typed → selects that party; suggestions list ends with "+ Add new party …" → inline form → `POST /api/admin/customers` → selects the new party at once (kept in `adminNewParty` until the customer list reloads); red notice under the box; "Party not selected" in the order number badges and job ticket; `handleAdminSubmitOrder` refuses while mismatched.
+- `server/app.js` `addCustomer`: refuses a company name already saved (409, case / spaces ignored); `POST /api/admin/customers` allowed for users.manage or orders.create, but creating a login still needs users.manage.
+- Tests: flow test for add / duplicate / operator & customer refused / sales adds without login (64 pass). Checked in the browser: typed new party → booking refused, no order saved; Add party & select → "Booking for Shree Ganesh Tags [SGT]".
 
 ## [2026-12-24] — v4.29: only Sundays paid off; Paid days column removed
 
