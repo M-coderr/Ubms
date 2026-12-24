@@ -230,6 +230,15 @@ function AdminPortal({
   const [adminSearchQty, setAdminSearchQty] = React.useState('');
   const [adminSearchRateTotal, setAdminSearchRateTotal] = React.useState('');
 
+  // Dashboard and search links open the register already filtered
+  const openOrderRegister = ({ status = 'all', id = '', customer = '' }) => {
+    setAdminOrderStatusFilter(status);
+    setAdminSearchOrderId(id);
+    setAdminSearchCustomer(customer);
+    setAdminSearchBrandSpecs(''); setAdminSearchDoriPlastic(''); setAdminSearchQty(''); setAdminSearchRateTotal('');
+    setActiveTab('all_orders');
+  };
+
   // Inventory Management State
   const [inventoryFilter, setInventoryFilter] = React.useState('all');
   const [restockItem, setRestockItem] = React.useState(null);
@@ -2989,7 +2998,23 @@ function AdminPortal({
       )}
 
       {/* MODULE 0: DASHBOARD V18 & PROFILE (Exact Replica of Video UI) */}
-      {(activeTab === 'dashboard' || activeTab === 'profile') && (
+      {activeTab === 'dashboard' && (
+        <window.uBMS.OfficeDashboard
+          me={me}
+          orders={orders}
+          invoices={invoices}
+          payments={payments}
+          production={production}
+          inventory={inventory}
+          customers={users.customers || []}
+          onTab={setActiveTab}
+          onOrders={openOrderRegister}
+          onInvoices={(status) => { setInvListSearch(''); setInvListStatusFilter(status); setActiveTab('invoice_list'); }}
+          onLedger={(customerId) => { setSelectedLedgerPartyId(customerId); setActiveTab('general_ledger'); }}
+          onOpenInvoice={onOpenInvoice}
+        />
+      )}
+      {activeTab === 'profile' && (
         <window.uBMS.DashboardV18
           activeTab={activeTab}
           portalType="admin"

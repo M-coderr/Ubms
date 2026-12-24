@@ -433,6 +433,25 @@ route('GET', '/api/orders/:id/progress', async (req, res, { ctx, params }) => {
   send(res, 200, wf.progressFor(o));
 });
 
+// Dashboard: counts the browser cannot work out from the lists it already has.
+// Each one only for people who can act on it.
+route('GET', '/api/dashboard', async (req, res, { ctx }) => {
+  requireStaff(ctx, 'orders.view');
+  const out = {};
+  if (can(ctx, 'dispatch.manage')) {
+    const ready = jobs.readyItems();
+    out.readyItems = ready.length;
+    out.readyOrders = new Set(ready.map(x => x.orderId)).size;
+  }
+  if (can(ctx, 'ot.approve')) out.overtime = engine.monthView(pay.localDate().slice(0, 7)).pendingOt.length;
+  if (can(ctx, 'payroll.manage')) {
+    const asked = hr.requestsView();
+    out.leave = asked.leave.filter(q => q.status === 'pending').length;
+    out.corrections = asked.corrections.filter(q => q.status === 'pending').length;
+  }
+  send(res, 200, out);
+});
+
 // --- production ----------------------------------------------------------------
 route('GET', '/api/production/board', async (req, res, { ctx }) => { requireStaff(ctx, 'production.view'); send(res, 200, ops.board(ctx)); });
 route('POST', '/api/production/entry', async (req, res, { ctx, body }) => { requireStaff(ctx, 'production.update'); send(res, 200, ops.recordEntry(ctx, body)); });

@@ -4,6 +4,17 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.44: UI step 2 — office dashboard and search
+
+- New `js/components/OfficeDashboard.js` replaces the office part of `DashboardV18.js` (customer dashboard and profile stay there). Blocks follow the role's permissions.
+- "Needs your attention": overdue bills, orders to approve, draft bills, overtime (this month), leave / punch requests, items ready to dispatch, approved orders without job card, job cards on hold, low stock (same rule as the stock page). Each opens its screen, filtered where the screen has a filter.
+- Figures from saved records only: orders this month / last month (no rejected or cancelled), in production, billed and received this month, to collect and overdue (posted bills, no drafts); billed / received for 6 months as chart or table; open orders by step. The fixed decorative graphs are gone.
+- Search (also Ctrl+K on the dashboard): orders, bills, customers; every word must match, exact numbers first. Order → register with that order; bill → the bill; draft → Auto Bills to Review; customer → ledger (or their orders without billing access).
+- The office "Ask Assistant" is removed: it gave fixed answers ("all operations are running smoothly") and counted draft bills as dues. The customer one is unchanged.
+- `GET /api/dashboard`: ready items, overtime, leave and correction counts, each only for roles that act on it. Test in `flow.test.js`.
+
+---
+
 ## [2026-12-24] — v4.43: jurisdiction sentence removed from bills
 
 - Owner: drop only "Subject to Ahmedabad jurisdiction." from the terms in `InvoiceModal.js`; the rest stays.

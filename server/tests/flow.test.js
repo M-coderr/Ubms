@@ -373,3 +373,17 @@ test('new party from the order form: added once, sales may add, operator / custo
   assert.equal((await desk.post('/api/admin/customers', { company: 'Desk Party' })).status, 200);
   assert.equal((await desk.post('/api/admin/customers', { company: 'Desk Party 2', username: 'dp2' })).status, 403);
 });
+
+test('dashboard counts: only for the office, and only what the role can act on', async () => {
+  const boss = (await owner.get('/api/dashboard')).data;
+  assert.deepEqual(Object.keys(boss).sort(), ['corrections', 'leave', 'overtime', 'readyItems', 'readyOrders']);
+  assert.ok(Object.values(boss).every(n => Number.isInteger(n) && n >= 0));
+  assert.equal((await customer.get('/api/dashboard')).status, 403);
+  assert.equal((await operator.get('/api/dashboard')).status, 403);
+  const s = await owner.post('/api/admin/staff', { name: 'Dispatch Desk', role: 'dispatch', username: 'dispatch1' });
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  const d = client();
+  await d.post('/api/auth/login', { username: 'dispatch1', password: s.data.login.password });
+  await d.post('/api/auth/change-password', { oldPassword: s.data.login.password, newPassword: 'secret-123' });
+  assert.deepEqual(Object.keys((await d.get('/api/dashboard')).data).sort(), ['readyItems', 'readyOrders']);
+});
