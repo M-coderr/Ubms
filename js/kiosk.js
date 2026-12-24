@@ -81,18 +81,45 @@
     $('rWho').textContent = who;
     $('rWhen').textContent = when;
     if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [80, 60, 80] : 150);
-    beep(kind === 'err' ? 220 : kind === 'in' ? 880 : 660);
+    chime(kind);
     return new Promise(res => setTimeout(() => { r.className = ''; res(); }, ms));
   }
+  // Punch sounds: a bright rising chime for IN, a falling one for OUT, and a
+  // soft low double tone when it did not punch. Made in the browser, no files.
   let audio;
-  function beep(freq) {
+  function audioCtx() {
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(); const g = audio.createGain();
-      o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
-      g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
-      o.start(); o.stop(audio.currentTime + 0.25);
-    } catch (e) {}
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+    } catch (e) { audio = null; }
+    return audio;
+  }
+  // browsers only allow sound after a first touch: get ready on any tap
+  document.addEventListener('pointerdown', audioCtx, { once: true });
+  function note(ctx, freq, at, len, type = 'sine', vol = 0.22) {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.start(at); o.stop(at + len + 0.05);
+  }
+  const TUNES = {
+    in: [[784, 0], [988, 0.11], [1319, 0.22]],   // G5 B5 E6, rising
+    out: [[1319, 0], [988, 0.11], [784, 0.22]],  // E6 B5 G5, falling
+    err: [[262, 0], [233, 0.2]],
+  };
+  function chime(kind) {
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.02;
+    const err = kind === 'err';
+    for (const [f, d] of TUNES[kind] || TUNES.err) {
+      const len = err ? 0.22 : d === 0.22 ? 0.6 : 0.3;
+      note(ctx, f, t + d, len, err ? 'triangle' : 'sine', err ? 0.18 : 0.22);
+      if (!err) note(ctx, f * 2, t + d, len * 0.6, 'sine', 0.05); // a little shine on top
+    }
   }
 
   async function refreshPeople() {
@@ -182,7 +209,7 @@
       const snap = s.saveSnapshot ? F.snapshot($('video')) : null;
       const attempts = 1 + state.failedEpisodes.filter(t => now - t < 60000).length;
       const r = await api('POST', '/api/face/punch', {
-        staffId: id, distance: c.best, margin: c.margin, frames: c.frames, blink: true,
+        staffId: id, distance: c.best, margin: c.margin, frames: c.frames, blink: live.passed,
         attempts, durationMs: now - c.firstSeen, snapshot: snap,
       });
       state.cooldown.set(id, Date.now() + 90 * 1000);
@@ -221,6 +248,7 @@
     $('bootSub').textContent = 'Getting the gate ready…';
     $('steps').classList.remove('hidden');
     tickClock(); setInterval(tickClock, 1000);
+    audioCtx();
     const camera = F.startCamera($('video'), 'user').then(
       (s) => { state.stream = s; mark('stCamera', 'done'); },
       (e) => { mark('stCamera', 'fail'); throw e; });

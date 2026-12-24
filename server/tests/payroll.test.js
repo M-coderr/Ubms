@@ -334,6 +334,9 @@ test('face kiosk: separate login, consent, strict match, blink, snapshot', async
   assert.equal((await owner.get('/api/face/staff')).data.staff.find(s => s.staffId === daily).descriptors, undefined);
 
   assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.55, margin: 0.2, blink: true })).status, 400, 'weak match refused');
+  // the blink / head-turn check is off by default (v4.28) and still works when switched on
+  assert.equal(data.settings.requireBlink, false);
+  assert.equal((await owner.post('/api/settings/face', { requireBlink: true })).status, 200);
   assert.equal((await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.3, margin: 0.2, blink: false })).status, 400, 'blink required');
   assert.equal((await kiosk.post('/api/face/punch', { staffId: monthly, distance: 0.3, margin: 0.2, blink: true })).status, 404, 'not registered');
   const ok = await kiosk.post('/api/face/punch', { staffId: daily, distance: 0.31, margin: 0.18, blink: true, frames: 3, attempts: 1, durationMs: 1800, snapshot: 'data:image/jpeg;base64,/9j/AAAA' });

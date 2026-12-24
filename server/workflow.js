@@ -71,7 +71,8 @@ const DEFAULT_SETTINGS = {
     matchThreshold: 0.45,        // lower = stricter (face distance)
     minMargin: 0.06,             // best match must beat the next person by this much
     framesNeeded: 3,             // same person in this many frames in a row
-    requireBlink: true,
+    requireBlink: false,         // blink / head-turn check (off since v4.28: punching is quicker)
+    liveCheckOffV428: true,      // marks that the v4.28 switch-off below has been done
     saveSnapshot: true,
   },
 };
@@ -89,6 +90,12 @@ function ensureSettings() {
     if (saved && id === 'punch' && ('sites' in saved || 'requireGps' in saved)) {
       const { sites, requireGps, ...rest } = saved;
       saved = rest;
+      db.put('settings', saved, 'system');
+    }
+    // v4.28: the owner asked to skip the blink / head-turn check. Switch it
+    // off once on existing installs; it can be turned back on in Face Punch setup.
+    if (saved && id === 'face' && !saved.liveCheckOffV428) {
+      saved = { ...saved, requireBlink: false, liveCheckOffV428: true };
       db.put('settings', saved, 'system');
     }
     if (saved) {

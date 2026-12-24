@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.29  
+**Version**: 4.30  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.30 — December 24, 2026
+- Face punch no longer asks for a blink or head turn: it punches as soon as the person is recognised in 3 frames in a row. The check is switched off once on existing installs and can be turned back on in Attendance & Payroll → Setup → Face Punch.
+- Success sounds on the gate kiosk: a bright rising chime for IN, a falling one for OUT, and a soft low double tone when it did not punch. No new APK needed.
 
 ### Version 4.29 — December 24, 2026
 - Only Sundays are paid days off: no paid leave and no extra holidays. Leave types become one "Leave (no pay)"; the Holidays card, "Paid leave" / "Holiday" day choices, "PL left" and the holiday options in the rules are gone (existing settings switched once on restart). Setup page renamed "Payroll Rules".

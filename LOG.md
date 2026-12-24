@@ -4,6 +4,15 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.30: no blink / head-turn check, punch chimes
+
+- Owner: skip the blink and nodding check, and play a success tone on punch IN and OUT.
+- `workflow.js`: face `requireBlink` now defaults to `false`; `ensureSettings` switches it off once on existing installs (flag `liveCheckOffV428`), so turning it back on in Face Punch setup is kept. Setup label explains the trade-off (slower, but blocks a photo held up).
+- `kiosk.js` (v6): the punch records whether a blink or head turn was actually seen (`blink: live.passed`) instead of always `true`. `beep()` replaced by `chime()`: Web Audio sine notes G5-B5-E6 rising for IN, E6-B5-G5 falling for OUT, with a soft octave on top; low triangle double tone for "Not punched". The audio is unlocked at start and on the first tap.
+- Tests: `payroll.test.js` checks the default is off and that the blink check still refuses when switched on. Checked by script that an old install's `requireBlink: true` becomes false once and an owner's later choice survives a restart. 63/63 pass. The sound itself was not heard in testing (no speaker in the test pane).
+
+---
+
 ## [2026-12-24] — v4.29: only Sundays paid off; Paid days column removed
 
 - Owner: "remove paid days column; we give only Sundays as holiday, no other paid leaves".
