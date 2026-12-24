@@ -68,3 +68,27 @@ test('dispatched / delivered cannot be set by editing the status', () => {
   const shipped = { ...before, status: 'shipped' };
   assert.doesNotThrow(() => access.guard(owner, 'orders', shipped, { ...shipped, internalNotes: ['x'] }));
 });
+
+test('company details for bills: any signed-in user, only the printed fields', async () => {
+  const http = require('node:http');
+  const auth = require('../auth');
+  const before = wf.getSetting('company');
+  const server = http.createServer(app.handle);
+  await new Promise(r => server.listen(0, r));
+  const url = `http://127.0.0.1:${server.address().port}/api/company`;
+  try {
+    assert.equal((await fetch(url)).status, 401);
+    const login = await fetch(url.replace('/company', '/auth/login'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ubms': '1' }, body: JSON.stringify({ username: 'meet', password: 'owner-pass-1' }),
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+    const changed = await fetch(url.replace('/company', '/auth/change-password'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ubms': '1', cookie }, body: JSON.stringify({ oldPassword: 'owner-pass-1', newPassword: 'owner-pass-2' }),
+    });
+    assert.equal(changed.status, 200);
+    const c = await (await fetch(url, { headers: { cookie } })).json();
+    assert.deepEqual(Object.keys(c), ['name', 'address', 'phone', 'email', 'gstin']);
+    assert.equal(c.name, before.name);
+  } finally { server.closeAllConnections(); await new Promise(r => server.close(r)); }
+});

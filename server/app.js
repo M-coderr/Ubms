@@ -406,6 +406,14 @@ route('POST', '/api/auth/change-password', async (req, res, { ctx, body }) => {
 // --- generic data (used by the existing screens) ------------------------------
 route('GET', '/api/rev', async (req, res, { ctx }) => { require_(ctx); send(res, 200, { rev: db.currentRev() }); });
 
+// Company details printed on bills: customers print their own bills too, so
+// any signed-in user may read these five fields (and nothing else).
+route('GET', '/api/company', async (req, res, { ctx }) => {
+  require_(ctx);
+  const c = wf.getSetting('company');
+  send(res, 200, Object.fromEntries(['name', 'address', 'phone', 'email', 'gstin'].map(k => [k, String(c[k] || '').trim()])));
+});
+
 route('POST', '/api/sync', async (req, res, { ctx, body }) => {
   require_(ctx);
   send(res, 200, access.applySync(ctx, body.changes, wf.afterWrite));

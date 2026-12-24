@@ -497,6 +497,7 @@ function App() {
       {invoiceOrder && (
         <window.uBMS.InvoiceModal
           order={invoiceOrder}
+          isOffice={!isCustomer}
           onClose={() => setInvoiceOrder(null)}
         />
       )}

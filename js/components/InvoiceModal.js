@@ -2,8 +2,21 @@
 // other dates, amounts and no bill number.
 window.uBMS = window.uBMS || {};
 
-function InvoiceModal({ order, onClose }) {
+function InvoiceModal({ order, isOffice = false, onClose }) {
+  // Company Settings, read fresh each time a bill is opened
+  const [company, setCompany] = React.useState(null);
+  const [companyError, setCompanyError] = React.useState('');
+  React.useEffect(() => {
+    let open = true;
+    window.uBMS.api('GET', '/api/company')
+      .then(c => { if (open) setCompany(c); })
+      .catch(() => { if (open) setCompanyError('Could not load your company details, so this bill cannot be printed yet. Close it and try again.'); });
+    return () => { open = false; };
+  }, []);
   if (!order) return null;
+
+  const co = company || {};
+  const missing = company ? [['name', 'name'], ['address', 'address'], ['phone', 'phone'], ['email', 'email'], ['gstin', 'GSTIN']].filter(([k]) => !co[k]).map(([, l]) => l) : [];
 
   const formatCurrency = window.uBMS.formatCurrency;
   const formatDate = window.uBMS.formatDate;
@@ -29,7 +42,8 @@ function InvoiceModal({ order, onClose }) {
           <div className="flex items-center space-x-3">
             <button
               onClick={handlePrint}
-              className="bg-brand-700 hover:bg-brand-800 text-white font-medium text-xs px-4 py-2 rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors"
+              disabled={!company}
+              className="bg-brand-700 hover:bg-brand-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-xs px-4 py-2 rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors"
             >
               <span>Print / Save as PDF</span>
             </button>
@@ -42,6 +56,13 @@ function InvoiceModal({ order, onClose }) {
           </div>
         </div>
 
+        {companyError && <div role="alert" className="no-print px-4 py-2 text-xs text-rose-700 bg-rose-50 border-b border-rose-200">{companyError}</div>}
+        {isOffice && missing.length > 0 && (
+          <div className="no-print px-4 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-200">
+            Not printed because it is empty in Company &amp; Rates: <b>{missing.join(', ')}</b>.
+          </div>
+        )}
+
         {/* Printable Document Sheet */}
         <div id="printable-invoice" className="p-8 sm:p-10 bg-white text-slate-900 space-y-6">
           
@@ -49,13 +70,12 @@ function InvoiceModal({ order, onClose }) {
           <div className="flex flex-col sm:flex-row justify-between items-start pb-6 border-b-2 border-slate-900 gap-4">
             <div>
               <div className="flex items-center space-x-2">
-                <span className="text-2xl font-black tracking-tight text-slate-900">uBMS</span>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Enterprises Ltd.</span>
+                <span className="text-2xl font-black tracking-tight text-slate-900">{co.name}</span>
               </div>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Plot 108, Phase 2, Industrial Estate, Ahmedabad, Gujarat 382445<br />
-                CIN: U22100GJ2020PTC118921<br />
-                support@ubms.internal &bull; +91 79 4890 2200
+                {co.address && <span className="block whitespace-pre-line">{co.address}</span>}
+                {co.gstin && <span className="block">GSTIN: <strong>{co.gstin}</strong></span>}
+                {(co.email || co.phone) && <span className="block">{[co.email, co.phone].filter(Boolean).join(' • ')}</span>}
               </p>
             </div>
 
@@ -220,7 +240,7 @@ function InvoiceModal({ order, onClose }) {
               Generated electronically by <strong>uBMS OMS System</strong>.
             </div>
             <div className="text-right">
-              <div className="font-bold text-slate-800">For uBMS Enterprises</div>
+              <div className="font-bold text-slate-800">For {co.name}</div>
               <div className="mt-6 text-[10px] text-slate-400">Authorized Signatory</div>
             </div>
           </div>

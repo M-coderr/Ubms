@@ -4,6 +4,16 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.42: company details on bills come from Company Settings
+
+- The printed bill had a made-up company in the code ("uBMS Enterprises Ltd.", Ahmedabad address, CIN, support@ubms.internal). `InvoiceModal` now reads name, address, phone, email and GSTIN from `GET /api/company` each time a bill is opened; the signature line uses the same name. The CIN is gone (there is no such setting).
+- `GET /api/company`: any signed-in user (customers print their own bills), only those five fields. `/api/settings` stays office-only.
+- Empty fields are left out, and the office sees which ones above the bill (not printed). Print is off until the details are loaded; a failed load shows a message.
+- Unchanged: the "Subject to Ahmedabad jurisdiction" line in the terms.
+- Test: `billing.test.js` (company details).
+
+---
+
 ## [2026-12-24] — v4.41: printed bill is the saved bill; blue theme
 
 - Bug: "Print / PDF" (Invoice List, Invoice Register) and the bill links on the dashboard opened the *order* of the bill, so INV-2026-003 printed as INV-MGC01 with the order's dates and amounts. All of them now pass the saved invoice to `InvoiceModal`. "Check Invoice" on the dispatch card finds the bill with `findInvoiceForItem`, or says there is none.
