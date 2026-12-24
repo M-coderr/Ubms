@@ -16,6 +16,11 @@
   // Start downloading the face models at once (usually from the tablet's
   // cache), while the page is still asking the server who is signed in.
   const modelsReady = F.prepare();
+  // Start-up timing, written to the browser console (on the tablet: Android's log, tag "chromium").
+  const T0 = performance.now();
+  const timing = { pageToModels: null };
+  modelsReady.then(() => { timing.pageToModels = Math.round(performance.now() - T0); }).catch(() => {});
+  function logTiming(label, since) { try { console.info(`[uBMS timing] ${label}: ${Math.round(performance.now() - since)} ms`); } catch (e) {} }
   modelsReady.catch(() => {});
 
   async function api(method, url, body) {
@@ -53,6 +58,7 @@
     form.append(field('Username', u), field('Password', pw), b);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      window.__signInAt = performance.now();
       b.disabled = true; b.textContent = 'Signing in…';
       try {
         const r = await api('POST', '/api/auth/login', { username: u.value.trim(), password: pw.value });
@@ -368,6 +374,8 @@
 
   // The camera, the face models and the staff list load at the same time.
   async function start() {
+    const tStart = window.__signInAt || T0; // from Sign in, or from the page opening when already signed in
+    logTiming('page open → start', T0);
     $('login').classList.add('hidden');
     const boot = $('boot');
     boot.classList.remove('hidden', 'gone', 'failed');
@@ -376,12 +384,12 @@
     tickClock(); setInterval(tickClock, 1000);
     audioCtx();
     const camera = F.startCamera($('video'), 'user').then(
-      (s) => { state.stream = s; mark('stCamera', 'done'); },
+      (s) => { state.stream = s; mark('stCamera', 'done'); logTiming('camera ready', tStart); },
       (e) => { mark('stCamera', 'fail'); throw e; });
     const models = modelsReady.then(
-      () => mark('stModels', 'done'),
+      () => { mark('stModels', 'done'); logTiming('face models ready', tStart); },
       (e) => { mark('stModels', 'fail'); throw e; });
-    const people = refreshPeople().then((ok) => { mark('stPeople', ok ? 'done' : 'fail'); return ok; });
+    const people = refreshPeople().then((ok) => { mark('stPeople', ok ? 'done' : 'fail'); logTiming('staff list ready', tStart); return ok; });
     camera.catch(() => {}); models.catch(() => {});
     try { await camera; } catch (e) { return bootFail('Camera not available', F.cameraHelp(e)); }
     try { await models; } catch (e) { return bootFail('Could not load face recognition', `${e.message}. Check the connection to the uBMS server.`); }
@@ -391,7 +399,16 @@
     say('Getting ready…', '');
     boot.classList.add('gone');
     setTimeout(() => boot.classList.add('hidden'), 300);
+    logTiming('punch screen shown', tStart);
+    const shownAt = performance.now();
     await F.warmUp();
+    logTiming('ready to punch (warmed up)', tStart);
+    console.info(`[uBMS timing] models were ready ${timing.pageToModels} ms after the page opened`);
+    // shown for a minute in the status line, so the start-up time can be read off the screen
+    const sec = (ms) => (ms / 1000).toFixed(1);
+    const before = $('status').textContent;
+    $('status').textContent = `Ready ${sec(performance.now() - tStart)} s after ${window.__signInAt ? 'sign-in' : 'opening'} (camera screen at ${sec(shownAt - tStart)} s) • ${before}`;
+    setTimeout(() => { if ($('status').textContent.startsWith('Ready ')) $('status').textContent = before; }, 60 * 1000);
     say('Look at the camera to punch', state.people.length ? 'Stand inside the circle' : 'No faces registered yet');
     setInterval(refreshPeople, 5 * 60 * 1000);
     if (navigator.wakeLock) {
