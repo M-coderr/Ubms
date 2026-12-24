@@ -2,17 +2,64 @@
 window.uBMS = window.uBMS || {};
 
 const STAGES = [
-  { key: 'pending', label: 'Pending Approval', color: 'amber', icon: 'clock' },
+  { key: 'pending', label: 'Awaiting Approval', color: 'amber', icon: 'clock' },
   { key: 'approved', label: 'Approved', color: 'emerald', icon: 'check-circle' },
   { key: 'rejected', label: 'Rejected', color: 'rose', icon: 'x-circle' },
   { key: 'in_production', label: 'In Production', color: 'sky', icon: 'cog' },
-  { key: 'ready_dispatch', label: 'Quality Check / Ready', color: 'purple', icon: 'package' },
-  { key: 'shipped', label: 'Dispatched / In Transit', color: 'orange', icon: 'truck' },
+  { key: 'ready_dispatch', label: 'Ready to Dispatch', color: 'purple', icon: 'package' },
+  { key: 'shipped', label: 'Dispatched', color: 'orange', icon: 'truck' },
   { key: 'delivered', label: 'Delivered', color: 'emerald', icon: 'check' },
   { key: 'cancelled', label: 'Cancelled', color: 'rose', icon: 'x-circle' },
-  { key: 'placed', label: 'Pending Approval', color: 'amber', icon: 'clock' },
+  { key: 'placed', label: 'Awaiting Approval', color: 'amber', icon: 'clock' },
   { key: 'confirmed', label: 'Approved', color: 'emerald', icon: 'check-circle' }
 ];
+
+// ---------------------------------------------------------------------------
+// One set of status names for every screen. An order's saved `status` is broad
+// (in_production); its `stage` says where it really is (printing, punching ...).
+// Screens show orderStageLabel() and never the raw status. Labels match
+// STAGES in server/workflow.js.
+// ---------------------------------------------------------------------------
+const STAGE_LABELS = {
+  pending: 'Awaiting Approval', approved: 'Approved', cutting: 'Paper Cutting', printing: 'Printing', punching: 'Punching',
+  handwork: 'Handwork', ready_dispatch: 'Ready to Dispatch', dispatched: 'Dispatched', delivered: 'Delivered',
+  rejected: 'Rejected', cancelled: 'Cancelled'
+};
+const STAGE_FROM_STATUS = { placed: 'pending', pending: 'pending', approved: 'approved', confirmed: 'approved', in_production: 'cutting', ready_dispatch: 'ready_dispatch', shipped: 'dispatched', delivered: 'delivered', rejected: 'rejected', cancelled: 'cancelled' };
+const FLOOR_STAGES = ['cutting', 'printing', 'punching', 'handwork'];
+
+// The status decides, so a change shows at once; `stage` (worked out on the
+// server) only adds the detail while the order is in production. An order put
+// in production without job cards is still at "approved".
+function orderStage(order) {
+  const o = order || {};
+  if (o.status === 'in_production' && (o.stage === 'approved' || FLOOR_STAGES.includes(o.stage))) return o.stage;
+  return STAGE_FROM_STATUS[o.status] || o.stage || 'pending';
+}
+const orderStageLabel = (order) => STAGE_LABELS[orderStage(order)] || orderStage(order);
+
+// Broad group used by filters and counts: pending, approved, in_production,
+// ready_dispatch, shipped, delivered, rejected, cancelled
+function orderGroup(order) {
+  const s = orderStage(order);
+  if (FLOOR_STAGES.includes(s)) return 'in_production';
+  return s === 'dispatched' ? 'shipped' : s;
+}
+
+const STAGE_TONES = {
+  pending: 'bg-amber-50 text-amber-800 border border-amber-200',
+  approved: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  in_production: 'bg-sky-50 text-sky-700 border border-sky-200',
+  ready_dispatch: 'bg-purple-50 text-purple-700 border border-purple-200',
+  shipped: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+  delivered: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+  rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
+  cancelled: 'bg-slate-100 text-slate-600 border border-slate-200'
+};
+const orderStageTone = (order) => STAGE_TONES[orderGroup(order)] || STAGE_TONES.cancelled;
+
+const INVOICE_LABELS = { paid: 'Paid', partial: 'Partly Paid', unpaid: 'Unpaid', draft: 'Draft' };
+const invoiceStatusLabel = (inv) => INVOICE_LABELS[inv && inv.status] || (inv && STAGE_LABELS[inv.status]) || 'Unpaid';
 
 const ROLES = {
   admin: {
@@ -641,6 +688,7 @@ function getNextItemCode(abbr, orders = [], stagedItems = []) {
 }
 
 window.uBMS.STAGES = STAGES;
+Object.assign(window.uBMS, { STAGE_LABELS, orderStage, orderStageLabel, orderStageTone, orderGroup, invoiceStatusLabel });
 window.uBMS.ROLES = ROLES;
 window.uBMS.HANDWORK_DEFAULTS = HANDWORK_DEFAULTS;
 window.uBMS.DataService = DataService;

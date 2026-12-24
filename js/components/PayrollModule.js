@@ -53,7 +53,7 @@ window.uBMS = window.uBMS || {};
   }
   function SaveState({ state }) {
     const text = { waiting: 'Saving…', saving: 'Saving…', saved: 'Saved', error: 'Not saved — check the values' }[state];
-    return text ? <span className={`text-[11px] ${state === 'error' ? 'text-rose-600' : 'text-slate-500'}`}>{text}</span> : null;
+    return text ? <span className={`text-[12px] ${state === 'error' ? 'text-rose-600' : 'text-slate-500'}`}>{text}</span> : null;
   }
 
   function MonthPicker({ month, setMonth }) {
@@ -166,7 +166,7 @@ window.uBMS = window.uBMS || {};
         </div>
         <div className="max-h-[45vh] overflow-y-auto border border-slate-200 rounded-xl">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-slate-50"><tr className="text-left text-[10px] uppercase text-slate-500">
+            <thead className="sticky top-0 bg-slate-50"><tr className="text-left text-[12px] uppercase text-slate-500">
               <th className="p-2">Date</th><th className="p-2">Day</th><th className="p-2">IN – OUT</th><th className="p-2 text-right">Worked</th><th className="p-2 text-right">Late</th><th className="p-2 text-right">Early</th><th className="p-2 text-right">OT</th><th className="p-2"></th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
@@ -181,7 +181,7 @@ window.uBMS = window.uBMS || {};
                       const t = (v) => (v ? v.replace(/^0/, '') : 'no OUT');
                       const rows = pairs.map((pr, i) => <div key={i} className="tabular-nums">{t(pr[0])} – {t(pr[1])}</div>);
                       const out = d.outsideMinutes ? <span className="text-rose-700">{hm(d.outsideMinutes)} out, not paid</span> : null;
-                      return <div className="text-[10px] text-slate-500 whitespace-normal mt-0.5">
+                      return <div className="text-[12px] text-slate-500 whitespace-normal mt-0.5">
                         {pairs.length <= 2 ? <>{rows}{out}</> : <details>
                           <summary className="cursor-pointer select-none font-semibold text-slate-600">{pairs.length} in–out pairs{out ? <span className="font-normal"> · {out}</span> : null}</summary>
                           {rows}
@@ -314,7 +314,7 @@ window.uBMS = window.uBMS || {};
               <Input label="Date" type="date" value={f.date} onChange={e => setF(x => ({ ...x, date: e.target.value }))} />
               <Input label="Reference" value={f.ref} onChange={e => setF(x => ({ ...x, ref: e.target.value }))} />
             </div>
-            <p className="text-[11px] text-slate-500">Pay less than {inr(line.due)} to pay in parts (e.g. some cash now, the rest by bank). Each part goes into the cash / bank book.</p>
+            <p className="text-[12px] text-slate-500">Pay less than {inr(line.due)} to pay in parts (e.g. some cash now, the rest by bank). Each part goes into the cash / bank book.</p>
             <Btn kind="good" disabled={!(Number(f.amount) > 0) || Number(f.amount) > line.due + 0.005} onClick={pay}>{Number(f.amount) < line.due ? `Pay ${inr(Number(f.amount) || 0)} now` : `Pay ${inr(line.due)}`}</Btn>
           </div>
         )}
@@ -675,7 +675,7 @@ window.uBMS = window.uBMS || {};
                 <option value="fixed30">30 days, every month</option>
               </Select>
               <div>
-                <span className="block text-[11px] font-semibold text-slate-600 mb-1">Weekly off (shifts can have their own)</span>
+                <span className="block text-[12px] font-semibold text-slate-600 mb-1">Weekly off (shifts can have their own)</span>
                 <div className="flex flex-wrap gap-2">{WEEKDAY.map((d, i) => (
                   <label key={d} className="flex items-center gap-1 text-xs"><input type="checkbox" disabled={!isOwner} checked={(r.weeklyOffDays || []).includes(i)} onChange={e => set('weeklyOffDays', e.target.checked ? [...(r.weeklyOffDays || []), i] : (r.weeklyOffDays || []).filter(x => x !== i))} />{d}</label>
                 ))}</div>
@@ -692,7 +692,7 @@ window.uBMS = window.uBMS || {};
               </div>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!isOwner} checked={r.otNeedsApproval !== false} onChange={e => set('otNeedsApproval', e.target.checked)} /> Overtime must be approved before it is paid</label>
               <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={!isOwner} checked={!!r.sandwichRule} onChange={e => set('sandwichRule', e.target.checked)} /> <span><strong>Sandwich rule</strong>: a Sunday is not paid when the person is absent on the working day before <em>and</em> after it.</span></label>
-              <p className="text-[11px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift times, break and grace time are set in Setup, Shifts.</p>
+              <p className="text-[12px] text-slate-500">A forgotten OUT punch always has to be fixed by HR before the month can be approved. Shift times, break and grace time are set in Setup, Shifts.</p>
               {isOwner && <div className="h-4"><SaveState state={rulesState} /></div>}
             </div>
           </Card>
@@ -852,7 +852,7 @@ window.uBMS = window.uBMS || {};
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.speakGreeting !== false} onChange={e => setFace(f => ({ ...f, speakGreeting: e.target.checked }))} /> Greet aloud on each punch ("Good morning, Meet.")</label>
                 {face.speakGreeting !== false && (() => {
                   const kv = data.kioskVoices;
-                  if (!kv) return <p className="text-[11px] text-slate-500 pl-5">The gate tablet's voices show here once it runs uBMS Face 4.35 or newer.</p>;
+                  if (!kv) return <p className="text-[12px] text-slate-500 pl-5">The gate tablet's voices show here once it runs uBMS Face 4.35 or newer.</p>;
                   const voices = (kv.voices || []).filter(v => v.installed !== false)
                     .sort((x, y) => (y.male - x.male) || x.lang.localeCompare(y.lang) || x.name.localeCompare(y.name));
                   return (
@@ -863,16 +863,16 @@ window.uBMS = window.uBMS || {};
                         {voices.map(v => <option key={v.name} value={v.name}>{v.male ? 'Man · ' : ''}{v.name} · {v.lang}{v.net ? ' · needs internet' : ''}</option>)}
                       </select>
                       {kv.maleFound && !voices.some(v => v.male && /^en-GB/i.test(v.lang)) && (
-                        <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <p className="text-[12px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2">
                           Using a man's {/en-in/i.test(kv.chosen) ? 'Indian' : /en-us/i.test(kv.chosen) ? 'American' : ''} English voice: no British voice is downloaded on the gate tablet. For a British voice: Android Settings → Accessibility → Text-to-speech → Speech Services by Google → ⚙ → Install voice data → English (United Kingdom) → download; then restart the uBMS Face app. Tap the line at the bottom of the kiosk screen to hear the voice.
                         </p>
                       )}
                       {!kv.maleFound && (
-                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                        <p className="text-[12px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
                           The gate tablet has no man's English voice installed, so it uses a woman's voice. On the tablet: Play Store → update <b>Speech Services by Google</b>; then Android Settings → Accessibility → Text-to-speech → Preferred engine: Speech Services by Google → ⚙ → Install voice data → English (United Kingdom) → download. Restart the uBMS Face app afterwards.
                         </p>
                       )}
-                      <p className="text-[11px] text-slate-500">Reported by {kv.device || 'the gate tablet'} on {new Date(kv.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{kv.engine ? ` · engine ${kv.engine}` : ''}. A new choice reaches the tablet within 5 minutes, or at once when the app restarts.</p>
+                      <p className="text-[12px] text-slate-500">Reported by {kv.device || 'the gate tablet'} on {new Date(kv.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{kv.engine ? ` · engine ${kv.engine}` : ''}. A new choice reaches the tablet within 5 minutes, or at once when the app restarts.</p>
                     </div>
                   );
                 })()}
@@ -933,7 +933,7 @@ window.uBMS = window.uBMS || {};
                       <td className="py-2 pr-3 text-right">{p.avgAttempts}</td><td className="py-2 pr-3 text-right">{p.avgSeconds}</td></tr>
                   ))}
                 </Table>
-                <p className="text-[11px] text-slate-500 mt-2">Low confidence or many tries for one person: register them again on the gate tablet in normal gate light.</p>
+                <p className="text-[12px] text-slate-500 mt-2">Low confidence or many tries for one person: register them again on the gate tablet in normal gate light.</p>
               </Card>
               <Card title="Recent face punches">
                 <div className="max-h-[420px] overflow-y-auto">

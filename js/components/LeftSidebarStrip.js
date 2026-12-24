@@ -13,6 +13,15 @@ function LeftSidebarStrip({
   orders
 }) {
   const [showPersonaPopover, setShowPersonaPopover] = React.useState(false);
+  // Wide: icon and name side by side. Narrow (always on tablets): the name sits
+  // under the icon, so no icon is ever without its name.
+  const [narrow, setNarrow] = React.useState(() => { try { return localStorage.getItem('ubms-sidebar') === 'narrow'; } catch (e) { return false; } });
+  const toggleNarrow = () => setNarrow(v => {
+    try { localStorage.setItem('ubms-sidebar', v ? 'wide' : 'narrow'); } catch (e) {}
+    return !v;
+  });
+  const row = narrow ? 'flex-col gap-1 px-1 py-1.5 text-center' : 'flex-col gap-1 px-1 py-1.5 text-center lg:flex-row lg:gap-3 lg:px-3 lg:py-2.5 lg:text-left';
+  const nameSize = narrow ? 'text-[12px] leading-tight' : 'text-[12px] leading-tight lg:text-sm';
 
   // Determine active group ID from the current tab
   const activeGroupId = currentPortal === 'customer'
@@ -152,7 +161,7 @@ function LeftSidebarStrip({
   };
 
   return (
-    <aside className="hidden md:flex flex-col items-center justify-between bg-white text-stone-800 my-4 ml-3 rounded-[30px] py-4 w-12 sm:w-12.5 border border-stone-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)] z-40 sticky top-4 h-[calc(100vh-2rem)] shrink-0 select-none transition-all duration-300">
+    <aside aria-label="Main menu" className={`hidden md:flex flex-col bg-white text-stone-800 my-4 ml-3 rounded-3xl py-3 px-2 w-24 ${narrow ? '' : 'lg:w-48'} border border-stone-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)] z-40 sticky top-4 h-[calc(100vh-2rem)] shrink-0 select-none no-print`}>
       
       {/* Top: Compact Brand Asterisk */}
       <div className="flex flex-col items-center">
@@ -173,67 +182,63 @@ function LeftSidebarStrip({
             <path d="M18.7 5.3 C19.1 5.7, 19.1 6.4, 18.7 6.8 L16.6 8.9 C16.2 9.3, 15.5 9.3, 15.1 8.9 C14.7 8.4, 14.7 7.8, 15.1 7.4 L17.2 5.3 C17.6 4.9, 18.2 4.9, 18.7 5.3 Z" />
             <path d="M8.9 15.1 C9.3 15.5, 9.3 16.2, 8.9 16.6 L6.8 18.7 C6.4 19.1, 5.7 19.1, 5.3 18.7 C4.9 18.2, 4.9 17.6, 5.3 17.2 L7.4 15.1 C7.8 14.7, 8.4 14.7, 8.9 15.1 Z" />
           </svg>
-          <div className="absolute left-full ml-3 px-2 py-0.5 bg-[#18181b] text-white text-[11px] font-semibold rounded-md shadow-xl pointer-events-none whitespace-nowrap opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all z-50">
-            uBMS
-          </div>
         </button>
       </div>
 
-      {/* Center Stack: Level 1 Module Groups */}
-      <div className="flex flex-col items-center space-y-2.5 my-auto py-2">
+      {/* Level 1 module groups */}
+      <nav className="flex-1 min-h-0 overflow-y-auto space-y-1 py-3">
         {currentGroupsList.map((item) => {
           const isActive = activeGroupId === item.id && currentTab !== 'profile';
-
           return (
-            <div key={item.id} className="relative group flex items-center">
-              <button
-                type="button"
-                onClick={() => handleGroupSelect(item.id)}
-                className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${
-                  isActive
-                    ? 'bg-[#18181b] text-white shadow-xs scale-105'
-                    : 'text-stone-400 hover:text-stone-800 hover:bg-stone-100'
-                }`}
-                title={item.label}
-              >
-                {item.icon}
-              </button>
-
-              {/* Sleek Tooltip */}
-              <div className="absolute left-full ml-3 px-2.5 py-1 bg-[#18181b] text-white text-[11px] font-semibold rounded-lg shadow-xl pointer-events-none whitespace-nowrap opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all duration-150 z-50">
-                {item.label}
-              </div>
-            </div>
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleGroupSelect(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`w-full flex items-center rounded-xl transition-colors cursor-pointer ${row} ${
+                isActive ? 'bg-[#18181b] text-white' : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+              }`}
+            >
+              <span className="shrink-0" aria-hidden="true">{item.icon}</span>
+              <span className={`font-semibold ${nameSize}`}>{item.label}</span>
+            </button>
           );
         })}
-      </div>
+      </nav>
 
-      {/* Bottom: Profile Icon */}
-      <div className="flex flex-col items-center pt-1">
-        <div className="relative group">
+      {/* Bottom: width switch and account */}
+      <div className="pt-2 border-t border-stone-100">
+        <button
+          type="button"
+          onClick={toggleNarrow}
+          aria-label={narrow ? 'Widen menu' : 'Narrow menu'}
+          className="hidden lg:flex w-full items-center justify-center rounded-xl py-1.5 mb-1 text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+        >
+          <svg className={`w-4 h-4 ${narrow ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="11 17 6 12 11 7" /><polyline points="18 17 13 12 18 7" /></svg>
+        </button>
+        <div className="relative">
           <button
             type="button"
             onClick={() => {
               onTabChange('profile');
               setShowPersonaPopover(prev => !prev);
             }}
-            className={`w-8 h-8 rounded-full border border-stone-200 overflow-hidden flex items-center justify-center shadow-2xs cursor-pointer hover:scale-105 transition-all ${
-              currentTab === 'profile' ? 'ring-2 ring-stone-900 ring-offset-1' : ''
+            className={`w-full flex items-center rounded-xl cursor-pointer transition-colors ${row} ${
+              currentTab === 'profile' ? 'bg-stone-100' : 'hover:bg-stone-100'
             }`}
           >
+            <span className="w-8 h-8 shrink-0 rounded-full border border-stone-200 overflow-hidden flex items-center justify-center">
             {activePersona?.avatar ? (
-              <span className="font-bold text-[10px] text-stone-700">{activePersona.avatar}</span>
+              <span className="font-bold text-[12px] text-stone-700">{activePersona.avatar}</span>
             ) : (
               <svg className="w-full h-full text-stone-700 bg-stone-100 p-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
             )}
+            </span>
+            <span className={`font-semibold text-stone-800 max-w-full truncate ${nameSize}`}>{activePersona?.name || 'Profile'}</span>
           </button>
-          
-          <div className="absolute left-full ml-3 px-2 py-1 bg-[#18181b] text-white text-[11px] font-semibold rounded-lg shadow-xl pointer-events-none whitespace-nowrap opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all z-50">
-            Profile ({activePersona?.name || 'User'})
-          </div>
 
           {/* Account menu */}
           {showPersonaPopover && (
@@ -241,7 +246,7 @@ function LeftSidebarStrip({
               <div className="flex items-start justify-between pb-2 border-b border-stone-100 mb-2">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-stone-900 truncate">{me?.name}</div>
-                  <div className="text-[10px] text-stone-500 truncate">{me?.roleLabel} &bull; {me?.username}</div>
+                  <div className="text-[12px] text-stone-500 truncate">{me?.roleLabel} &bull; {me?.username}</div>
                 </div>
                 <button type="button" onClick={(e) => { e.stopPropagation(); setShowPersonaPopover(false); }} className="text-stone-400 hover:text-stone-800 text-xs px-1" aria-label="Close">✕</button>
               </div>

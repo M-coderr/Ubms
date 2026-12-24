@@ -651,7 +651,7 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Crop &amp; Optimize Tag Artwork
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[12px] text-slate-500">
                 Drag handles to resize crop box • Scroll mouse wheel to zoom • Drag artwork to position
               </p>
             </div>
@@ -735,11 +735,11 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
                 />
 
                 {/* Corner Help Badges */}
-                <div className="absolute top-2.5 left-2.5 bg-slate-900/75 text-white text-[10px] px-2.5 py-1 rounded-lg backdrop-blur-md pointer-events-none font-mono">
+                <div className="absolute top-2.5 left-2.5 bg-slate-900/75 text-white text-[12px] px-2.5 py-1 rounded-lg backdrop-blur-md pointer-events-none font-mono">
                   {Math.round(zoom * 100)}% • {rotation}° {flipH ? '• Flip H' : ''} {flipV ? '• Flip V' : ''}
                 </div>
 
-                <div className="absolute bottom-2.5 right-2.5 bg-slate-900/75 text-white text-[10px] px-2.5 py-1 rounded-lg backdrop-blur-md pointer-events-none">
+                <div className="absolute bottom-2.5 right-2.5 bg-slate-900/75 text-white text-[12px] px-2.5 py-1 rounded-lg backdrop-blur-md pointer-events-none">
                   Scroll wheel zooms • Drag handles resize
                 </div>
               </div>
@@ -821,7 +821,7 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                   <span className="uppercase tracking-wider">Live Tag Preview</span>
                   {exportDimensions.width > 0 && (
-                    <span className="text-[10px] font-mono text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    <span className="text-[12px] font-mono text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                       {exportDimensions.width} × {exportDimensions.height} px
                     </span>
                   )}
@@ -844,7 +844,7 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono pt-1">
+                <div className="flex items-center justify-between text-[12px] text-slate-500 font-mono pt-1">
                   <span>Preset: <strong>{aspectRatio}</strong></span>
                   <span>Scale: <strong>{Math.round(zoom * 100)}%</strong></span>
                 </div>
@@ -859,7 +859,7 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
                       <span>🔍</span>
                       <span>Zoom Level</span>
                     </span>
-                    <span className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                    <span className="font-mono text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[12px]">
                       {Math.round(zoom * 100)}%
                     </span>
                   </div>
@@ -903,7 +903,7 @@ function ImageCropModal({ imageSrc, onSave, onClose }) {
                     ↺ Reset Adjustments
                   </button>
 
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[12px] text-slate-400 font-mono">
                     Shift + Drag / Arrows for fast pan
                   </span>
                 </div>

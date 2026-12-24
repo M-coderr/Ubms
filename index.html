@@ -8,12 +8,13 @@
   <link rel="manifest" href="manifest.webmanifest" />
   
   <!-- Styles: built copy (works offline) + Tailwind CDN when online -->
-  <link rel="stylesheet" href="css/tailwind.css?v=4.13" />
+  <link rel="stylesheet" href="css/tailwind.css?v=4.39" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     if (window.tailwind) tailwind.config = {
       theme: {
         extend: {
+          fontSize: { xs: ['13px', '18px'] }, // same in tailwind.config.js
           colors: {
             brand: {
               50: '#eff6ff',
@@ -29,7 +30,7 @@
   </script>
 
   <!-- Google Fonts & Custom CSS -->
-  <link rel="stylesheet" href="css/styles.css?v=2.5" />
+  <link rel="stylesheet" href="css/styles.css?v=4.39" />
 </head>
 <body class="antialiased min-h-screen text-stone-800" style="background-color: #ECEAE4;">
 
@@ -42,26 +43,26 @@
 
   <!-- Application Modules -->
   <script src="js/native.js?v=1"></script>
-  <script src="js/data.js?v=4.29"></script>
-  <script src="js/testswitch.js?v=1"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Auth.js?v=4.0"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Modules.js?v=4.11"></script>
-  <script type="text/babel" data-presets="react" src="js/components/ProductionModule.js?v=4.26"></script>
-  <script type="text/babel" data-presets="react" src="js/components/HandworkDispatch.js?v=4.11"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AccountingModule.js?v=4.0"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AdminSettings.js?v=4.9"></script>
-  <script type="text/babel" data-presets="react" src="js/components/PayrollModule.js?v=4.38"></script>
-  <script type="text/babel" data-presets="react" src="js/components/PayrollReports.js?v=4.17"></script>
-  <script type="text/babel" data-presets="react" src="js/components/HrModule.js?v=4.29"></script>
-  <script type="text/babel" data-presets="react" src="js/components/LeftSidebarStrip.js?v=4.0"></script>
-  <script type="text/babel" data-presets="react" src="js/components/ImageCropModal.js?v=2.4"></script>
-  <script type="text/babel" data-presets="react" src="js/components/Header.js?v=4.0"></script>
-  <script type="text/babel" data-presets="react" src="js/components/DashboardV18.js?v=2.1"></script>
-  <script type="text/babel" data-presets="react" src="js/components/CustomerPortal.js?v=4.5"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AttendancePayrollSection.js?v=4.38"></script>
-  <script type="text/babel" data-presets="react" src="js/components/AdminPortal.js?v=4.30"></script>
-  <script type="text/babel" data-presets="react" src="js/components/InvoiceModal.js?v=4.5"></script>
-  <script type="text/babel" data-presets="react" src="js/app.js?v=4.16"></script>
+  <script src="js/data.js?v=4.39"></script>
+  <script src="js/testswitch.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Auth.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Modules.js?v=4.39.1"></script>
+  <script type="text/babel" data-presets="react" src="js/components/ProductionModule.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/HandworkDispatch.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AccountingModule.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AdminSettings.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/PayrollModule.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/PayrollReports.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/HrModule.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/LeftSidebarStrip.js?v=4.39.1"></script>
+  <script type="text/babel" data-presets="react" src="js/components/ImageCropModal.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/Header.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/DashboardV18.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/CustomerPortal.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AttendancePayrollSection.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/components/AdminPortal.js?v=4.39.2"></script>
+  <script type="text/babel" data-presets="react" src="js/components/InvoiceModal.js?v=4.39"></script>
+  <script type="text/babel" data-presets="react" src="js/app.js?v=4.39"></script>
 
 </body>
 </html>

@@ -30,7 +30,7 @@ window.uBMS = window.uBMS || {};
             <StaffSearch label="Karigar" people={list.map(k => ({ id: k.id, name: k.name, role: k.roleLabel || k.role }))} value={form.karigarId} onChange={id => set('karigarId', id)} />
           )}
           {!batch.karigarId && board.karigars.length > 0 && (
-            <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
+            <label className="flex items-center gap-2 text-[12px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
           )}
           <div className="grid grid-cols-2 gap-3">
             <Input label="Finished pieces" type="number" min="1" inputMode="numeric" value={form.pieces} onChange={e => set('pieces', e.target.value)} />
@@ -66,7 +66,7 @@ window.uBMS = window.uBMS || {};
         <div className="space-y-3">
           <StaffSearch label="Karigar (one per item)" people={list.map(k => ({ id: k.id, name: k.name, role: k.roleLabel || k.role }))} value={karigarId} onChange={setKarigarId} />
           {board.karigars.length > 0 && (
-            <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
+            <label className="flex items-center gap-2 text-[12px] text-slate-600"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all staff</label>
           )}
           {can(me, 'handwork.costing') && (
             <Input label={`Piece rate ₹ (default ${inr(batch.labourRatePerPiece)})`} type="number" step="0.01" value={rate} onChange={e => setRate(e.target.value)} hint="Leave empty to keep the default rate" />
@@ -124,11 +124,11 @@ window.uBMS = window.uBMS || {};
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="flex justify-between text-[11px] text-slate-600 mb-1"><span>{num(b.completedQty)} / {num(b.requiredQty)} pcs</span><span>{pct}%</span></div>
+                  <div className="flex justify-between text-[12px] text-slate-600 mb-1"><span>{num(b.completedQty)} / {num(b.requiredQty)} pcs</span><span>{pct}%</span></div>
                   <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
                 </div>
                 {b.entries.length > 0 && (
-                  <div className="mt-2 text-[11px] text-slate-600">
+                  <div className="mt-2 text-[12px] text-slate-600">
                     {b.entries.slice(0, 4).map(e => <div key={e.id}>{fmtDate(e.date)} — {e.karigarName}: {num(e.pieces)} pcs{e.amount !== undefined ? ` (${inr(e.amount)})` : ''}</div>)}
                     {b.entries.length > 4 && <div>+ {b.entries.length - 4} more</div>}
                   </div>
@@ -216,7 +216,7 @@ window.uBMS = window.uBMS || {};
             <Input label="Notes" value={form.notes} onChange={e => set('notes', e.target.value)} />
           </div>
           <div>
-            <div className="text-[11px] font-semibold text-slate-600 mb-1">Finished items — tick what goes now (qty goes on the bill)</div>
+            <div className="text-[12px] font-semibold text-slate-600 mb-1">Finished items — tick what goes now (qty goes on the bill)</div>
             <div className="space-y-2">
               {group.items.map(r => {
                 const v = pick[r.itemIndex];
@@ -235,10 +235,10 @@ window.uBMS = window.uBMS || {};
                 );
               })}
             </div>
-            {group.pending > 0 && <p className="text-[11px] text-slate-500 mt-2">{group.pending} other item(s) of this order are still in production and can be sent later.</p>}
+            {group.pending > 0 && <p className="text-[12px] text-slate-500 mt-2">{group.pending} other item(s) of this order are still in production and can be sent later.</p>}
           </div>
         </div>
-        <p className="text-[11px] text-slate-500 mt-4">A draft bill is created for the items sent, in Billing → Auto Bills to Review. The order shows Dispatched once every item has gone.</p>
+        <p className="text-[12px] text-slate-500 mt-4">A draft bill is created for the items sent, in Billing → Auto Bills to Review. The order shows Dispatched once every item has gone.</p>
         <div className="flex justify-end gap-2 mt-3">
           <Btn kind="secondary" onClick={() => onClose(false)}>Cancel</Btn>
           <Btn disabled={!chosen.length} onClick={async () => {

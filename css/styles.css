@@ -108,6 +108,9 @@ code, .font-mono {
   border: 1px solid #fecaca;
 }
 
+/* The invoice is laid out for A4: keep its small text at the original size */
+#printable-invoice .text-xs { font-size: 12px; line-height: 16px; }
+
 /* Print Invoice Styles */
 @media print {
   body * {

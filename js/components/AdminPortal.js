@@ -77,9 +77,9 @@ function PaperCatalogCombobox({
 
       {isFocused && (
         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 max-h-56 overflow-y-auto">
-          <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+          <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
             <span>Paper Board Catalogs ({filteredCatalogs.length})</span>
-            <span className="text-[9px] text-slate-400 font-normal">Select or type to filter</span>
+            <span className="text-[12px] text-slate-400 font-normal">Select or type to filter</span>
           </div>
           {filteredCatalogs.length > 0 ? (
             filteredCatalogs.map(cat => {
@@ -101,19 +101,19 @@ function PaperCatalogCombobox({
                   <div className="flex items-center space-x-2 truncate mr-2">
                     <span className="font-mono font-bold text-xs text-slate-900">{cat.code}</span>
                     <span className="text-slate-700 text-xs truncate">{cat.name}</span>
-                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-medium shrink-0">
+                    <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-medium shrink-0">
                       {cat.gsm} GSM
                     </span>
-                    <span className="text-[10px] text-slate-500 shrink-0 font-medium">
+                    <span className="text-[12px] text-slate-500 shrink-0 font-medium">
                       ({cat.finish})
                     </span>
                   </div>
                   <div className="text-right shrink-0 flex items-center space-x-2">
-                    <span className="text-[10px] font-mono font-semibold text-slate-600">
+                    <span className="text-[12px] font-mono font-semibold text-slate-600">
                       &#8377;{cat.sheetRate || cat.ratePerSheet || 0}/sht
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] text-brand-600 font-bold">&#10003;</span>
+                      <span className="text-[12px] text-brand-600 font-bold">&#10003;</span>
                     )}
                   </div>
                 </button>
@@ -156,7 +156,7 @@ function TabMenu({ label, tabs, activeTab, onPick }) {
         }`}
       >
         <span>{current ? `${label}: ${current.label}` : label}</span>
-        <span aria-hidden="true" className="text-[10px]">▾</span>
+        <span aria-hidden="true" className="text-[12px]">▾</span>
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full mt-1 z-50 min-w-[200px] bg-white border border-slate-200 rounded-xl shadow-lg p-1">
@@ -296,16 +296,7 @@ function AdminPortal({
   const filteredAdminOrders = React.useMemo(() => {
     return orders.filter(o => {
       // 1. Status Filter
-      if (adminOrderStatusFilter !== 'all') {
-        const s = (o.status || '').toLowerCase();
-        if (adminOrderStatusFilter === 'pending') {
-          if (s !== 'pending' && s !== 'placed') return false;
-        } else if (adminOrderStatusFilter === 'approved') {
-          if (s !== 'approved' && s !== 'confirmed') return false;
-        } else if (s !== adminOrderStatusFilter.toLowerCase()) {
-          return false;
-        }
-      }
+      if (adminOrderStatusFilter !== 'all' && window.uBMS.orderGroup(o) !== adminOrderStatusFilter) return false;
 
       // 2. Search: Order ID (matches admin TGRS ID or customer ID or creation date)
       if (adminSearchOrderId.trim()) {
@@ -2886,12 +2877,12 @@ function AdminPortal({
     if (newStg === 'rejected') { handleOpenRejectModal(o); return; }
     if (newStg === 'cancelled' && !confirm(`Cancel order ${o.customerOrderId || o.id}?`)) return;
     const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-    onUpdateOrder(buildStatusUpdate(o, newStg, `Status Changed to ${newStg.replace(/_/g, ' ')}`, `Updated by ${currentMember.name}.`, formattedDate));
+    onUpdateOrder(buildStatusUpdate(o, newStg, `Status changed to ${STAGES.find(s => s.key === newStg)?.label || newStg}`, `Updated by ${currentMember.name}.`, formattedDate));
   };
 
   const handleBulkStatusChange = (newStatus) => {
     if (selectedOrderIds.length === 0) return;
-    const formattedStage = newStatus.replace(/_/g, ' ');
+    const formattedStage = STAGES.find(s => s.key === newStatus)?.label || newStatus;
     const chosen = orders.filter(o => selectedOrderIds.includes(o.id));
     const movable = chosen.filter(o => canMoveStatus(o.status, newStatus));
     const skipped = chosen.filter(o => !canMoveStatus(o.status, newStatus));
@@ -2940,8 +2931,8 @@ function AdminPortal({
         <TabMenu label={b.section} tabs={b.tabs} activeTab={activeTab} onPick={setActiveTab} />
       </div>
     ) : b.section ? (
-      <div key={b.section} className={`flex items-center gap-1 shrink-0 ${i ? 'pl-2 border-l border-slate-200' : ''}`}>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">{b.section}</span>
+      <div key={b.section} className={`flex flex-wrap items-center gap-1 md:shrink-0 ${i ? 'pl-2 border-l border-slate-200' : ''}`}>
+        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-400 px-1">{b.section}</span>
         {b.tabs.map(renderTabButton)}
       </div>
     ) : b.tabs.map(renderTabButton));
@@ -3042,7 +3033,7 @@ function AdminPortal({
                 {/* Customer Account Party Selection - Structured Same as Brand Name Entry */}
                 <div>
                   <div className="mb-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700">
+                    <label className="text-[12px] font-semibold text-slate-700">
                       Customer Account Party <span className="text-rose-500">*</span>
                     </label>
                   </div>
@@ -3074,7 +3065,7 @@ function AdminPortal({
                     {/* Floating Customer Suggestions */}
                     {adminCustomerInputFocused && (filteredCustomerSuggestions.length > 0 || (adminCustomerPartyQuery.trim() && !adminPartyExact)) && (
                       <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-56 overflow-y-auto">
-                        <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                        <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
                           <span>Registered Customer Parties</span>
                           <span>{filteredCustomerSuggestions.length} found</span>
                         </div>
@@ -3092,11 +3083,11 @@ function AdminPortal({
                           >
                             <div>
                               <div className="font-bold text-xs text-slate-900">{c.company}</div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">
+                              <div className="text-[12px] text-slate-500 mt-0.5">
                                 {c.name} {c.phone ? `• ${c.phone}` : ''} {c.abbr ? `[${c.abbr}]` : ''}
                               </div>
                             </div>
-                            <span className="text-[10px] text-brand-600 font-semibold">
+                            <span className="text-[12px] text-brand-600 font-semibold">
                               {selectedCust?.id === c.id ? '✓ Selected' : 'Select →'}
                             </span>
                           </button>
@@ -3118,7 +3109,7 @@ function AdminPortal({
                     )}
                   </div>
                   {adminPartyMismatch && !adminAddParty && (
-                    <div className="mt-1.5 text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                    <div className="mt-1.5 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
                       {adminPartyExact
                         ? <>Choose <b>{adminPartyExact.company}</b> from the list.</>
                         : <>"{adminCustomerPartyQuery.trim()}" is not a saved party. Pick one from the list or{' '}
@@ -3127,15 +3118,15 @@ function AdminPortal({
                     </div>
                   )}
                   {!adminPartyMismatch && selectedCust && (
-                    <div className="mt-1 text-[10px] text-slate-500">Booking for <b className="text-slate-700">{selectedCust.company}</b>{selectedCust.abbr ? ` [${selectedCust.abbr}]` : ''}</div>
+                    <div className="mt-1 text-[12px] text-slate-500">Booking for <b className="text-slate-700">{selectedCust.company}</b>{selectedCust.abbr ? ` [${selectedCust.abbr}]` : ''}</div>
                   )}
                   {adminAddParty && (
                     <div className="mt-2 border border-emerald-200 bg-emerald-50/40 rounded-xl p-3 space-y-2">
-                      <div className="text-[11px] font-bold text-emerald-800">New party</div>
+                      <div className="text-[12px] font-bold text-emerald-800">New party</div>
                       <div className="grid grid-cols-2 gap-2">
                         {[['company', 'Company / firm *'], ['name', 'Contact person'], ['phone', 'Phone'], ['gstin', 'GSTIN'], ['abbr', 'Short code (e.g. MGC)']].map(([k, label]) => (
                           <label key={k} className={`block ${k === 'company' ? 'col-span-2' : ''}`}>
-                            <span className="block text-[10px] font-semibold text-slate-600 mb-0.5">{label}</span>
+                            <span className="block text-[12px] font-semibold text-slate-600 mb-0.5">{label}</span>
                             <input value={adminAddParty[k]} onChange={(e) => setAdminAddParty(p => ({ ...p, [k]: e.target.value }))}
                               className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400" />
                           </label>
@@ -3201,12 +3192,12 @@ function AdminPortal({
                 {adminOrderType === 'Repeat Order' && (
                   <div className="pt-2 border-t border-slate-100 space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-semibold text-slate-700">
+                      <label className="text-[12px] font-semibold text-slate-700">
                         Select Item to Repeat for {selectedCust?.company} <span className="text-rose-500">*</span>
                       </label>
                       {adminRepeatSelectedItemCode && (
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                          <span className="text-[12px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                             &#10003; {adminRepeatSelectedItemCode} Loaded
                           </span>
                           <button
@@ -3216,7 +3207,7 @@ function AdminPortal({
                               setAdminRepeatSelectedItemName('');
                               setAdminRepeatSearchQuery('');
                             }}
-                            className="text-[10px] text-slate-400 hover:text-rose-600 underline font-medium cursor-pointer"
+                            className="text-[12px] text-slate-400 hover:text-rose-600 underline font-medium cursor-pointer"
                           >
                             Clear
                           </button>
@@ -3267,7 +3258,7 @@ function AdminPortal({
                         {/* Floating Suggestion Cards */}
                         {adminRepeatInputFocused && (
                           <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-60 overflow-y-auto">
-                            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                            <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
                               <span>Previously Manufactured Items ({selectedCust?.company})</span>
                               <span>{adminFilteredRepeatItems.length} found</span>
                             </div>
@@ -3296,23 +3287,23 @@ function AdminPortal({
                                           className="w-9 h-9 rounded-lg object-contain bg-slate-100 border border-slate-200 shrink-0"
                                         />
                                       ) : (
-                                        <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">
+                                        <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 shrink-0">
                                           {(item.type || 'TAG').slice(0, 3).toUpperCase()}
                                         </div>
                                       )}
                                       <div className="min-w-0">
                                         <div className="flex items-center space-x-2">
                                           <span className="font-mono font-bold text-xs text-slate-900 truncate">{code}</span>
-                                          <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">{item.type || 'Tag'}</span>
+                                          <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">{item.type || 'Tag'}</span>
                                         </div>
-                                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                        <div className="text-[12px] text-slate-500 truncate mt-0.5">
                                           {item.brandName ? <strong className="text-slate-700 font-semibold">{item.brandName}</strong> : 'Item'} &bull; {item.material || 'Standard Board'}
                                         </div>
                                       </div>
                                     </div>
                                     <div className="text-right shrink-0 ml-3">
                                       <div className="text-xs font-mono font-bold text-slate-900">{formatCurrency(item.unitPrice || 0)}</div>
-                                      <span className="text-[10px] text-brand-600 font-semibold">{isSelected ? '✓ Loaded' : 'Select →'}</span>
+                                      <span className="text-[12px] text-brand-600 font-semibold">{isSelected ? '✓ Loaded' : 'Select →'}</span>
                                     </div>
                                   </button>
                                 );
@@ -3331,7 +3322,7 @@ function AdminPortal({
                       </div>
                     )}
                     {adminStepValidationErrors.repeatSelectedItemCode && (
-                      <p className="text-[11px] text-rose-600 font-medium">
+                      <p className="text-[12px] text-rose-600 font-medium">
                         &#9888; {adminStepValidationErrors.repeatSelectedItemCode}
                       </p>
                     )}
@@ -3343,7 +3334,7 @@ function AdminPortal({
                   <div className="pt-2 border-t border-slate-100 space-y-3">
                     <div>
                       <div className="mb-1.5">
-                        <label className="text-[11px] font-semibold text-slate-700">
+                        <label className="text-[12px] font-semibold text-slate-700">
                           Brand / Client Label <span className="text-rose-500">*</span>
                         </label>
                       </div>
@@ -3369,7 +3360,7 @@ function AdminPortal({
                         {/* Floating Brand Suggestions */}
                         {adminBrandInputFocused && adminFilteredBrandSuggestions.length > 0 && (
                           <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-48 overflow-y-auto">
-                            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                            <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                               Saved Brands ({selectedCust?.company})
                             </div>
                             {adminFilteredBrandSuggestions.map((sb, idx) => (
@@ -3387,14 +3378,14 @@ function AdminPortal({
                                 className="w-full text-left px-3.5 py-2 text-xs text-slate-800 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
                               >
                                 <span>{sb}</span>
-                                <span className="text-[10px] text-slate-400">Select &rarr;</span>
+                                <span className="text-[12px] text-slate-400">Select &rarr;</span>
                               </button>
                             ))}
                           </div>
                         )}
                       </div>
                       {adminStepValidationErrors.brandName && (
-                        <p className="text-[11px] text-rose-600 font-medium mt-1">
+                        <p className="text-[12px] text-rose-600 font-medium mt-1">
                           &#9888; {adminStepValidationErrors.brandName}
                         </p>
                       )}
@@ -3406,7 +3397,7 @@ function AdminPortal({
                         <span className="text-slate-500 font-medium">Assigned Production Reference:</span>
                         <span className="font-mono font-bold text-slate-900 ml-2">{currentAdminDraftItemName}</span>
                       </div>
-                      <span className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600 font-medium">
+                      <span className="text-[12px] bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600 font-medium">
                         Standardized Naming
                       </span>
                     </div>
@@ -3426,7 +3417,7 @@ function AdminPortal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Category */}
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                    <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                       Product Category <span className="text-rose-500">*</span>
                     </label>
                     <select
@@ -3443,7 +3434,7 @@ function AdminPortal({
                   {/* Format / Pieces (For Hangtags & Tag Kits) */}
                   {(adminSelectedType === 'Tag' || adminSelectedType === 'Tag Kit') ? (
                     <div>
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                         Piece Composition / Format
                       </label>
                       <select
@@ -3484,7 +3475,7 @@ function AdminPortal({
                     </div>
                   ) : (
                     <div>
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                         Format
                       </label>
                       <input
@@ -3505,7 +3496,7 @@ function AdminPortal({
                         /* Single Card Tag */
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Paper Catalog Board <span className="text-rose-500">*</span>
                             </label>
                             <PaperCatalogCombobox
@@ -3521,7 +3512,7 @@ function AdminPortal({
                             />
                           </div>
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Product Size
                             </label>
                             <input
@@ -3544,7 +3535,7 @@ function AdminPortal({
                               <button
                                 type="button"
                                 onClick={handleAdminAddThirdCard}
-                                className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer"
+                                className="text-[12px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer"
                               >
                                 + Add 3rd Piece
                               </button>
@@ -3569,7 +3560,7 @@ function AdminPortal({
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                   <div>
-                                    <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                    <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                       Paper Board Quality
                                     </label>
                                     <PaperCatalogCombobox
@@ -3580,7 +3571,7 @@ function AdminPortal({
                                     />
                                   </div>
                                   <div>
-                                    <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                    <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                       Product Size
                                     </label>
                                     <input
@@ -3603,7 +3594,7 @@ function AdminPortal({
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                          <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                             PU Leather Origin
                           </label>
                           <div className="grid grid-cols-2 gap-2 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
@@ -3633,7 +3624,7 @@ function AdminPortal({
                         </div>
                         {adminPuOrigin === 'Indian' ? (
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Thickness Gauge
                             </label>
                             <select
@@ -3648,7 +3639,7 @@ function AdminPortal({
                           </div>
                         ) : (
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Imported Grade
                             </label>
                             <input
@@ -3661,7 +3652,7 @@ function AdminPortal({
                         )}
                       </div>
                       <div>
-                        <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                        <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                           Patch Finished Size (L x B)
                         </label>
                         <input
@@ -3690,7 +3681,7 @@ function AdminPortal({
                     <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Dori (String)</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {adminDoriOption === 'none' ? 'None' : adminDoriOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -3750,7 +3741,7 @@ function AdminPortal({
                     <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Barcode Plastic</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {adminPlasticOption === 'none' ? 'None' : adminPlasticOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -3819,7 +3810,7 @@ function AdminPortal({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
                   {/* Quantity Input */}
                   <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700 block">
+                    <label className="text-[12px] font-semibold text-slate-700 block">
                       Order Quantity (Pcs) <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -3833,13 +3824,13 @@ function AdminPortal({
                       className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${adminStepValidationErrors.qty ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
                     />
                     {adminStepValidationErrors.qty && (
-                      <p className="text-[11px] text-rose-600 font-medium">&#9888; {adminStepValidationErrors.qty}</p>
+                      <p className="text-[12px] text-rose-600 font-medium">&#9888; {adminStepValidationErrors.qty}</p>
                     )}
                   </div>
 
                   {/* Rate Input */}
                   <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700 block">
+                    <label className="text-[12px] font-semibold text-slate-700 block">
                       Agreed Unit Rate (₹/pc) <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -3854,14 +3845,14 @@ function AdminPortal({
                       className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${adminStepValidationErrors.rate ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
                     />
                     {adminStepValidationErrors.rate && (
-                      <p className="text-[11px] text-rose-600 font-medium">&#9888; {adminStepValidationErrors.rate}</p>
+                      <p className="text-[12px] text-rose-600 font-medium">&#9888; {adminStepValidationErrors.rate}</p>
                     )}
                   </div>
                 </div>
 
                 {/* Packaging Instructions */}
                 <div className="pt-2 border-t border-slate-100">
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                  <label className="text-[12px] font-semibold text-slate-700 block mb-1">
                     Packaging Instructions / Special Production Notes (Optional)
                   </label>
                   <textarea
@@ -3928,7 +3919,7 @@ function AdminPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Artwork &amp; Prepress Proof</h3>
                   </div>
                   {adminOrderImage && (
-                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                       &#10003; Print File Ready
                     </span>
                   )}
@@ -3954,7 +3945,7 @@ function AdminPortal({
                     <div className="text-xs font-bold text-slate-800">
                       Upload Production Artwork
                     </div>
-                    <p className="text-[11px] text-slate-500 max-w-xs mt-1 leading-relaxed">
+                    <p className="text-[12px] text-slate-500 max-w-xs mt-1 leading-relaxed">
                       Drag &amp; drop customer logo or tag artwork file (JPG, PNG, WEBP).
                     </p>
 
@@ -3980,7 +3971,7 @@ function AdminPortal({
                           />
                         </div>
                         {/* Tag Dimensions Badge */}
-                        <div className="text-[9px] font-mono text-slate-400 uppercase tracking-widest shrink-0">
+                        <div className="text-[12px] font-mono text-slate-400 uppercase tracking-widest shrink-0">
                           {adminSingleCardDimension || '50 x 90 mm'}
                         </div>
                       </div>
@@ -4036,7 +4027,7 @@ function AdminPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Production Job Ticket</h3>
                   </div>
                   <div>
-                    <span className="text-[10px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
+                    <span className="text-[12px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
                       {adminPartyMismatch ? 'Party not selected' : currentAdminOrderId}
                     </span>
                   </div>
@@ -4044,37 +4035,37 @@ function AdminPortal({
 
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Customer Party:</span>
+                    <span className="text-slate-500 text-[12px]">Customer Party:</span>
                     <span className={`font-bold text-right ${adminPartyMismatch ? 'text-rose-600' : 'text-slate-900'}`}>{adminPartyMismatch ? 'Not selected' : selectedCust?.company}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Brand:</span>
+                    <span className="text-slate-500 text-[12px]">Brand:</span>
                     <span className="font-semibold text-slate-900 text-right">{adminBrandName || selectedCust?.company || '-'}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Product:</span>
+                    <span className="text-slate-500 text-[12px]">Product:</span>
                     <span className="font-semibold text-slate-900 text-right">{adminSelectedType}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Composition:</span>
+                    <span className="text-slate-500 text-[12px]">Composition:</span>
                     <span className="font-semibold text-slate-900 text-right">
                       {adminSelectedType === 'Tag' || adminSelectedType === 'Tag Kit' ? (adminIsMultiCard ? (adminTagCards.length === 2 ? '2-Piece Tag (Base + Upper)' : adminTagCards.length === 3 ? '3-Piece Tag (Base + Middle + Upper)' : `${adminTagCards.length}-Piece Set`) : 'Single Tag (1 Pc)') : 'Standard Unit'}
                     </span>
                   </div>
 
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Volume:</span>
+                    <span className="text-slate-500 text-[12px]">Volume:</span>
                     <span className="font-semibold font-mono text-slate-900 text-right">{Number(adminQty || 0).toLocaleString()} pcs</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Unit Rate:</span>
+                    <span className="text-slate-500 text-[12px]">Unit Rate:</span>
                     <span className="font-semibold font-mono text-slate-900 text-right">{formatCurrency(Number(adminRate || 0))}/pc</span>
                   </div>
                   
                   {adminSelectedType !== 'Tag Kit' && (
                     <div className="flex justify-between items-start gap-2">
-                      <span className="text-slate-500 text-[11px]">Handwork Attachments:</span>
-                      <span className="text-[11px] text-slate-600 text-right">
+                      <span className="text-slate-500 text-[12px]">Handwork Attachments:</span>
+                      <span className="text-[12px] text-slate-600 text-right">
                         Dori: {adminDoriOption === "custom" ? "Custom" : adminDoriOption === "none" ? "None" : "Regular"} | Plastic: {adminPlasticOption === "custom" ? "Custom" : adminPlasticOption === "none" ? "None" : "Regular"}
                       </span>
                     </div>
@@ -4083,7 +4074,7 @@ function AdminPortal({
                   {/* Commercial Adjustments */}
                   <div className="pt-2 border-t border-slate-100 space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-semibold text-slate-600">Special Discount (₹):</label>
+                      <label className="text-[12px] font-semibold text-slate-600">Special Discount (₹):</label>
                       <input
                         type="number"
                         min="0"
@@ -4355,16 +4346,16 @@ function AdminPortal({
                     <div key={type.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="font-bold text-sm text-slate-900">{type.name}</span>
-                        <span className="text-[11px] text-slate-600 font-mono">Rate: ₹{type.defaultRate}</span>
+                        <span className="text-[12px] text-slate-600 font-mono">Rate: ₹{type.defaultRate}</span>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1">Materials:</span>
+                        <span className="text-[12px] text-slate-500 uppercase font-semibold block mb-1">Materials:</span>
                         <div className="flex flex-wrap gap-1.5">
                           {type.materials.map((mat, i) => (
                             <span
                               key={i}
-                              className="bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-mono flex items-center space-x-1"
+                              className="bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md text-[12px] font-mono flex items-center space-x-1"
                             >
                               <span>{mat}</span>
                               <button
@@ -4443,7 +4434,7 @@ function AdminPortal({
                 <div className="h-5 w-px bg-slate-200 mx-1"></div>
 
                 <div className="flex items-center space-x-1.5">
-                  <span className="text-[11px] text-slate-600 font-medium">Move Status to:</span>
+                  <span className="text-[12px] text-slate-600 font-medium">Move Status to:</span>
                   <select
                     value={bulkTargetStatus}
                     onChange={(e) => setBulkTargetStatus(e.target.value)}
@@ -4489,13 +4480,13 @@ function AdminPortal({
                     className="bg-transparent text-xs text-slate-800 font-semibold outline-none cursor-pointer pr-1"
                   >
                     <option value="all" className="bg-white text-slate-800">All Statuses ({orders.length})</option>
-                    <option value="pending" className="bg-white text-slate-800">Pending Approval ({orders.filter(o => o.status === 'pending' || o.status === 'placed').length})</option>
-                    <option value="approved" className="bg-white text-slate-800">Approved ({orders.filter(o => o.status === 'approved' || o.status === 'confirmed').length})</option>
-                    <option value="in_production" className="bg-white text-slate-800">In Production ({orders.filter(o => o.status === 'in_production').length})</option>
-                    <option value="ready_dispatch" className="bg-white text-slate-800">Ready / QC ({orders.filter(o => o.status === 'ready_dispatch').length})</option>
-                    <option value="shipped" className="bg-white text-slate-800">Dispatched ({orders.filter(o => o.status === 'shipped').length})</option>
-                    <option value="delivered" className="bg-white text-slate-800">Delivered ({orders.filter(o => o.status === 'delivered').length})</option>
-                    <option value="rejected" className="bg-white text-slate-800">Rejected ({orders.filter(o => o.status === 'rejected').length})</option>
+                    <option value="pending" className="bg-white text-slate-800">Awaiting Approval ({orders.filter(o => window.uBMS.orderGroup(o) === 'pending').length})</option>
+                    <option value="approved" className="bg-white text-slate-800">Approved ({orders.filter(o => window.uBMS.orderGroup(o) === 'approved').length})</option>
+                    <option value="in_production" className="bg-white text-slate-800">In Production ({orders.filter(o => window.uBMS.orderGroup(o) === 'in_production').length})</option>
+                    <option value="ready_dispatch" className="bg-white text-slate-800">Ready to Dispatch ({orders.filter(o => window.uBMS.orderGroup(o) === 'ready_dispatch').length})</option>
+                    <option value="shipped" className="bg-white text-slate-800">Dispatched ({orders.filter(o => window.uBMS.orderGroup(o) === 'shipped').length})</option>
+                    <option value="delivered" className="bg-white text-slate-800">Delivered ({orders.filter(o => window.uBMS.orderGroup(o) === 'delivered').length})</option>
+                    <option value="rejected" className="bg-white text-slate-800">Rejected ({orders.filter(o => window.uBMS.orderGroup(o) === 'rejected').length})</option>
                   </select>
                 </div>
 
@@ -4542,19 +4533,19 @@ function AdminPortal({
 
             {viewMode === 'table' ? (
               <div className="overflow-x-auto mt-4 rounded-xl border border-slate-200 bg-white">
-                <table className="w-full table-fixed min-w-[1240px] text-left text-xs text-slate-700">
+                <table className="w-full table-fixed min-w-[1080px] text-left text-xs text-slate-700">
                   <colgroup>
                     <col style={{ width: '44px' }} />
                     <col style={{ width: '130px' }} />
                     <col style={{ width: '84px' }} />
-                    <col style={{ width: '150px' }} />
+                    <col style={{ width: '132px' }} />
                     <col style={{ width: 'auto' }} />
-                    <col style={{ width: '150px' }} />
-                    <col style={{ width: '95px' }} />
-                    <col style={{ width: '135px' }} />
-                    <col style={{ width: '230px' }} />
+                    <col style={{ width: '132px' }} />
+                    <col style={{ width: '84px' }} />
+                    <col style={{ width: '122px' }} />
+                    <col style={{ width: '190px' }} />
                   </colgroup>
-                  <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+                  <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                     <tr>
                       <th style={{ width: '44px' }} className="py-3 px-3 text-center">
                         <input
@@ -4567,12 +4558,12 @@ function AdminPortal({
                       </th>
                       <th style={{ width: '130px' }} className="py-3 px-3 font-semibold">Order ID</th>
                       <th style={{ width: '84px' }} className="py-3 px-3 text-center font-semibold">Artwork</th>
-                      <th style={{ width: '150px' }} className="py-3 px-3 font-semibold">Customer Name</th>
+                      <th style={{ width: '132px' }} className="py-3 px-3 font-semibold">Customer Name</th>
                       <th className="py-3 px-4 font-semibold">Brand &amp; Item Specs</th>
-                      <th style={{ width: '150px' }} className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
-                      <th style={{ width: '95px' }} className="py-3 px-3 text-right font-semibold">Qty</th>
-                      <th style={{ width: '135px' }} className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
-                      <th style={{ width: '230px' }} className="py-3 px-4 text-center font-semibold">Status</th>
+                      <th style={{ width: '132px' }} className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
+                      <th style={{ width: '84px' }} className="py-3 px-3 text-right font-semibold">Qty</th>
+                      <th style={{ width: '122px' }} className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
+                      <th style={{ width: '190px' }} className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
                     </tr>
                     {/* Individual search bar below columns matching Customer Side Order Register */}
                     <tr className="bg-slate-50/70 border-b border-slate-200">
@@ -4706,7 +4697,7 @@ function AdminPortal({
                         </div>
                       </th>
                       {/* Clear Button */}
-                      <th className="py-2.5 px-4 text-center font-normal">
+                      <th className="py-2.5 px-4 text-center font-normal sm:sticky sm:right-0 z-10 bg-slate-50">
                         {(adminOrderStatusFilter !== 'all' || adminSearchOrderId || adminSearchCustomer || adminSearchBrandSpecs || adminSearchDoriPlastic || adminSearchQty || adminSearchRateTotal) && (
                           <button
                             onClick={() => {
@@ -4718,7 +4709,7 @@ function AdminPortal({
                               setAdminSearchQty('');
                               setAdminSearchRateTotal('');
                             }}
-                            className="text-[11px] text-slate-700 hover:text-slate-900 font-semibold underline"
+                            className="text-[12px] text-slate-700 hover:text-slate-900 font-semibold underline"
                             title="Reset search fields"
                           >
                             Clear
@@ -4762,11 +4753,11 @@ function AdminPortal({
                               {o.id}
                             </div>
                             {o.customerOrderId && (
-                              <div className="font-mono font-bold text-[10px] text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded inline-block mt-1">
+                              <div className="font-mono font-bold text-[12px] text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded inline-block mt-1">
                                 {o.customerOrderId}
                               </div>
                             )}
-                            <div className="text-[10px] text-slate-400 mt-1 whitespace-nowrap">
+                            <div className="text-[12px] text-slate-400 mt-1 whitespace-nowrap">
                               {formatDate(o.createdAt)}
                             </div>
                           </td>
@@ -4802,8 +4793,8 @@ function AdminPortal({
 
                           {/* 4. BRAND AND ITEM SPECS (CLEANED - NO REDUNDANT QTY/RATE) */}
                           <td className="py-4 px-4 align-top">
-                            <div className="flex items-center space-x-2">
-                              <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="break-all font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
                                 {firstItem.itemCode || firstItem.name || 'ITEM'}
                               </span>
                               <span className="font-bold text-slate-900 text-sm">
@@ -4811,15 +4802,15 @@ function AdminPortal({
                               </span>
                             </div>
                             <div className="mt-1 flex flex-wrap gap-1.5 items-center">
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium text-[11px]">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium text-[12px]">
                                 {firstItem.type || 'Tag'}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium">
                                 {firstItem.material || 'Standard'}
                               </span>
                             </div>
                             {o.items.length > 1 && (
-                              <span className="inline-block mt-1 text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
+                              <span className="inline-block mt-1 text-[12px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
                                 + {o.items.length - 1} more item(s)
                               </span>
                             )}
@@ -4833,7 +4824,7 @@ function AdminPortal({
                               title="Click to review order and customize handwork rates"
                             >
                               <span>Dori: <strong className="text-slate-900">{firstItem.dori || 'Reg.'}</strong></span>
-                              {typeof firstItem.doriRate === 'number' ? <span className="text-[10px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.doriRate).toFixed(2)}</span> : null}
+                              {typeof firstItem.doriRate === 'number' ? <span className="text-[12px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.doriRate).toFixed(2)}</span> : null}
                             </div>
                             <div
                               onClick={() => handleOpenOrderReview(o)}
@@ -4841,12 +4832,12 @@ function AdminPortal({
                               title="Click to review order and customize handwork rates"
                             >
                               <span>Plastic: <strong className="text-slate-900">{firstItem.plastic || 'Reg.'}</strong></span>
-                              {typeof firstItem.plasticRate === 'number' ? <span className="text-[10px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.plasticRate).toFixed(2)}</span> : null}
+                              {typeof firstItem.plasticRate === 'number' ? <span className="text-[12px] text-indigo-700 font-mono font-bold">₹{Number(firstItem.plasticRate).toFixed(2)}</span> : null}
                             </div>
                             <button
                               type="button"
                               onClick={() => handleOpenOrderReview(o)}
-                              className="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer block text-right w-full pt-0.5"
+                              className="text-[12px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer block text-right w-full pt-0.5"
                             >
                               Review Rates ↗
                             </button>
@@ -4857,9 +4848,9 @@ function AdminPortal({
                             <div className="font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
                               {Number(firstItem.quantity || 0).toLocaleString()}
                             </div>
-                            <span className="text-[11px] text-slate-400">pcs</span>
+                            <span className="text-[12px] text-slate-400">pcs</span>
                             {o.items.length > 1 && (
-                              <div className="text-[10px] text-slate-500 font-mono mt-0.5" title="Total pieces across all items">
+                              <div className="text-[12px] text-slate-500 font-mono mt-0.5" title="Total pieces across all items">
                                 ({o.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0).toLocaleString()} tot)
                               </div>
                             )}
@@ -4868,38 +4859,21 @@ function AdminPortal({
                           {/* 7. RATE & TOTAL AMOUNT (MERGED COLUMN) */}
                           <td className="py-4 px-3 w-32 align-top text-right">
                             <div className="font-mono font-semibold text-slate-700 text-xs whitespace-nowrap">
-                              {formatCurrency(firstItem.unitPrice || 0)} <span className="text-[10px] text-slate-400 font-normal">/pc</span>
+                              {formatCurrency(firstItem.unitPrice || 0)} <span className="text-[12px] text-slate-400 font-normal">/pc</span>
                             </div>
                             <div className="font-mono font-bold text-slate-900 text-sm mt-1 whitespace-nowrap">
                               {formatCurrency(o.total)}
                             </div>
                           </td>
 
-                          {/* 7. STATUS & ACTIONS (LAST COLUMN) */}
-                          <td className="py-4 px-4 text-center">
+                          {/* 7. STATUS & ACTIONS (LAST COLUMN): stays in view when the table scrolls sideways */}
+                          <td className="py-4 px-4 text-center sm:sticky sm:right-0 bg-white">
                             <div className="flex flex-col items-center justify-center gap-2">
                               {/* Status Pill Badge */}
                               <div>
-                                <span className={`text-[11px] px-3 py-1 rounded-full font-bold uppercase inline-flex items-center space-x-1.5 shadow-2xs ${
-                                  o.status === 'approved' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
-                                  o.status === 'rejected' ? 'bg-rose-50 text-rose-800 border border-rose-200' :
-                                  o.status === 'in_production' ? 'bg-sky-50 text-sky-800 border border-sky-200' :
-                                  o.status === 'ready_dispatch' ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' :
-                                  o.status === 'shipped' ? 'bg-blue-50 text-blue-800 border border-blue-200' :
-                                  o.status === 'delivered' ? 'bg-purple-50 text-purple-800 border border-purple-200' :
-                                  o.status === 'pending' || o.status === 'placed' ? 'bg-amber-50 text-amber-800 border border-amber-200' :
-                                  'bg-slate-100 text-slate-700 border border-slate-200'
-                                }`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full ${
-                                    o.status === 'approved' ? 'bg-emerald-500' :
-                                    o.status === 'rejected' ? 'bg-rose-500' :
-                                    o.status === 'in_production' ? 'bg-sky-500 animate-pulse' :
-                                    o.status === 'ready_dispatch' ? 'bg-indigo-500' :
-                                    o.status === 'shipped' ? 'bg-blue-500' :
-                                    o.status === 'delivered' ? 'bg-purple-500' :
-                                    'bg-amber-500'
-                                  }`}></span>
-                                  <span>{STAGES.find(s => s.key === o.status)?.label || (o.status || 'PENDING').replace(/_/g, ' ').toUpperCase()}</span>
+                                <span className={`text-[12px] px-3 py-1 rounded-full font-bold inline-flex items-center space-x-1.5 shadow-2xs ${window.uBMS.orderStageTone(o)}`}>
+                                  <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                  <span>{window.uBMS.orderStageLabel(o)}</span>
                                 </span>
                               </div>
 
@@ -4954,13 +4928,15 @@ function AdminPortal({
                                     </svg>
                                     <span>Start Production</span>
                                   </button>
+                                  {manualStatusOptions(o.status).length > 1 && (
                                   <select
                                     value={o.status}
                                     onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
+                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
                                     {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
+                                  )}
                                 </div>
                               ) : o.status === 'in_production' ? (
                                 <div className="flex flex-col items-center gap-1.5 w-full max-w-[150px]">
@@ -4972,28 +4948,32 @@ function AdminPortal({
                                   >
                                     <span>Production Flow &rarr;</span>
                                   </button>
+                                  {manualStatusOptions(o.status).length > 1 && (
                                   <select
                                     value={o.status}
                                     onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
+                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
                                     {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
+                                  )}
                                 </div>
                               ) : (
                                 <div className="w-full max-w-[150px] space-y-1">
                                   {o.status === 'rejected' && o.rejectionReason && (
-                                    <div className="text-[10px] text-rose-600 truncate max-w-[140px] mx-auto font-medium" title={o.rejectionReason}>
+                                    <div className="text-[12px] text-rose-600 truncate max-w-[140px] mx-auto font-medium" title={o.rejectionReason}>
                                       {o.rejectionReason}
                                     </div>
                                   )}
+                                  {manualStatusOptions(o.status).length > 1 && (
                                   <select
                                     value={o.status}
                                     onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
+                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
                                   >
                                     {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                                   </select>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -5052,16 +5032,12 @@ function AdminPortal({
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {['pending', 'approved', 'in_production', 'delivered'].map(stg => {
-                  const stageOrders = filteredAdminOrders.filter(o => {
-                    if (stg === 'pending') return o.status === 'pending' || o.status === 'placed';
-                    if (stg === 'approved') return o.status === 'approved' || o.status === 'confirmed';
-                    return o.status === stg;
-                  });
+                  const stageOrders = filteredAdminOrders.filter(o => window.uBMS.orderGroup(o) === stg);
                   return (
                   <div key={stg} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <h4 className="font-bold text-xs uppercase tracking-wider text-slate-600 mb-3 flex items-center justify-between">
-                      <span>{stg.replace('_', ' ')}</span>
-                      <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-slate-200 font-mono">
+                      <span>{STAGES.find(s => s.key === stg)?.label}</span>
+                      <span className="text-[12px] bg-white px-2 py-0.5 rounded-full border border-slate-200 font-mono">
                         {stageOrders.length}
                       </span>
                     </h4>
@@ -5083,19 +5059,19 @@ function AdminPortal({
                             )}
                             <div>
                               <div className="font-semibold text-slate-900">{o.customerCompany}</div>
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[12px] text-slate-500">
                                 {o.items[0]?.brandName} &bull; {o.items[0]?.type}
                               </div>
                             </div>
                           </div>
                           <div className="flex justify-between items-center pt-1 border-t border-slate-100">
-                            <span className="text-[10px] text-slate-500">{o.items[0]?.dori || 'Reg.'}</span>
+                            <span className="text-[12px] text-slate-500">{o.items[0]?.dori || 'Reg.'}</span>
                             <div className="space-x-1">
                               {o.status === 'approved' && (
                                 <button 
                                   type="button" 
                                   onClick={() => handleOpenMoveToProduction(o)} 
-                                  className="text-[10px] bg-slate-900 hover:bg-slate-800 text-white px-2 py-0.5 rounded font-medium shadow-xs"
+                                  className="text-[12px] bg-slate-900 hover:bg-slate-800 text-white px-2 py-0.5 rounded font-medium shadow-xs"
                                   title="Create Job Card &amp; Start Production"
                                 >
                                   Start Production
@@ -5103,12 +5079,12 @@ function AdminPortal({
                               )}
                               {o.status !== 'approved' && o.status !== 'in_production' && (
                                 <>
-                                  <button onClick={() => handleOpenOrderReview(o)} className="text-[10px] bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-0.5 rounded font-medium shadow-xs" title="Review order & adjust handwork rates">Review</button>
-                                  <button onClick={() => handleApproveOrder(o)} className="text-[10px] bg-emerald-700 text-white px-2 py-0.5 rounded font-medium">Approve</button>
+                                  <button onClick={() => handleOpenOrderReview(o)} className="text-[12px] bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-0.5 rounded font-medium shadow-xs" title="Review order & adjust handwork rates">Review</button>
+                                  <button onClick={() => handleApproveOrder(o)} className="text-[12px] bg-emerald-700 text-white px-2 py-0.5 rounded font-medium">Approve</button>
                                 </>
                               )}
                               {o.status !== 'rejected' && o.status !== 'in_production' && (
-                                <button onClick={() => handleOpenRejectModal(o)} className="text-[10px] bg-white text-rose-700 border border-slate-200 px-2 py-0.5 rounded font-medium">Reject</button>
+                                <button onClick={() => handleOpenRejectModal(o)} className="text-[12px] bg-white text-rose-700 border border-slate-200 px-2 py-0.5 rounded font-medium">Reject</button>
                               )}
                             </div>
                           </div>
@@ -5209,14 +5185,14 @@ function AdminPortal({
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
-                  <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
                     1
                   </span>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
                     Select Customer Name / Brand Name
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-500 font-medium">
+                <span className="text-[12px] text-slate-500 font-medium">
                   Selecting customer name is identical to selecting brand name
                 </span>
               </div>
@@ -5259,7 +5235,7 @@ function AdminPortal({
                     >
                       {filteredCustomers.map(c => (
                         <option key={c.id} value={c.id}>
-                          {c.company} ({c.name}) â€¢ Brands: {(c.brands || []).slice(0, 3).join(', ')}
+                          {c.company} ({c.name}) • Brands: {(c.brands || []).slice(0, 3).join(', ')}
                         </option>
                       ))}
                     </select>
@@ -5268,9 +5244,9 @@ function AdminPortal({
 
                 {/* Popular Brand Quick Selection Chips */}
                 <div>
-                  <div className="text-[11px] text-slate-500 font-semibold mb-1.5 flex items-center justify-between">
+                  <div className="text-[12px] text-slate-500 font-semibold mb-1.5 flex items-center justify-between">
                     <span>Quick Select by Brand:</span>
-                    <span className="text-[10px] text-slate-400 font-normal">Click any brand to select that customer party</span>
+                    <span className="text-[12px] text-slate-400 font-normal">Click any brand to select that customer party</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {allBrandsWithCust.map(({ brand, customerId, company }, idx) => {
@@ -5283,7 +5259,7 @@ function AdminPortal({
                           className="text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer flex items-center space-x-1 bg-white hover:bg-slate-100 text-slate-700 border-slate-200"
                         >
                           <span>{brand}</span>
-                          <span className="text-[10px] ml-1 opacity-70">
+                          <span className="text-[12px] ml-1 opacity-70">
                             ({company})
                           </span>
                         </button>
@@ -5298,17 +5274,17 @@ function AdminPortal({
                     <div className="space-y-1">
                       <div className="flex items-center space-x-2">
                         <span className="font-bold text-slate-900 text-sm">{invSelectedCust.company}</span>
-                        <span className="text-[10px] bg-slate-200 text-slate-800 font-mono font-bold px-1.5 py-0.2 rounded">
+                        <span className="text-[12px] bg-slate-200 text-slate-800 font-mono font-bold px-1.5 py-0.2 rounded">
                           {selectedCust.id}
                         </span>
                       </div>
                       <div className="text-xs text-slate-600">
-                        Contact: <strong>{invSelectedCust.name}</strong> â€¢ {invSelectedCust.email} â€¢ {invSelectedCust.phone || '+91 98201 11223'}
+                        Contact: <strong>{invSelectedCust.name}</strong> • {invSelectedCust.email} • {invSelectedCust.phone || '+91 98201 11223'}
                       </div>
                       <div className="flex flex-wrap gap-1 pt-1">
-                        <span className="text-[10px] text-slate-500 font-semibold mr-1">Associated Brands:</span>
+                        <span className="text-[12px] text-slate-500 font-semibold mr-1">Associated Brands:</span>
                         {(invSelectedCust.brands || []).map((b, i) => (
-                          <span key={i} className="text-[10px] bg-white border border-slate-200 px-1.5 py-0.2 rounded text-slate-700 font-medium">
+                          <span key={i} className="text-[12px] bg-white border border-slate-200 px-1.5 py-0.2 rounded text-slate-700 font-medium">
                             {b}
                           </span>
                         ))}
@@ -5316,11 +5292,11 @@ function AdminPortal({
                     </div>
 
                     <div className="text-left sm:text-right shrink-0">
-                      <div className="text-[11px] text-slate-500">Orders on Record</div>
+                      <div className="text-[12px] text-slate-500">Orders on Record</div>
                       <div className="text-sm font-bold text-slate-900 font-mono">
                         {customerOrders.length} Order(s)
                       </div>
-                      <div className="text-[11px] text-emerald-700 font-bold mt-0.5">
+                      <div className="text-[12px] text-emerald-700 font-bold mt-0.5">
                         {readyCount} item(s) ready to dispatch
                       </div>
                     </div>
@@ -5336,7 +5312,7 @@ function AdminPortal({
                 <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div className="flex items-center space-x-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
                         2
                       </span>
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -5351,7 +5327,7 @@ function AdminPortal({
                         onClick={() => setInvOnlyReady(prev => !prev)}
                         className="text-xs px-2.5 py-1 rounded-lg font-semibold border transition-all cursor-pointer bg-white border-slate-200 text-slate-700"
                       >
-                        {invOnlyReady ? 'âœ“ Ready Only (' + readyCount + ')' : 'All Items (' + candidateItems.length + ')'}
+                        {invOnlyReady ? '✓ Ready Only (' + readyCount + ')' : 'All Items (' + candidateItems.length + ')'}
                       </button>
 
                       <button
@@ -5374,7 +5350,7 @@ function AdminPortal({
 
                   {/* Items List Table */}
                   {invAlreadyBilledCount > 0 && (
-                    <div className="mb-2 text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                    <div className="mb-2 text-[12px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
                       {invAlreadyBilledCount} item(s) of this customer are already on an invoice (or an auto bill waiting for review) and are not shown, so they cannot be billed twice.
                     </div>
                   )}
@@ -5435,7 +5411,7 @@ function AdminPortal({
                                     />
                                   </div>
                                 ) : (
-                                  <div className="w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                                  <div className="w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400">
                                     TAG
                                   </div>
                                 )}
@@ -5447,26 +5423,26 @@ function AdminPortal({
                                   <span className="font-bold text-slate-900 text-xs">
                                     {item.name}
                                   </span>
-                                  <span className="text-[10px] bg-slate-100 text-slate-800 font-bold px-1.5 py-0.2 rounded border border-slate-200">
+                                  <span className="text-[12px] bg-slate-100 text-slate-800 font-bold px-1.5 py-0.2 rounded border border-slate-200">
                                     {item.brandName}
                                   </span>
                                   {/* Strictly Customer Order ID Badge (e.g. MGC01) */}
-                                  <span className="text-[10px] font-mono font-bold text-slate-900 bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded" title="Customer Order ID">
+                                  <span className="text-[12px] font-mono font-bold text-slate-900 bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded" title="Customer Order ID">
                                     Order: {item.customerOrderId}
                                   </span>
                                   {item.isReadyToDispatch ? (
-                                    <span className="text-[9px] font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full flex items-center space-x-1">
+                                    <span className="text-[12px] font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full flex items-center space-x-1">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                       <span>Ready to Dispatch</span>
                                     </span>
                                   ) : (
-                                    <span className="text-[9px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded-full">
+                                    <span className="text-[12px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded-full">
                                       In Production
                                     </span>
                                   )}
                                 </div>
 
-                                <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+                                <div className="text-[12px] text-slate-500 flex flex-wrap gap-x-2">
                                   <span>Code: <strong className="font-mono text-slate-700">{item.itemCode}</strong></span>
                                   <span>&bull;</span>
                                   <span>Type: <strong className="text-slate-700">{item.type}</strong></span>
@@ -5487,7 +5463,7 @@ function AdminPortal({
                                 {/* Interactive Final Made Qty & Rate Strip */}
                                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-lg border border-slate-200/80">
                                   <div className="flex items-center space-x-2">
-                                    <span className="text-[11px] font-semibold text-slate-600">Final Made Qty:</span>
+                                    <span className="text-[12px] font-semibold text-slate-600">Final Made Qty:</span>
                                     <input
                                       type="number"
                                       min="1"
@@ -5495,17 +5471,17 @@ function AdminPortal({
                                       onChange={(e) => handleUpdateItemFinalQty(item.uniqueKey, e.target.value)}
                                       className="w-24 text-right font-mono font-bold text-xs bg-slate-50 border border-slate-300 rounded-md px-2 py-1 text-slate-900 focus:bg-white focus:ring-1 focus:ring-slate-900 focus:outline-none"
                                     />
-                                    <span className="text-[10px] text-slate-400">pcs</span>
-                                    <span className="text-[10px] text-slate-400 ml-1">(Ordered: {item.orderedQty})</span>
+                                    <span className="text-[12px] text-slate-400">pcs</span>
+                                    <span className="text-[12px] text-slate-400 ml-1">(Ordered: {item.orderedQty})</span>
                                   </div>
 
                                   <div className="flex items-center space-x-4">
                                     <div className="text-right">
-                                      <span className="text-[10px] text-slate-400 block">Rate</span>
-                                      <span className="font-mono font-medium text-slate-700 text-xs">â‚¹{item.unitPrice.toFixed(2)}</span>
+                                      <span className="text-[12px] text-slate-400 block">Rate</span>
+                                      <span className="font-mono font-medium text-slate-700 text-xs">₹{item.unitPrice.toFixed(2)}</span>
                                     </div>
                                     <div className="text-right">
-                                      <span className="text-[10px] text-slate-400 block">Line Total</span>
+                                      <span className="text-[12px] text-slate-400 block">Line Total</span>
                                       <span className="font-mono font-bold text-slate-900 text-xs">{formatCurrency(lineTotal)}</span>
                                     </div>
                                   </div>
@@ -5584,7 +5560,7 @@ function AdminPortal({
                   {/* STEP 3: INVOICE TERMS */}
                   <div className="pt-3 border-t border-slate-200 space-y-4">
                     <div className="flex items-center space-x-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[12px] font-bold flex items-center justify-center">
                         3
                       </span>
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -5636,7 +5612,7 @@ function AdminPortal({
                       </div>
                       <div>
                         <label className="text-xs font-semibold text-slate-700 block mb-1">
-                          Shipping &amp; Freight Charges (â‚¹)
+                          Shipping &amp; Freight Charges (₹)
                         </label>
                         <input
                           type="number"
@@ -5676,14 +5652,14 @@ function AdminPortal({
 
                   {/* Party Summary */}
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-                    <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Billed Party</div>
+                    <div className="text-[12px] text-slate-400 font-bold uppercase tracking-wider">Billed Party</div>
                     <div className="font-bold text-slate-900 text-sm">{invSelectedCust?.company}</div>
                     <div className="text-slate-600">{invSelectedCust?.name}</div>
                   </div>
 
                   {/* Bundled Orders */}
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-                    <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Bundled Customer Orders</div>
+                    <div className="text-[12px] text-slate-400 font-bold uppercase tracking-wider">Bundled Customer Orders</div>
                     <div className="font-mono font-bold text-slate-900">
                       {bundledCustOrderIds.length > 0 ? (
                         bundledCustOrderIds.map(oid => (
@@ -5695,7 +5671,7 @@ function AdminPortal({
                         <span className="text-slate-400">No items selected</span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[12px] text-slate-500">
                       {selectedCandidateItems.length} order item(s) selected
                     </div>
                   </div>
@@ -5729,7 +5705,7 @@ function AdminPortal({
                       onClick={(e) => handleCreateInvoiceSubmit(e, false)}
                       className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl transition-all shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
                     >
-                      <span>âœ“ Generate Invoice</span>
+                      <span>✓ Generate Invoice</span>
                     </button>
 
                     <button
@@ -5777,25 +5753,25 @@ function AdminPortal({
           {/* Top KPI Metrics Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Total Invoiced</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Invoiced</span>
               <span className="text-lg font-black text-slate-900 font-mono mt-0.5 block">
                 {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.total) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Collected</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Collected</span>
               <span className="text-lg font-black text-emerald-700 font-mono mt-0.5 block">
                 {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.paidAmount) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Net Balance Due</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Net Balance Due</span>
               <span className="text-lg font-black text-amber-700 font-mono mt-0.5 block">
                 {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.balanceDue) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Settlement Status</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Settlement Status</span>
               <span className="text-xs font-semibold text-slate-800 mt-1 block">
                 <span className="text-emerald-700 font-bold">{invoices.filter(i => i.status === 'paid').length} Paid</span>
                 <span className="text-slate-400 mx-1">•</span>
@@ -5803,7 +5779,7 @@ function AdminPortal({
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Overdue Invoices</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Overdue Invoices</span>
               <span className="text-lg font-black text-rose-700 font-mono mt-0.5 block">
                 {invoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length}
               </span>
@@ -5878,7 +5854,7 @@ function AdminPortal({
           <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Invoice No</th>
                     <th className="py-3 px-4 font-semibold">Customer Party</th>
@@ -5938,12 +5914,12 @@ function AdminPortal({
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-slate-900 text-sm">{inv.customerCompany || inv.customerName}</div>
-                            <div className="text-[11px] text-slate-500">{inv.customerName}</div>
+                            <div className="text-[12px] text-slate-500">{inv.customerName}</div>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-slate-600 text-xs">
                             <div>{inv.orderId}</div>
                             {linkedOrder?.customerOrderId && (
-                              <span className="text-[10px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 py-0.2 rounded mt-0.5 inline-block">
+                              <span className="text-[12px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 py-0.2 rounded mt-0.5 inline-block">
                                 {linkedOrder.customerOrderId}
                               </span>
                             )}
@@ -5954,7 +5930,7 @@ function AdminPortal({
                           <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
                             <div>{formatDate(inv.dueDate)}</div>
                             {isOverdue && (
-                              <span className="text-[9px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-full inline-block mt-0.5">
+                              <span className="text-[12px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-full inline-block mt-0.5">
                                 Overdue
                               </span>
                             )}
@@ -5971,7 +5947,7 @@ function AdminPortal({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-center">
-                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
+                            <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                               inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                               (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                               'bg-rose-50 text-rose-700 border border-rose-200'
@@ -6093,7 +6069,7 @@ function AdminPortal({
                 <col style={{ width: '130px' }} />
                 <col style={{ width: '120px' }} />
               </colgroup>
-              <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+              <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                 <tr>
                   <th className="py-3 px-3 font-semibold">Invoice &amp; Order</th>
                   <th className="py-3 px-3 text-center font-semibold">Artwork</th>
@@ -6248,7 +6224,7 @@ function AdminPortal({
                           setInvRegSearchQty('');
                           setInvRegSearchRateTotal('');
                         }}
-                        className="text-[11px] text-slate-700 hover:text-slate-900 font-semibold underline cursor-pointer"
+                        className="text-[12px] text-slate-700 hover:text-slate-900 font-semibold underline cursor-pointer"
                       >
                         Clear
                       </button>
@@ -6304,9 +6280,9 @@ function AdminPortal({
                         {/* 1. Invoice & Order ID */}
                         <td className="py-4 px-3 align-top font-mono">
                           <div className="font-bold text-slate-900 text-xs">{inv.id}</div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">{inv.orderId}</div>
+                          <div className="text-[12px] text-slate-500 mt-0.5">{inv.orderId}</div>
                           {linkedOrder?.customerOrderId && (
-                            <span className="text-[9px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 rounded inline-block mt-1">
+                            <span className="text-[12px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 rounded inline-block mt-1">
                               {linkedOrder.customerOrderId}
                             </span>
                           )}
@@ -6327,7 +6303,7 @@ function AdminPortal({
                               />
                             </div>
                           ) : (
-                            <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 mx-auto">
+                            <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 mx-auto">
                               TAG
                             </div>
                           )}
@@ -6336,7 +6312,7 @@ function AdminPortal({
                         {/* 3. Customer Party */}
                         <td className="py-4 px-3 align-top">
                           <div className="font-bold text-slate-900 text-sm leading-snug">{inv.customerCompany || inv.customerName}</div>
-                          <div className="text-[11px] text-slate-500">{inv.customerName}</div>
+                          <div className="text-[12px] text-slate-500">{inv.customerName}</div>
                         </td>
 
                         {/* 4. Brand & Specs */}
@@ -6350,16 +6326,16 @@ function AdminPortal({
                             </span>
                           </div>
                           <div className="mt-1 flex flex-wrap gap-1 items-center">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium">
                               {item.type || 'Tag'}
                             </span>
                             {item.material && (
-                              <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-200 text-[11px]">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-200 text-[12px]">
                                 {item.material}
                               </span>
                             )}
                             {item.specs && (
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[12px] text-slate-500">
                                 {item.specs}
                               </span>
                             )}
@@ -6372,7 +6348,7 @@ function AdminPortal({
                             {item.dori ? (
                               <div className="text-slate-700">Dori: <strong>{item.dori}</strong></div>
                             ) : (
-                              <span className="text-slate-400 text-[11px]">No Dori</span>
+                              <span className="text-slate-400 text-[12px]">No Dori</span>
                             )}
                             {item.plastic && (
                               <div className="text-slate-700">Seal: <strong>{item.plastic}</strong></div>
@@ -6383,7 +6359,7 @@ function AdminPortal({
                         {/* 6. Quantity */}
                         <td className="py-4 px-3 align-top text-right font-mono font-bold text-slate-900">
                           {Number(item.quantity || 0).toLocaleString()}
-                          <span className="text-[10px] text-slate-400 block font-normal">pcs</span>
+                          <span className="text-[12px] text-slate-400 block font-normal">pcs</span>
                         </td>
 
                         {/* 7. Rate */}
@@ -6398,7 +6374,7 @@ function AdminPortal({
 
                         {/* 9. Payment Status */}
                         <td className="py-4 px-3 align-top text-center">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
+                          <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                             inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                             'bg-rose-50 text-rose-700 border border-rose-200'
@@ -6406,7 +6382,7 @@ function AdminPortal({
                             {inv.status === 'paid' ? 'PAID' : (inv.paidAmount > 0 ? 'PARTIAL' : 'UNPAID')}
                           </span>
                           {inv.balanceDue > 0 && (
-                            <div className="text-[10px] text-amber-700 font-mono font-medium mt-1">
+                            <div className="text-[12px] text-amber-700 font-mono font-medium mt-1">
                               Bal: {formatCurrency(inv.balanceDue)}
                             </div>
                           )}
@@ -6527,7 +6503,7 @@ function AdminPortal({
                           const matchedInv = invoices.find(i => i.id === payInvId);
                           if (matchedInv) setPayAmount(String(matchedInv.balanceDue || matchedInv.total));
                         }}
-                        className="text-[10px] text-emerald-700 font-bold hover:underline cursor-pointer"
+                        className="text-[12px] text-emerald-700 font-bold hover:underline cursor-pointer"
                       >
                         Fill Full Due
                       </button>
@@ -6620,7 +6596,7 @@ function AdminPortal({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
+                  <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Receipt No</th>
                       <th className="py-3 px-4 font-semibold">Customer Party</th>
@@ -6652,14 +6628,14 @@ function AdminPortal({
                             <td className="py-3.5 px-4 font-medium text-slate-900">
                               <div>{p.customerCompany || p.customerName}</div>
                               {p.invoiceId && (
-                                <span className="text-[10px] text-slate-500 font-mono">Against {p.invoiceId}</span>
+                                <span className="text-[12px] text-slate-500 font-mono">Against {p.invoiceId}</span>
                               )}
                             </td>
                             <td className="py-3.5 px-4 text-slate-600">{formatDate(p.date)}</td>
                             <td className="py-3.5 px-4 text-slate-600">
                               <span className="font-semibold text-slate-800">{p.paymentMode}</span>
                               {p.referenceNumber && (
-                                <div className="text-[10px] font-mono text-slate-500">Ref: {p.referenceNumber}</div>
+                                <div className="text-[12px] font-mono text-slate-500">Ref: {p.referenceNumber}</div>
                               )}
                             </td>
                             <td className="py-3.5 px-4 text-right font-bold text-emerald-700 font-mono text-sm">
@@ -6701,7 +6677,7 @@ function AdminPortal({
 
             {/* Quick Party Selection Chips */}
             <div className="flex flex-wrap gap-1.5 pt-3">
-              <span className="text-[11px] text-slate-400 font-semibold self-center mr-1">Quick Select:</span>
+              <span className="text-[12px] text-slate-400 font-semibold self-center mr-1">Quick Select:</span>
               {users.customers.map(c => (
                 <button
                   key={c.id}
@@ -6721,15 +6697,15 @@ function AdminPortal({
             {/* KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-5">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-[11px] text-slate-500 uppercase font-bold tracking-wider block">Total Invoiced (Debits)</span>
+                <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Invoiced (Debits)</span>
                 <span className="text-xl font-black text-slate-900 font-mono mt-1 block">{formatCurrency(partyLedger.totalDebited)}</span>
               </div>
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-[11px] text-slate-500 uppercase font-bold tracking-wider block">Total Received (Credits)</span>
+                <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Received (Credits)</span>
                 <span className="text-xl font-black text-emerald-700 font-mono mt-1 block">{formatCurrency(partyLedger.totalCredited)}</span>
               </div>
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-[11px] text-slate-500 uppercase font-bold tracking-wider block">Closing Net Balance</span>
+                <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Closing Net Balance</span>
                 <span className={`text-xl font-black font-mono mt-1 block ${partyLedger.closingBalance > 0 ? 'text-amber-700' : 'text-slate-900'}`}>
                   {formatCurrency(partyLedger.closingBalance)}
                 </span>
@@ -6739,7 +6715,7 @@ function AdminPortal({
             {/* Journal Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Date</th>
                     <th className="py-3 px-4 font-semibold">Transaction / Type</th>
@@ -6820,17 +6796,17 @@ function AdminPortal({
             {/* Card 1: Net Outstanding */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">Net Outstanding</span>
+                <span className="text-slate-500 text-[12px] font-bold uppercase tracking-wider block">Net Outstanding</span>
                 {globalOutstanding.netOutstanding < 0 ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Net Advance (Credit)
                   </span>
                 ) : globalOutstanding.netOutstanding > 0 ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                     Net Receivables Due
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                     Settled
                   </span>
                 )}
@@ -6846,7 +6822,7 @@ function AdminPortal({
                   ? `${formatCurrency(Math.abs(globalOutstanding.netOutstanding))} (Cr)`
                   : formatCurrency(globalOutstanding.netOutstanding)}
               </div>
-              <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium flex items-center justify-between">
+              <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium flex items-center justify-between">
                 <span>Bills: <strong className="text-slate-800 font-mono">{formatCurrency(globalOutstanding.totalBillsDue)}</strong></span>
                 <span>Advance: <strong className="text-emerald-700 font-mono">{formatCurrency(globalOutstanding.totalPaymentOnAccount)}</strong></span>
               </div>
@@ -6855,15 +6831,15 @@ function AdminPortal({
             {/* Card 2: Total Bills Due */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">Total Bills Due</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono">
+                <span className="text-slate-500 text-[12px] font-bold uppercase tracking-wider block">Total Bills Due</span>
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono">
                   {globalOutstanding.bills.length} Bill(s)
                 </span>
               </div>
               <div className="text-2xl font-black text-rose-600 mt-2 font-mono">
                 {formatCurrency(globalOutstanding.totalBillsDue)}
               </div>
-              <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+              <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                 <span className="font-semibold text-rose-600">{globalOutstanding.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-sky-700">{globalOutstanding.partialBills.length} Partial Paid</span>
               </div>
             </div>
@@ -6871,15 +6847,15 @@ function AdminPortal({
             {/* Card 3: Payments on Account */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">Payment on Account</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="text-slate-500 text-[12px] font-bold uppercase tracking-wider block">Payment on Account</span>
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                   Advance Credit
                 </span>
               </div>
               <div className="text-2xl font-black text-emerald-600 mt-2 font-mono">
                 {formatCurrency(globalOutstanding.totalPaymentOnAccount)}
               </div>
-              <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+              <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                 {globalOutstanding.paymentsOnAccount.length > 0
                   ? `${globalOutstanding.paymentsOnAccount.length} unallocated receipt(s)`
                   : 'No unallocated receipts'}
@@ -6889,15 +6865,15 @@ function AdminPortal({
             {/* Card 4: Aging */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">0 - 30 Days Aging</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="text-slate-500 text-[12px] font-bold uppercase tracking-wider block">0 - 30 Days Aging</span>
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                   Current
                 </span>
               </div>
               <div className="text-2xl font-black text-slate-800 mt-2 font-mono">
                 {formatCurrency(globalOutstanding.aging0to30)}
               </div>
-              <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+              <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                 Overdue (31d+): <span className={`font-mono font-bold ${(globalOutstanding.aging31to60 + globalOutstanding.aging60Plus) > 0 ? 'text-rose-600' : 'text-slate-600'}`}>{formatCurrency(globalOutstanding.aging31to60 + globalOutstanding.aging60Plus)}</span>
               </div>
             </div>
@@ -6913,14 +6889,14 @@ function AdminPortal({
                     <div className="flex justify-between items-start">
                       <div>
                         <div className="font-bold text-slate-900 text-xs">{p.customer.company}</div>
-                        <div className="text-[10px] text-slate-500">{p.customer.name}</div>
+                        <div className="text-[12px] text-slate-500">{p.customer.name}</div>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 font-bold px-1.5 py-0.5 rounded font-mono">
+                        <span className="text-[12px] bg-amber-50 text-amber-800 border border-amber-200 font-bold px-1.5 py-0.5 rounded font-mono">
                           {p.unpaidCount + p.partialCount} Bill(s)
                         </span>
                         {p.paymentOnAccountCount > 0 && (
-                          <span className="text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold px-1.5 py-0.2 rounded font-mono">
+                          <span className="text-[12px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold px-1.5 py-0.2 rounded font-mono">
                             {p.paymentOnAccountCount} On Account
                           </span>
                         )}
@@ -6930,15 +6906,15 @@ function AdminPortal({
                       <div className={`font-mono font-black text-base ${p.netOutstanding < 0 ? 'text-emerald-700' : p.netOutstanding > 0 ? 'text-rose-700' : 'text-slate-900'}`}>
                         {p.netOutstanding < 0 ? `${formatCurrency(Math.abs(p.netOutstanding))} (Cr)` : formatCurrency(p.netOutstanding)}
                       </div>
-                      <span className="text-[10px] font-semibold text-slate-500">
+                      <span className="text-[12px] font-semibold text-slate-500">
                         {p.netOutstanding < 0 ? 'Advance' : 'Net Due'}
                       </span>
                     </div>
-                    <div className="text-[10px] text-slate-500 flex justify-between">
+                    <div className="text-[12px] text-slate-500 flex justify-between">
                       <span>Bills: <strong className="text-slate-700 font-mono">{formatCurrency(p.totalBillsDue)}</strong></span>
                       <span>Adv: <strong className="text-emerald-700 font-mono">{formatCurrency(p.paymentsOnAccount)}</strong></span>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/60">
+                    <div className="flex items-center justify-between text-[12px] text-slate-500 pt-1 border-t border-slate-200/60">
                       <span>0-30d: <strong>{formatCurrency(p.aging0to30)}</strong></span>
                       <span>60+d: <strong className={p.aging60Plus > 0 ? 'text-rose-600' : ''}>{formatCurrency(p.aging60Plus)}</strong></span>
                     </div>
@@ -7018,7 +6994,7 @@ function AdminPortal({
 
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-left text-xs text-slate-700">
-                    <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+                    <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                       <tr>
                         <th className="py-3 px-4 font-semibold">Doc / Ref No</th>
                         <th className="py-3 px-4 font-semibold">Customer Party</th>
@@ -7048,7 +7024,7 @@ function AdminPortal({
                               <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
                                 <div>{item.id}</div>
                                 {item.orderId && item.orderId !== 'N/A' && (
-                                  <span className="text-[10px] text-slate-500 font-mono font-normal block">
+                                  <span className="text-[12px] text-slate-500 font-mono font-normal block">
                                     Ref: {item.orderId}
                                   </span>
                                 )}
@@ -7058,7 +7034,7 @@ function AdminPortal({
                               <td className="py-3.5 px-4 font-medium text-slate-900">
                                 <div>{item.customerCompany || item.customerName}</div>
                                 {!isBill && (
-                                  <span className="text-[10px] text-slate-500 block font-normal">
+                                  <span className="text-[12px] text-slate-500 block font-normal">
                                     Mode: {item.paymentMode || 'Cash'}
                                   </span>
                                 )}
@@ -7068,16 +7044,16 @@ function AdminPortal({
                               <td className="py-3.5 px-4">
                                 {isBill ? (
                                   item.billType === 'partial' ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
                                       Partial Paid Bill
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                       Unpaid Bill
                                     </span>
                                   )
                                 ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Payment on Account
                                   </span>
                                 )}
@@ -7094,17 +7070,17 @@ function AdminPortal({
                                   <div>
                                     <span className="text-slate-700">{formatDate(item.dueDate)}</span>
                                     {item.isOverdue ? (
-                                      <span className="text-[9px] block text-rose-600 font-bold">
+                                      <span className="text-[12px] block text-rose-600 font-bold">
                                         {item.overdueDays}d overdue
                                       </span>
                                     ) : (
-                                      <span className="text-[9px] block text-emerald-600 font-medium">
+                                      <span className="text-[12px] block text-emerald-600 font-medium">
                                         Current ({item.diffDays}d)
                                       </span>
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-slate-400 italic text-[11px]">— On Account</span>
+                                  <span className="text-slate-400 italic text-[12px]">— On Account</span>
                                 )}
                               </td>
 
@@ -7135,7 +7111,7 @@ function AdminPortal({
                                 ) : (
                                   <span className="text-emerald-600 font-extrabold">
                                     -{formatCurrency(item.amount)}
-                                    <span className="text-[10px] font-normal ml-1 text-emerald-700 font-sans">(Credit)</span>
+                                    <span className="text-[12px] font-normal ml-1 text-emerald-700 font-sans">(Credit)</span>
                                   </span>
                                 )}
                               </td>
@@ -7151,7 +7127,7 @@ function AdminPortal({
                                     Record Payment
                                   </button>
                                 ) : (
-                                  <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
+                                  <span className="text-[12px] font-mono text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
                                     Advance / Credit
                                   </span>
                                 )}
@@ -7170,11 +7146,11 @@ function AdminPortal({
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono text-slate-900 font-bold">
                           {formatCurrency(globalOutstanding.totalBillsDue)}
-                          <span className="block text-[9px] font-normal text-slate-500">Gross Bills Due</span>
+                          <span className="block text-[12px] font-normal text-slate-500">Gross Bills Due</span>
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono text-emerald-700 font-bold">
                           {globalOutstanding.totalPaymentOnAccount > 0 ? `-${formatCurrency(globalOutstanding.totalPaymentOnAccount)}` : '₹0.00'}
-                          <span className="block text-[9px] font-normal text-slate-500">On Account Credit</span>
+                          <span className="block text-[12px] font-normal text-slate-500">On Account Credit</span>
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-black text-sm">
                           <span className={globalOutstanding.netOutstanding < 0 ? 'text-emerald-700' : globalOutstanding.netOutstanding > 0 ? 'text-rose-600' : 'text-slate-800'}>
@@ -7182,7 +7158,7 @@ function AdminPortal({
                               ? `${formatCurrency(Math.abs(globalOutstanding.netOutstanding))} (Cr)`
                               : formatCurrency(globalOutstanding.netOutstanding)}
                           </span>
-                          <span className="block text-[9px] font-normal text-slate-500">
+                          <span className="block text-[12px] font-normal text-slate-500">
                             {globalOutstanding.netOutstanding < 0 ? 'In Advance (Credit)' : 'Net Amount Due'}
                           </span>
                         </td>
@@ -7208,7 +7184,7 @@ function AdminPortal({
               <div>
                 <div className="flex items-center space-x-2">
                   <h3 className="font-bold text-slate-900 text-base">Shop-Floor Production Flow Manager</h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span className="px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
                     Live Pipeline
                   </span>
                 </div>
@@ -7235,7 +7211,7 @@ function AdminPortal({
                 <div className="flex items-center space-x-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
                   <span className="text-xs text-slate-500">Operator:</span>
                   <span className="font-semibold text-xs text-slate-900">{currentMember.name}</span>
-                  <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">
+                  <span className="text-[12px] uppercase font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">
                     {currentMember.role}
                   </span>
                 </div>
@@ -7254,7 +7230,7 @@ function AdminPortal({
                 }`}
               >
                 <span>All Active Jobs</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.length}
                 </span>
               </button>
@@ -7269,7 +7245,7 @@ function AdminPortal({
                 }`}
               >
                 <span>1. Paper Cutting</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.filter(j => (j.currentStage || 'cutting') === 'cutting').length}
                 </span>
               </button>
@@ -7284,7 +7260,7 @@ function AdminPortal({
                 }`}
               >
                 <span>2. Printing Press</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.filter(j => j.currentStage === 'printing').length}
                 </span>
               </button>
@@ -7299,7 +7275,7 @@ function AdminPortal({
                 }`}
               >
                 <span>3. Punching &amp; Packing</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.filter(j => j.currentStage === 'punching').length}
                 </span>
               </button>
@@ -7314,7 +7290,7 @@ function AdminPortal({
                 }`}
               >
                 <span>4. Handwork Process</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.filter(j => j.currentStage === 'handwork').length}
                 </span>
               </button>
@@ -7329,7 +7305,7 @@ function AdminPortal({
                 }`}
               >
                 <span>5. Dispatch / Ready</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[12px] font-mono">
                   {production.filter(j => j.currentStage === 'dispatch' || j.currentStage === 'godown' || j.stage === 'packaged').length}
                 </span>
               </button>
@@ -7410,16 +7386,16 @@ function AdminPortal({
                                 <button
                                   type="button"
                                   onClick={() => setCropJobTarget({ jobId: job.jobId, imageSrc: displayImage })}
-                                  className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-medium"
+                                  className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[12px] font-medium"
                                 >
                                   <span>✂️ Crop</span>
-                                  <span className="text-[8px] text-slate-300">Adjust</span>
+                                  <span className="text-[12px] text-slate-300">Adjust</span>
                                 </button>
                               </>
                             ) : (
                               <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors p-1 text-center">
                                 <span className="text-base leading-none">🖼️</span>
-                                <span className="text-[9px] font-semibold mt-1">+ Artwork</span>
+                                <span className="text-[12px] font-semibold mt-1">+ Artwork</span>
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -7437,13 +7413,13 @@ function AdminPortal({
                                 <span className="font-mono font-bold text-xs sm:text-sm text-slate-900 bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-lg">
                                   {displayJobNumber}
                                 </span>
-                                <span className="text-[10px] text-slate-400 font-mono">
+                                <span className="text-[12px] text-slate-400 font-mono">
                                   Date: {displayDate}
                                 </span>
                               </div>
                               
                               {/* Customer Order Number directly below Job Card Number */}
-                              <div className="text-[11px] font-mono text-slate-600 font-semibold mt-0.5">
+                              <div className="text-[12px] font-mono text-slate-600 font-semibold mt-0.5">
                                 Order: <span className="text-slate-900 font-bold bg-slate-50 border border-slate-200 px-1.5 py-0.2 rounded">{displayCustomerOrderId}</span>
                               </div>
                             </div>
@@ -7456,7 +7432,7 @@ function AdminPortal({
                               <span className="text-slate-500">Party:</span>
                               <span className="font-bold text-slate-900">{displayPartyName}</span>
                               {job.isMultiCardComponent && (
-                                <span className="text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
+                                <span className="text-[12px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
                                   Component: {job.cardTitle || `Card #${job.cardIndex || 1}`} ({job.cardIndex || 1} of {job.totalCardsInSet || 2})
                                 </span>
                               )}
@@ -7465,7 +7441,7 @@ function AdminPortal({
                         </div>
 
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                          <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                             displayPriority === 'urgent' 
                               ? 'bg-rose-50 text-rose-700 border border-rose-200' 
                               : displayPriority === 'high'
@@ -7474,11 +7450,11 @@ function AdminPortal({
                           }`}>
                             {displayPriority}
                           </span>
-                          <span className="text-[9px] font-medium text-slate-500 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
+                          <span className="text-[12px] font-medium text-slate-500 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
                             {job.cycleName || jobCycle.name}
                           </span>
                           {displayImage && (
-                            <label className="text-[9px] text-indigo-600 hover:text-indigo-800 cursor-pointer font-medium underline">
+                            <label className="text-[12px] text-indigo-600 hover:text-indigo-800 cursor-pointer font-medium underline">
                               Change Image
                               <input
                                 type="file"
@@ -7494,45 +7470,45 @@ function AdminPortal({
                       {/* MANDATORY 9 JOB CARD FIELDS STRUCTURED SPECIFICATION BOX */}
                       <div className="mt-3.5 bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                             Job Card Specification Record
                           </span>
-                          <span className="text-[10px] font-mono text-slate-600">
+                          <span className="text-[12px] font-mono text-slate-600">
                             {displayDate}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                           <div>
-                            <span className="text-[10px] text-slate-400 block font-medium">Party Name</span>
+                            <span className="text-[12px] text-slate-400 block font-medium">Party Name</span>
                             <span className="font-semibold text-slate-900 truncate block" title={displayPartyName}>
                               {displayPartyName}
                             </span>
                           </div>
 
                           <div>
-                            <span className="text-[10px] text-slate-400 block font-medium">Paper Name</span>
+                            <span className="text-[12px] text-slate-400 block font-medium">Paper Name</span>
                             <span className="font-bold text-slate-900 truncate block text-indigo-950" title={displayPaperName}>
                               {displayPaperName}
                             </span>
                           </div>
 
                           <div>
-                            <span className="text-[10px] text-slate-400 block font-medium">Order Quantity</span>
+                            <span className="text-[12px] text-slate-400 block font-medium">Order Quantity</span>
                             <span className="font-mono font-bold text-slate-900">
-                              {displayOrderQty.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">pcs</span>
+                              {displayOrderQty.toLocaleString()} <span className="text-[12px] font-normal text-slate-500">pcs</span>
                             </span>
                           </div>
 
                           <div>
-                            <span className="text-[10px] text-slate-400 block font-medium">Printing Colors</span>
+                            <span className="text-[12px] text-slate-400 block font-medium">Printing Colors</span>
                             <span className="font-semibold text-slate-900 font-mono">
                               {displayNumColors} {displayNumColors === 1 ? 'Color' : 'Colors'}
                             </span>
                           </div>
 
                           <div className="col-span-2">
-                            <span className="text-[10px] text-slate-400 block font-medium">Name of Printing Colors</span>
+                            <span className="text-[12px] text-slate-400 block font-medium">Name of Printing Colors</span>
                             <span className="font-medium text-slate-900 truncate block" title={displayNameColors}>
                               {displayNameColors}
                             </span>
@@ -7542,26 +7518,26 @@ function AdminPortal({
                         {/* Sheet Wastage & Issuance Metrics Grid */}
                         <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-center font-mono text-xs">
                           <div>
-                            <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Net Order</span>
+                            <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Net Order</span>
                             <span className="font-bold text-slate-900">{displayOrderQty.toLocaleString()}</span>
-                            <span className="text-[9px] text-slate-400 block font-sans">tags ordered</span>
+                            <span className="text-[12px] text-slate-400 block font-sans">tags ordered</span>
                           </div>
                           <div className="border-x border-slate-200">
-                            <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Total Tags (+Waste)</span>
+                            <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Total Tags (+Waste)</span>
                             <span className="font-bold text-slate-900">{displayProdQty.toLocaleString()}</span>
-                            <span className="text-[9px] text-emerald-600 font-semibold block font-sans">+{displayWastageQty.toLocaleString()} tags waste</span>
+                            <span className="text-[12px] text-emerald-600 font-semibold block font-sans">+{displayWastageQty.toLocaleString()} tags waste</span>
                           </div>
                           <div>
-                            <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Issued Sheets</span>
+                            <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Issued Sheets</span>
                             <span className="font-bold text-slate-900">{displayIssuedSheets.toLocaleString()}</span>
-                            <span className="text-[9px] text-slate-400 block font-sans">@{displayUps} ups (exact)</span>
+                            <span className="text-[12px] text-slate-400 block font-sans">@{displayUps} ups (exact)</span>
                           </div>
                         </div>
                       </div>
 
                       {/* DYNAMIC CYCLE STEPPER BAR */}
                       <div className="mt-4 pt-3 border-t border-slate-100">
-                        <div className="flex items-center justify-between text-[10px] uppercase font-semibold text-slate-500 mb-1.5 overflow-x-auto gap-2">
+                        <div className="flex items-center justify-between text-[12px] uppercase font-semibold text-slate-500 mb-1.5 overflow-x-auto gap-2">
                           {cycleSteps.map((step, sIdx) => {
                             const isDone = job[step.key]?.status === 'completed';
                             const isCurrent = stage === step.key;
@@ -7615,7 +7591,7 @@ function AdminPortal({
                                 {cuttingOperators.map(op => <option key={op} value={op}>{op}</option>)}
                               </select>
                             </div>
-                            <span className="text-[10px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                            <span className="text-[12px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                               Step 1 &bull; Guillotine Sizing
                             </span>
                           </div>
@@ -7639,7 +7615,7 @@ function AdminPortal({
                           ) : (
                             <div className="space-y-3 pt-1">
                               <div>
-                                <label className="text-[11px] font-medium text-slate-700 block mb-1">
+                                <label className="text-[12px] font-medium text-slate-700 block mb-1">
                                   Good Sized Sheets Cut <span className="text-rose-600">*</span>
                                 </label>
                                 <input
@@ -7650,7 +7626,7 @@ function AdminPortal({
                                   onChange={(e) => setSheetInput(job.jobId, 'cutSheets', e.target.value)}
                                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                 />
-                                <span className="text-[10px] text-slate-500 mt-1 block">
+                                <span className="text-[12px] text-slate-500 mt-1 block">
                                   Enter good cut sheets produced. System automatically computes waste.
                                 </span>
                               </div>
@@ -7662,15 +7638,15 @@ function AdminPortal({
                                 return (
                                   <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-center font-mono text-xs">
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Issued Sheets</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Issued Sheets</span>
                                       <span className="font-bold text-slate-900">{displayIssuedSheets}</span>
                                     </div>
                                     <div className="border-x border-slate-200">
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Good Cut Sheets</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Good Cut Sheets</span>
                                       <span className="font-bold text-slate-900">{currentCut}</span>
                                     </div>
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
                                       <span className={`font-bold ${liveCutWaste > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                         {liveCutWaste} {liveCutWaste === 1 ? 'sheet' : 'sheets'}
                                       </span>
@@ -7707,7 +7683,7 @@ function AdminPortal({
                                 {printingOperators.map(op => <option key={op} value={op}>{op}</option>)}
                               </select>
                             </div>
-                            <span className="text-[10px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                            <span className="text-[12px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                               Step 2 &bull; {displayNumColors} Colors
                             </span>
                           </div>
@@ -7725,12 +7701,12 @@ function AdminPortal({
                             </div>
                           ) : (
                             <div className="space-y-3 pt-1">
-                              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded-xl">
+                              <div className="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded-xl">
                                 <strong>Rule:</strong> Record final good sheets printed. Minimum to fulfill order: &ge; {displayMinFloor} sheets.
                               </div>
 
                               <div>
-                                <label className="text-[11px] font-medium text-slate-700 block mb-1">
+                                <label className="text-[12px] font-medium text-slate-700 block mb-1">
                                   Good Sheets Printed <span className="text-rose-600">*</span>
                                 </label>
                                 <input
@@ -7741,7 +7717,7 @@ function AdminPortal({
                                   onChange={(e) => setSheetInput(job.jobId, 'printed', e.target.value)}
                                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                 />
-                                <span className="text-[10px] text-slate-500 mt-1 block">
+                                <span className="text-[12px] text-slate-500 mt-1 block">
                                   Operator enters final printed sheets. Spoilage/wastage is calculated automatically.
                                 </span>
                               </div>
@@ -7754,15 +7730,15 @@ function AdminPortal({
                                 return (
                                   <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-center font-mono text-xs">
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Cut Sheets In</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Cut Sheets In</span>
                                       <span className="font-bold text-slate-900">{cutInputSheets}</span>
                                     </div>
                                     <div className="border-x border-slate-200">
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Good Printed</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Good Printed</span>
                                       <span className="font-bold text-slate-900">{currentPrinted}</span>
                                     </div>
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
                                       <span className={`font-bold ${livePrintWaste > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                         {livePrintWaste} {livePrintWaste === 1 ? 'sheet' : 'sheets'}
                                       </span>
@@ -7799,7 +7775,7 @@ function AdminPortal({
                                 {punchingOperators.map(op => <option key={op} value={op}>{op}</option>)}
                               </select>
                             </div>
-                            <span className="text-[10px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                            <span className="text-[12px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                               Step 3 &bull; Die-Cut &amp; Crease
                             </span>
                           </div>
@@ -7825,7 +7801,7 @@ function AdminPortal({
                           ) : (
                             <div className="space-y-3 pt-1">
                               <div>
-                                <label className="text-[11px] font-medium text-slate-700 block mb-1">
+                                <label className="text-[12px] font-medium text-slate-700 block mb-1">
                                   Good Punched Sheets <span className="text-rose-600">*</span>
                                 </label>
                                 <input
@@ -7836,7 +7812,7 @@ function AdminPortal({
                                   onChange={(e) => setSheetInput(job.jobId, 'punched', e.target.value)}
                                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                 />
-                                <span className="text-[10px] text-slate-500 mt-1 block">
+                                <span className="text-[12px] text-slate-500 mt-1 block">
                                   Operator enters good punched sheets. Die waste is calculated automatically.
                                 </span>
                               </div>
@@ -7849,15 +7825,15 @@ function AdminPortal({
                                 return (
                                   <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-center font-mono text-xs">
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Printed Sheets In</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Printed Sheets In</span>
                                       <span className="font-bold text-slate-900">{printInputSheets}</span>
                                     </div>
                                     <div className="border-x border-slate-200">
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Good Punched</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Good Punched</span>
                                       <span className="font-bold text-slate-900">{currentPunched}</span>
                                     </div>
                                     <div>
-                                      <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
+                                      <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
                                       <span className={`font-bold ${livePunchWaste > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                         {livePunchWaste} {livePunchWaste === 1 ? 'sheet' : 'sheets'}
                                       </span>
@@ -7885,7 +7861,7 @@ function AdminPortal({
                             <span className="text-xs font-semibold text-slate-800">
                               Handwork Assembly (Dori &amp; Plastic)
                             </span>
-                            <span className="text-[10px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                            <span className="text-[12px] text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                               Step 4 &bull; String &amp; Seal Lock
                             </span>
                           </div>
@@ -7893,28 +7869,28 @@ function AdminPortal({
                           {/* Rate Card & Specification Summary */}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-xs font-mono">
                             <div>
-                              <span className="text-[10px] text-slate-500 block font-sans">Dori Spec</span>
+                              <span className="text-[12px] text-slate-500 block font-sans">Dori Spec</span>
                               <span className="font-bold text-slate-900">{job.handwork?.doriType || 'Reg.'}</span>
-                              <span className="text-[10px] text-slate-500 block">@ ₹{job.handwork?.doriRate || '0.20'}/pc</span>
+                              <span className="text-[12px] text-slate-500 block">@ ₹{job.handwork?.doriRate || '0.20'}/pc</span>
                             </div>
                             <div>
-                              <span className="text-[10px] text-slate-500 block font-sans">Plastic Lock</span>
+                              <span className="text-[12px] text-slate-500 block font-sans">Plastic Lock</span>
                               <span className="font-bold text-slate-900">{job.handwork?.plasticType || 'Reg.'}</span>
-                              <span className="text-[10px] text-slate-500 block">@ ₹{job.handwork?.plasticRate || '0.10'}/pc</span>
+                              <span className="text-[12px] text-slate-500 block">@ ₹{job.handwork?.plasticRate || '0.10'}/pc</span>
                             </div>
                             <div className="col-span-2 sm:col-span-1 border-t sm:border-t-0 sm:border-l border-slate-200 pt-1 sm:pt-0 sm:pl-2">
-                              <span className="text-[10px] text-slate-700 block font-sans font-semibold">Total Rate</span>
+                              <span className="text-[12px] text-slate-700 block font-sans font-semibold">Total Rate</span>
                               <span className="font-bold text-slate-900 text-sm">
                                 ₹{(job.handwork?.totalRatePerTag || 0.30).toFixed(2)}
                               </span>
-                              <span className="text-[10px] text-slate-500 block font-sans">per tag set</span>
+                              <span className="text-[12px] text-slate-500 block font-sans">per tag set</span>
                             </div>
                           </div>
 
                           {/* Manager Assignment Controls (If unassigned or admin role) */}
                           {(!job.handwork?.assignedLabourerId || currentMember.role === 'admin' || currentMember.role === 'manager') && (
                             <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2.5">
-                              <span className="text-[11px] font-semibold text-slate-700 block">
+                              <span className="text-[12px] font-semibold text-slate-700 block">
                                 Assign Job to Handwork Labourer:
                               </span>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -7968,7 +7944,7 @@ function AdminPortal({
                               ) : (
                                 <div className="space-y-3 pt-1">
                                   <div>
-                                    <label className="text-[11px] font-medium text-slate-700 block mb-1">
+                                    <label className="text-[12px] font-medium text-slate-700 block mb-1">
                                       Final Completed Tags Produced (Pcs / Tags) <span className="text-rose-600">*</span>
                                     </label>
                                     <input
@@ -7979,7 +7955,7 @@ function AdminPortal({
                                       onChange={(e) => setSheetInput(job.jobId, 'handworkPieces', e.target.value)}
                                       className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                     />
-                                    <span className="text-[10px] text-slate-500 mt-1 block">
+                                    <span className="text-[12px] text-slate-500 mt-1 block">
                                       Enter actual tags produced in pieces (NOT sheets). System calculates wastage automatically.
                                     </span>
                                   </div>
@@ -7994,15 +7970,15 @@ function AdminPortal({
                                     return (
                                       <div className="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-center font-mono text-xs">
                                         <div>
-                                          <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Punched Tags In</span>
+                                          <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Punched Tags In</span>
                                           <span className="font-bold text-slate-900">{receivedTags.toLocaleString()} pcs</span>
                                         </div>
                                         <div className="border-x border-slate-200">
-                                          <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">Good Tags Made</span>
+                                          <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">Good Tags Made</span>
                                           <span className="font-bold text-slate-900">{currentFinalTags.toLocaleString()} pcs</span>
                                         </div>
                                         <div>
-                                          <span className="text-[9px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
+                                          <span className="text-[12px] text-slate-500 uppercase block font-sans font-semibold">System Calc Waste</span>
                                           <span className={`font-bold ${liveHandworkWasteTags > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                             {liveHandworkWasteTags.toLocaleString()} pcs
                                           </span>
@@ -8032,7 +8008,7 @@ function AdminPortal({
                             <span className="text-xs font-semibold text-slate-800">
                               Dispatch &amp; Finished Goods
                             </span>
-                            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-medium">
+                            <span className="text-[12px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-medium">
                               Step 5 &bull; Quality Checked ✓
                             </span>
                           </div>
@@ -8057,10 +8033,10 @@ function AdminPortal({
                           </div>
 
                           <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
-                            <span className="text-[11px] font-semibold text-slate-700 block">Dispatch Courier &amp; Tracking Details</span>
+                            <span className="text-[12px] font-semibold text-slate-700 block">Dispatch Courier &amp; Tracking Details</span>
                             <div className="grid grid-cols-2 gap-2">
                               <div>
-                                <label className="text-[10px] text-slate-500 block mb-0.5">Carrier</label>
+                                <label className="text-[12px] text-slate-500 block mb-0.5">Carrier</label>
                                 <input
                                   type="text"
                                   value={getSheetInput(job.jobId, 'dispatchCarrier', 'BlueDart Express')}
@@ -8069,7 +8045,7 @@ function AdminPortal({
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] text-slate-500 block mb-0.5">Tracking Number</label>
+                                <label className="text-[12px] text-slate-500 block mb-0.5">Tracking Number</label>
                                 <input
                                   type="text"
                                   value={getSheetInput(job.jobId, 'dispatchTracking', `TRK-${job.jobId.replace(/[^0-9]/g, '').slice(-6) || '849201'}`)}
@@ -8172,7 +8148,7 @@ function AdminPortal({
               <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
                 {inventory.filter(i => i.category === 'paper').reduce((s, it) => s + (Number(it.currentStock) || 0), 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Available full-size press sheets</div>
+              <div className="text-[12px] text-slate-400 mt-0.5">Available full-size press sheets</div>
             </div>
 
             <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-xs">
@@ -8182,7 +8158,7 @@ function AdminPortal({
               <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
                 {inventory.filter(i => i.category === 'dori').reduce((s, it) => s + (Number(it.currentStock) || 0), 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Waxed cotton &amp; jute cords</div>
+              <div className="text-[12px] text-slate-400 mt-0.5">Waxed cotton &amp; jute cords</div>
             </div>
 
             <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-xs">
@@ -8192,7 +8168,7 @@ function AdminPortal({
               <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
                 {inventory.filter(i => i.category === 'plastic').reduce((s, it) => s + (Number(it.currentStock) || 0), 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Bullet &amp; square locks</div>
+              <div className="text-[12px] text-slate-400 mt-0.5">Bullet &amp; square locks</div>
             </div>
 
             <div className="bg-white border border-slate-200/90 p-4 rounded-2xl shadow-xs">
@@ -8202,7 +8178,7 @@ function AdminPortal({
               <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
                 {formatCurrency(inventory.reduce((s, it) => s + ((Number(it.currentStock) || 0) * (Number(it.unitCost) || 0)), 0))}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Raw material assets on floor</div>
+              <div className="text-[12px] text-slate-400 mt-0.5">Raw material assets on floor</div>
             </div>
           </div>
 
@@ -8232,7 +8208,7 @@ function AdminPortal({
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs text-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Material / Item</th>
                     <th className="py-3 px-4 font-semibold">Category</th>
@@ -8255,16 +8231,16 @@ function AdminPortal({
                         <tr key={item.id} className="hover:bg-slate-50/70">
                           <td className="py-3.5 px-4">
                             <div className="font-semibold text-slate-900">{item.name}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">{item.code || item.id}</div>
+                            <div className="text-[12px] text-slate-500 font-mono">{item.code || item.id}</div>
                           </td>
                           <td className="py-3.5 px-4 capitalize text-slate-600">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-medium text-slate-700 border border-slate-200">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[12px] font-medium text-slate-700 border border-slate-200">
                               {item.category}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-slate-500">{item.location}</td>
                           <td className="py-3.5 px-4 font-bold text-slate-900 font-mono text-sm">
-                            {(item.currentStock || 0).toLocaleString()} <span className="text-[10px] text-slate-500 font-normal">{item.unit}</span>
+                            {(item.currentStock || 0).toLocaleString()} <span className="text-[12px] text-slate-500 font-normal">{item.unit}</span>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-slate-500">
                             {(item.reorderLevel || 0).toLocaleString()} {item.unit}
@@ -8276,7 +8252,7 @@ function AdminPortal({
                             {formatCurrency((item.currentStock || 0) * (item.unitCost || 0))}
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
+                            <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
                               isCritical ? 'bg-rose-50 text-rose-700 border border-rose-200' :
                               isLow ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                               'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -8292,7 +8268,7 @@ function AdminPortal({
                                 setRestockQty('');
                                 setRestockSupplier(item.supplier || '');
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-medium transition-colors"
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[12px] font-medium transition-colors"
                             >
                               + Inward Stock
                             </button>
@@ -8472,7 +8448,7 @@ function AdminPortal({
               return (
                 <div className="space-y-4">
                   {(reviewModalOrder.items || []).length > 1 && (
-                    <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
+                    <div className="text-[12px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
                       This order has {reviewModalOrder.items.length} items. Rates below apply to item 1 ({item.name || item.itemCode}) only; the other items keep their own rates.
                     </div>
                   )}
@@ -8511,7 +8487,7 @@ function AdminPortal({
                         <h4 className="text-xs font-bold text-indigo-950 uppercase tracking-wider flex items-center space-x-1.5">
                           <span>Handwork Fasteners &amp; Piece Rates</span>
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[12px] text-slate-500 mt-0.5">
                           Verify customer fastener choices. Default rates are ₹0.40/pc for Custom Dori and ₹0.15/pc for Custom Plastic. You may override them below.
                         </p>
                       </div>
@@ -8524,7 +8500,7 @@ function AdminPortal({
                       }`}>
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-xs font-bold text-slate-800">Dori (String)</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                          <span className={`text-[12px] px-2 py-0.5 rounded-full font-bold uppercase ${
                             isCustomDori
                               ? 'bg-amber-100 text-amber-800 border border-amber-300'
                               : isNoneDori
@@ -8534,7 +8510,7 @@ function AdminPortal({
                             {item.dori || 'Regular'}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
+                        <div className="text-[12px] text-slate-500 mb-2">
                           {isCustomDori ? (
                             <span className="font-medium text-amber-900 font-mono">Specification: {item.dori}</span>
                           ) : isNoneDori ? (
@@ -8544,7 +8520,7 @@ function AdminPortal({
                           )}
                         </div>
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                          <label className="text-[12px] font-semibold text-slate-700 block mb-1">
                             Dori Rate (₹ per piece)
                           </label>
                           <div className="relative">
@@ -8562,7 +8538,7 @@ function AdminPortal({
                             />
                           </div>
                           {isCustomDori && (
-                            <span className="text-[10px] text-amber-700 font-medium mt-1 block">
+                            <span className="text-[12px] text-amber-700 font-medium mt-1 block">
                               {Number(reviewDoriRate) === 0.40 ? '• Standard custom rate (₹0.40)' : '• Admin custom override'}
                             </span>
                           )}
@@ -8575,7 +8551,7 @@ function AdminPortal({
                       }`}>
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-xs font-bold text-slate-800">Barcode Plastic</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                          <span className={`text-[12px] px-2 py-0.5 rounded-full font-bold uppercase ${
                             isCustomPlastic
                               ? 'bg-amber-100 text-amber-800 border border-amber-300'
                               : isNonePlastic
@@ -8585,7 +8561,7 @@ function AdminPortal({
                             {item.plastic || 'Regular'}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
+                        <div className="text-[12px] text-slate-500 mb-2">
                           {isCustomPlastic ? (
                             <span className="font-medium text-amber-900 font-mono">Specification: {item.plastic}</span>
                           ) : isNonePlastic ? (
@@ -8595,7 +8571,7 @@ function AdminPortal({
                           )}
                         </div>
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                          <label className="text-[12px] font-semibold text-slate-700 block mb-1">
                             Plastic Rate (₹ per piece)
                           </label>
                           <div className="relative">
@@ -8613,7 +8589,7 @@ function AdminPortal({
                             />
                           </div>
                           {isCustomPlastic && (
-                            <span className="text-[10px] text-amber-700 font-medium mt-1 block">
+                            <span className="text-[12px] text-amber-700 font-medium mt-1 block">
                               {Number(reviewPlasticRate) === 0.15 ? '• Standard custom rate (₹0.15)' : '• Admin custom override'}
                             </span>
                           )}
@@ -8629,19 +8605,19 @@ function AdminPortal({
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                       <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Base Unit Rate</span>
+                        <span className="text-[12px] text-slate-500 block">Base Unit Rate</span>
                         <span className="font-mono font-bold text-slate-800 text-xs">₹{bRate.toFixed(2)}</span>
                       </div>
                       <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Handwork Fasteners</span>
+                        <span className="text-[12px] text-slate-500 block">Handwork Fasteners</span>
                         <span className="font-mono font-bold text-indigo-700 text-xs">+ ₹{(dRate + pRate).toFixed(2)}</span>
                       </div>
                       <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Order Volume</span>
+                        <span className="text-[12px] text-slate-500 block">Order Volume</span>
                         <span className="font-mono font-bold text-slate-800 text-xs">{qty.toLocaleString()} pcs</span>
                       </div>
                       <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg">
-                        <span className="text-[10px] text-indigo-700 block font-semibold">Total Order Value</span>
+                        <span className="text-[12px] text-indigo-700 block font-semibold">Total Order Value</span>
                         <span className="font-mono font-bold text-indigo-900 text-sm">
                           {formatCurrency(totalEstAmt)}
                         </span>
@@ -9064,12 +9040,12 @@ function AdminPortal({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900">{c.name}</span>
                       {c.isDefault && (
-                        <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.2 rounded-full font-medium">
+                        <span className="text-[12px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.2 rounded-full font-medium">
                           Default
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-mono">
+                    <div className="text-[12px] text-slate-500 font-mono">
                       {c.steps.map(s => s.name).join(' → ')}
                     </div>
                   </div>
@@ -9122,7 +9098,7 @@ function AdminPortal({
                         />
                         <div className="flex-1">
                           <span className="font-semibold text-slate-900 block">{s.name}</span>
-                          <span className="text-[10px] text-slate-500 block">{s.desc}</span>
+                          <span className="text-[12px] text-slate-500 block">{s.desc}</span>
                         </div>
                       </label>
                     );

@@ -55,7 +55,7 @@ window.uBMS = window.uBMS || {};
                   <tr className={`font-bold ${data.pnl.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}><td className="py-2">Net profit</td><td className="py-2 text-right tabular-nums">{inr(data.pnl.netProfit)}</td></tr>
                 </tbody>
               </table>
-              <p className="text-[11px] text-slate-500 mt-2">{data.pnl.note}</p>
+              <p className="text-[12px] text-slate-500 mt-2">{data.pnl.note}</p>
             </Card>
           </>
         )}
@@ -342,8 +342,8 @@ window.uBMS = window.uBMS || {};
               <tr key={r.orderId}>
                 <td className="py-2 pr-3 font-semibold">{r.customerOrderId}</td>
                 <td className="py-2 pr-3">{r.customer}</td>
-                <td className="py-2 pr-3">{window.uBMS.STAGE_LABELS[r.stage] || r.status}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{inr(r.revenue)}<div className="text-[10px] text-slate-500">{r.revenueBasis}</div></td>
+                <td className="py-2 pr-3">{window.uBMS.orderStageLabel(r)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{inr(r.revenue)}<div className="text-[12px] text-slate-500">{r.revenueBasis}</div></td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(r.paper)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(r.material)}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{inr(r.labour)}</td>

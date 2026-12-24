@@ -21,7 +21,7 @@ window.uBMS = window.uBMS || {};
     };
     const lineEditor = (k, label) => (
       <div className="space-y-1">
-        <div className="flex items-center justify-between"><span className="text-[11px] font-semibold text-slate-600">{label}</span><button className="text-xs underline" onClick={() => set(k, [...form[k], { label: '', amount: '' }])}>+ add</button></div>
+        <div className="flex items-center justify-between"><span className="text-[12px] font-semibold text-slate-600">{label}</span><button className="text-xs underline" onClick={() => set(k, [...form[k], { label: '', amount: '' }])}>+ add</button></div>
         {form[k].map((x, i) => (
           <div key={i} className="flex gap-2">
             <input className="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs" placeholder="What for" value={x.label} onChange={e => set(k, form[k].map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
@@ -112,7 +112,7 @@ window.uBMS = window.uBMS || {};
               </Select>
               {emp.leaveDate && <Input label="Last working day" disabled value={emp.leaveDate} />}
             </div>
-            <div className="text-[11px] font-bold uppercase text-slate-500 pt-2">Salary account</div>
+            <div className="text-[12px] font-bold uppercase text-slate-500 pt-2">Salary account</div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Input label="Account holder" disabled={!canEdit} value={p.bank.accountName || ''} onChange={e => setP(x => ({ ...x, bank: { ...x.bank, accountName: e.target.value } }))} />
               <Input label="Account number" disabled={!canEdit} inputMode="numeric" value={p.bank.accountNo || ''} onChange={e => setP(x => ({ ...x, bank: { ...x.bank, accountNo: e.target.value } }))} />
@@ -146,7 +146,7 @@ window.uBMS = window.uBMS || {};
                   {sal.wageType === 'Daily Basis' && <Input label="Daily wage ₹" type="number" value={sal.dailyWage} onChange={e => setSal(x => ({ ...x, dailyWage: e.target.value }))} />}
                   <Input label="Reason" placeholder="Annual raise…" value={sal.note} onChange={e => setSal(x => ({ ...x, note: e.target.value }))} />
                 </div>
-                <p className="text-[11px] text-slate-500">Days before the start date keep the old salary; a change in the middle of a month is paid day by day. Months already approved are not changed.</p>
+                <p className="text-[12px] text-slate-500">Days before the start date keep the old salary; a change in the middle of a month is paid day by day. Months already approved are not changed.</p>
                 <Btn onClick={async () => { await post('/api/hr/salary', { staffId: emp.staffId, ...sal }, showToast, 'Salary updated'); onChanged(); }}>Save salary change</Btn>
               </div>
             )}
@@ -310,7 +310,7 @@ window.uBMS = window.uBMS || {};
                   {canEdit && <button className="col-span-1 text-rose-600 text-xs pb-2" onClick={() => setPolicy(x => ({ ...x, types: x.types.filter((_, j) => j !== i) }))} >Remove</button>}
                 </div>
               ))}
-              <p className="text-[11px] text-slate-500">Only Sundays are paid days off: every leave is without pay. Days / year is just a limit (empty = no limit).</p>
+              <p className="text-[12px] text-slate-500">Only Sundays are paid days off: every leave is without pay. Days / year is just a limit (empty = no limit).</p>
               {canEdit && <div className="flex gap-2">
                 <Btn kind="secondary" onClick={() => setPolicy(x => ({ ...x, types: [...x.types, { key: '', name: '', paid: false, perYear: null, encash: false }] }))}>+ Leave type</Btn>
                 <Btn onClick={async () => { await post('/api/settings/leave_policy', policy, showToast, 'Saved'); pol.reload(true); bal.reload(true); }}>Save</Btn>

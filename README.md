@@ -121,6 +121,10 @@ The camera only works over **https**, which is why the server now also listens o
 
 The first build makes the **signing key** `android/keystore/ubms-release.jks` with its password in `android/keystore.properties` (both kept out of git). **Back both up.** Android only installs an update over the old app when it is signed with the same key; without it everyone has to uninstall and sign in again.
 
+### Finding your way around
+
+The side menu lists every module by name (« makes it narrow). The open screen is part of the address, so Refresh stays on it, Back goes to the screen before, and a screen can be bookmarked. Order statuses use the same names on every screen: Awaiting Approval, Approved, Paper Cutting, Printing, Punching, Handwork, Ready to Dispatch, Dispatched, Delivered.
+
 ### Phones in a browser
 
 Without the Android app, each person can still open `/staff` in the phone's browser, sign in, and add it to the home screen. The app shows their punches for today, their pay, leave and work entries. Punching itself is done at the face kiosk (below); the QR punch was removed in v4.6. Anyone who could not punch is added by HR in **Attendance & Payroll → Daily Attendance → + Add Custom Punch**, or asks HR from the phone with "tell HR the time".

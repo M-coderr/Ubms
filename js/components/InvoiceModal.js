@@ -101,7 +101,7 @@ function InvoiceModal({ order, onClose }) {
                 </>
               )}
               <div className="mt-2 text-[11px] text-slate-500">
-                <strong>Status:</strong> {order.status ? order.status.toUpperCase() : 'CONFIRMED'}
+                <strong>Status:</strong> {['paid', 'partial', 'unpaid', 'draft'].includes(order.status) ? window.uBMS.invoiceStatusLabel(order) : window.uBMS.orderStageLabel(order)}
               </div>
             </div>
           </div>

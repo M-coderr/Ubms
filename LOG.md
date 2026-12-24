@@ -4,6 +4,18 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.39: UI step 1 — menu names, Back/Refresh, readable text, one set of statuses
+
+- Owner rated the UI 6.5/10; agreed plan: 1) foundation (this), 2) dashboard + search, 3) daily screens, 4) phones.
+- `app.js`: open tab kept in the address hash (`#all_orders`); `goTo` pushes history, `popstate` opens the tab, permissions checked on both. Back with a `.fixed.inset-0` window open stays put. Sign-out clears the hash.
+- `LeftSidebarStrip.js`: names always visible; wide / narrow remembered in localStorage `ubms-sidebar`; narrow below 1024 px.
+- `data.js`: `orderStage`, `orderStageLabel`, `orderStageTone`, `orderGroup`, `invoiceStatusLabel` are the only source for status text, colours, filters and counts. An order put in production without job cards counts as Approved, as the pipeline already showed.
+- Text: `text-[8–11px]` → 12 px; `text-xs` = 13 px (set in both `tailwind.config.js` and `index.html`). Printed invoice keeps its sizes.
+- Order Register: narrower columns, Status column stays in view when the table scrolls. Section tabs wrap on phones.
+- `testswitch.js`: small pill, and `/staff` is now recognised as the phone app (it only matched `/staff.html`).
+
+---
+
 ## [2026-12-24] — v4.38: punches shown as IN/OUT pairs in their own columns
 
 - Owner: IN was shown once while all punches were listed under OUT; wanted INs in the IN column and OUTs in the OUT column. Daily Attendance builds pairs from `att.punches`, one aligned line per pair; >2 pairs folded to first + latest with a "+N more" toggle (row state `openPunches`). Quick edit stays for one-pair days. Payroll day detail shows "in – out" per pair (folded after 2).

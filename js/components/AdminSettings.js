@@ -223,7 +223,7 @@ window.uBMS = window.uBMS || {};
             <div className="space-y-2">
               <Input label="Dori, per piece ₹" type="number" step="0.01" value={hw.doriPerPiece} onChange={e => setHw(h => ({ ...h, doriPerPiece: Number(e.target.value) }))} />
               <Input label="Plastic, per piece ₹" type="number" step="0.01" value={hw.plasticPerPiece} onChange={e => setHw(h => ({ ...h, plasticPerPiece: Number(e.target.value) }))} />
-              <p className="text-[11px] text-slate-500">Used for new handwork batches. A piece with both dori and plastic pays both.</p>
+              <p className="text-[12px] text-slate-500">Used for new handwork batches. A piece with both dori and plastic pays both.</p>
               <Btn onClick={async () => { await post('/api/settings/handwork_rates', hw, showToast, 'Saved'); reload(true); }}>Save</Btn>
             </div>
           </Card>
@@ -237,7 +237,7 @@ window.uBMS = window.uBMS || {};
                 }} />
                 Show the "Test user" dropdown
               </label>
-              <p className="text-[11px] text-slate-500 mt-2">Owner only. Lets you look at every screen as any staff member or customer, with exactly their rights, without their password. Turn it off before real use.</p>
+              <p className="text-[12px] text-slate-500 mt-2">Owner only. Lets you look at every screen as any staff member or customer, with exactly their rights, without their password. Turn it off before real use.</p>
             </Card>
           )}
         </div>

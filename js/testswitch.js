@@ -12,17 +12,19 @@
     }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error((d && d.error) || r.status); return d; }); });
   };
   var box = null;
-  var onPhone = /staff\.html/.test(location.pathname);
+  var onPhone = /^\/(staff|app)(\.html)?$/.test(location.pathname);
+  var open = false; // starts as a small pill so it does not cover buttons
 
   function remove() { if (box) { box.remove(); box = null; } }
 
   function render(me, users) {
     remove();
+    if (!open) { renderPill(me, users); return; }
     box = document.createElement('div');
     box.id = 'ubms-test-switch';
-    box.style.cssText = 'position:fixed;z-index:99999;right:10px;bottom:' + (onPhone ? '76px' : '10px') +
+    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:' + (onPhone ? '76px' : '10px') +
       ';background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:6px 8px;font:12px system-ui,sans-serif;' +
-      'color:#78350f;box-shadow:0 4px 14px rgba(0,0,0,.15);display:flex;gap:6px;align-items:center;max-width:calc(100vw - 20px)';
+      'color:#78350f;box-shadow:0 4px 14px rgba(0,0,0,.15);display:flex;gap:6px;align-items:center;width:max-content;max-width:calc(100vw - 20px)';
     var label = document.createElement('span');
     label.textContent = 'Test user';
     label.style.fontWeight = '700';
@@ -52,12 +54,24 @@
     link.style.cssText = 'color:#92400e;font-weight:700;text-decoration:underline';
     var hide = document.createElement('button');
     hide.textContent = '×';
-    hide.title = 'Hide until reload';
+    hide.title = 'Make small';
     hide.style.cssText = 'border:0;background:none;color:#92400e;font-size:15px;cursor:pointer;padding:0 2px';
-    hide.addEventListener('click', remove);
+    hide.addEventListener('click', function () { open = false; render(me, users); });
     box.appendChild(label); box.appendChild(sel);
     if (me.kind !== 'customer') box.appendChild(link);
     box.appendChild(hide);
+    document.body.appendChild(box);
+  }
+
+  function renderPill(me, users) {
+    box = document.createElement('button');
+    box.id = 'ubms-test-switch';
+    box.type = 'button';
+    box.textContent = 'Test: ' + String(me.name || '').split(' ')[0];
+    box.title = 'Switch test user';
+    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:' + (onPhone ? '76px' : '6px') +
+      ';background:#fef3c7;border:1px solid #f59e0b;border-radius:999px;padding:4px 12px;font:600 12px system-ui,sans-serif;color:#78350f;cursor:pointer';
+    box.addEventListener('click', function () { open = true; render(me, users); });
     document.body.appendChild(box);
   }
 

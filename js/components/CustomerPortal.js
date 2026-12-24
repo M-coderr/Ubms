@@ -77,9 +77,9 @@ function PaperCatalogCombobox({
 
       {isFocused && (
         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 max-h-56 overflow-y-auto">
-          <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+          <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
             <span>Paper Board Catalogs ({filteredCatalogs.length})</span>
-            <span className="text-[9px] text-slate-400 font-normal">Select or type to filter</span>
+            <span className="text-[12px] text-slate-400 font-normal">Select or type to filter</span>
           </div>
           {filteredCatalogs.length > 0 ? (
             filteredCatalogs.map(cat => {
@@ -101,19 +101,19 @@ function PaperCatalogCombobox({
                   <div className="flex items-center space-x-2 truncate mr-2">
                     <span className="font-mono font-bold text-xs text-slate-900">{cat.code}</span>
                     <span className="text-slate-700 text-xs truncate">{cat.name}</span>
-                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-medium shrink-0">
+                    <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono font-medium shrink-0">
                       {cat.gsm} GSM
                     </span>
-                    <span className="text-[10px] text-slate-500 shrink-0 font-medium">
+                    <span className="text-[12px] text-slate-500 shrink-0 font-medium">
                       ({cat.finish})
                     </span>
                   </div>
                   <div className="text-right shrink-0 flex items-center space-x-2">
-                    <span className="text-[10px] font-mono font-semibold text-slate-600">
+                    <span className="text-[12px] font-mono font-semibold text-slate-600">
                       &#8377;{cat.sheetRate || cat.ratePerSheet || 0}/sht
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] text-brand-600 font-bold">&#10003;</span>
+                      <span className="text-[12px] text-brand-600 font-bold">&#10003;</span>
                     )}
                   </div>
                 </button>
@@ -197,16 +197,7 @@ function CustomerPortal({
   const filteredCustomerOrders = React.useMemo(() => {
     return customerOrders.filter(order => {
       // 1. Status Filter
-      if (orderStatusFilter !== 'all') {
-        const s = (order.status || '').toLowerCase();
-        if (orderStatusFilter === 'pending') {
-          if (s !== 'pending' && s !== 'placed') return false;
-        } else if (orderStatusFilter === 'approved') {
-          if (s !== 'approved' && s !== 'confirmed') return false;
-        } else if (s !== orderStatusFilter.toLowerCase()) {
-          return false;
-        }
-      }
+      if (orderStatusFilter !== 'all' && window.uBMS.orderGroup(order) !== orderStatusFilter) return false;
       const items = order.items && order.items.length > 0 ? order.items : [{}];
       // 2. Individual Search: Brand & Item Specs
       if (searchBrandSpecs.trim()) {
@@ -357,8 +348,8 @@ function CustomerPortal({
   const customerStats = React.useMemo(() => {
     const totalOrders = customerOrders.length;
     const pendingOrders = customerOrders.filter(o => o.status === 'pending' || o.status === 'placed').length;
-    const approvedOrders = customerOrders.filter(o => o.status === 'approved' || o.status === 'confirmed').length;
-    const inProdOrders = customerOrders.filter(o => o.status === 'in_production').length;
+    const approvedOrders = customerOrders.filter(o => window.uBMS.orderGroup(o) === 'approved').length;
+    const inProdOrders = customerOrders.filter(o => window.uBMS.orderGroup(o) === 'in_production').length;
     const readyOrders = customerOrders.filter(o => o.status === 'ready_dispatch').length;
     const shippedOrders = customerOrders.filter(o => o.status === 'shipped').length;
     const deliveredOrders = customerOrders.filter(o => o.status === 'delivered').length;
@@ -1544,15 +1535,15 @@ function CustomerPortal({
           {/* Right: Balance & expand toggle */}
           <div className="flex items-center space-x-2 shrink-0">
             {outstandingLedger.netOutstanding > 0 ? (
-              <span className="text-[11px] bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
+              <span className="text-[12px] bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
                 Due: {formatCurrency(outstandingLedger.netOutstanding)}
               </span>
             ) : outstandingLedger.netOutstanding < 0 ? (
-              <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
+              <span className="text-[12px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
                 Advance: {formatCurrency(Math.abs(outstandingLedger.netOutstanding))} (Cr)
               </span>
             ) : (
-              <span className="text-[11px] bg-slate-100 text-slate-800 border border-slate-200 px-2 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
+              <span className="text-[12px] bg-slate-100 text-slate-800 border border-slate-200 px-2 py-0.5 rounded-lg font-mono font-semibold hidden sm:inline">
                 Due: ₹0.00
               </span>
             )}
@@ -1580,7 +1571,7 @@ function CustomerPortal({
           </div>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pr-16 sm:pr-24">
             <div>
-              <div className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 mb-1">
+              <div className="text-[12px] font-semibold tracking-wider uppercase text-slate-400 mb-1">
                 Client Portal
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -1591,7 +1582,7 @@ function CustomerPortal({
               </p>
             </div>
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-right">
-              <span className="text-[10px] text-slate-500 block uppercase font-semibold">Net Outstanding Balance</span>
+              <span className="text-[12px] text-slate-500 block uppercase font-semibold">Net Outstanding Balance</span>
               <span className={`text-lg font-bold font-mono ${outstandingLedger.netOutstanding < 0 ? 'text-emerald-700' : outstandingLedger.netOutstanding > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
                 {outstandingLedger.netOutstanding < 0
                   ? `${formatCurrency(Math.abs(outstandingLedger.netOutstanding))} (Cr)`
@@ -1730,12 +1721,12 @@ function CustomerPortal({
                 {orderType === 'Repeat Order' && (
                   <div className="pt-2 border-t border-slate-100 space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-semibold text-slate-700">
+                      <label className="text-[12px] font-semibold text-slate-700">
                         Select Item to Repeat <span className="text-rose-500">*</span>
                       </label>
                       {repeatSelectedItemCode && (
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                          <span className="text-[12px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                             &#10003; {repeatSelectedItemCode} Loaded
                           </span>
                           <button
@@ -1745,7 +1736,7 @@ function CustomerPortal({
                               setRepeatSelectedItemName('');
                               setRepeatSearchQuery('');
                             }}
-                            className="text-[10px] text-slate-400 hover:text-rose-600 underline font-medium cursor-pointer"
+                            className="text-[12px] text-slate-400 hover:text-rose-600 underline font-medium cursor-pointer"
                           >
                             Clear
                           </button>
@@ -1802,7 +1793,7 @@ function CustomerPortal({
                         {/* Floating Suggestion Cards */}
                         {repeatInputFocused && (
                           <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-60 overflow-y-auto">
-                            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                            <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
                               <span>Previously Manufactured Items</span>
                               <span>{filteredRepeatItems.length} found</span>
                             </div>
@@ -1831,23 +1822,23 @@ function CustomerPortal({
                                           className="w-9 h-9 rounded-lg object-contain bg-slate-100 border border-slate-200 shrink-0"
                                         />
                                       ) : (
-                                        <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">
+                                        <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 shrink-0">
                                           {(item.type || 'TAG').slice(0, 3).toUpperCase()}
                                         </div>
                                       )}
                                       <div className="min-w-0">
                                         <div className="flex items-center space-x-2">
                                           <span className="font-mono font-bold text-xs text-slate-900 truncate">{code}</span>
-                                          <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">{item.type || 'Tag'}</span>
+                                          <span className="text-[12px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">{item.type || 'Tag'}</span>
                                         </div>
-                                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                        <div className="text-[12px] text-slate-500 truncate mt-0.5">
                                           {item.brandName ? <strong className="text-slate-700 font-semibold">{item.brandName}</strong> : 'Item'} &bull; {item.material || 'Standard Board'}
                                         </div>
                                       </div>
                                     </div>
                                     <div className="text-right shrink-0 ml-3">
                                       <div className="text-xs font-mono font-bold text-slate-900">{formatCurrency(item.unitPrice || 0)}</div>
-                                      <span className="text-[10px] text-brand-600 font-semibold">{isSelected ? '\u2713 Loaded' : 'Select \u2192'}</span>
+                                      <span className="text-[12px] text-brand-600 font-semibold">{isSelected ? '\u2713 Loaded' : 'Select \u2192'}</span>
                                     </div>
                                   </button>
                                 );
@@ -1866,7 +1857,7 @@ function CustomerPortal({
                       </div>
                     )}
                     {stepValidationErrors.repeatSelectedItemCode && (
-                      <p className="text-[11px] text-rose-600 font-medium">
+                      <p className="text-[12px] text-rose-600 font-medium">
                         &#9888; {stepValidationErrors.repeatSelectedItemCode}
                       </p>
                     )}
@@ -1877,7 +1868,7 @@ function CustomerPortal({
                   <div className="pt-2 border-t border-slate-100 space-y-3">
                     <div>
                       <div className="mb-1.5">
-                        <label className="text-[11px] font-semibold text-slate-700">
+                        <label className="text-[12px] font-semibold text-slate-700">
                           Brand / Client Label <span className="text-rose-500">*</span>
                         </label>
                       </div>
@@ -1909,7 +1900,7 @@ function CustomerPortal({
                         {/* Floating Brand Suggestions */}
                         {brandInputFocused && filteredBrandSuggestions.length > 0 && (
                           <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 max-h-48 overflow-y-auto">
-                            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                            <div className="px-3 py-1 text-[12px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
                               Saved Brands
                             </div>
                             {filteredBrandSuggestions.map((sb, idx) => (
@@ -1927,14 +1918,14 @@ function CustomerPortal({
                                 className="w-full text-left px-3.5 py-2 text-xs text-slate-800 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
                               >
                                 <span>{sb}</span>
-                                <span className="text-[10px] text-slate-400">Select &rarr;</span>
+                                <span className="text-[12px] text-slate-400">Select &rarr;</span>
                               </button>
                             ))}
                           </div>
                         )}
                       </div>
                       {stepValidationErrors.brandName && (
-                        <p className="text-[11px] text-rose-600 font-medium mt-1">
+                        <p className="text-[12px] text-rose-600 font-medium mt-1">
                           &#9888; {stepValidationErrors.brandName}
                         </p>
                       )}
@@ -1945,7 +1936,7 @@ function CustomerPortal({
                         <span className="text-slate-500 font-medium">Assigned Production Reference:</span>
                         <span className="font-mono font-bold text-slate-900 ml-2">{currentDraftItemName}</span>
                       </div>
-                      <span className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600 font-medium">
+                      <span className="text-[12px] bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600 font-medium">
                         Standardized Naming
                       </span>
                     </div>
@@ -1963,7 +1954,7 @@ function CustomerPortal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Category */}
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                    <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                       Product Category <span className="text-rose-500">*</span>
                     </label>
                     <select
@@ -1979,7 +1970,7 @@ function CustomerPortal({
                   {/* Format / Pieces (For Hangtags & Tag Kits) */}
                   {(selectedType === 'Tag' || selectedType === 'Tag Kit') ? (
                     <div>
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                         Piece Composition / Format
                       </label>
                       <select
@@ -2020,7 +2011,7 @@ function CustomerPortal({
                     </div>
                   ) : (
                     <div>
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                         Format
                       </label>
                       <input
@@ -2041,7 +2032,7 @@ function CustomerPortal({
                         /* Single Card Tag */
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Paper Catalog Board <span className="text-rose-500">*</span>
                             </label>
                             <PaperCatalogCombobox
@@ -2057,7 +2048,7 @@ function CustomerPortal({
                             />
                           </div>
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Product Size
                             </label>
                             <input
@@ -2080,7 +2071,7 @@ function CustomerPortal({
                               <button
                                 type="button"
                                 onClick={handleAddThirdCard}
-                                className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer"
+                                className="text-[12px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer"
                               >
                                 + Add 3rd Piece
                               </button>
@@ -2105,7 +2096,7 @@ function CustomerPortal({
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                   <div>
-                                    <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                    <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                       Paper Board Quality
                                     </label>
                                     <PaperCatalogCombobox
@@ -2116,7 +2107,7 @@ function CustomerPortal({
                                     />
                                   </div>
                                   <div>
-                                    <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                    <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                       Product Size
                                     </label>
                                     <input
@@ -2139,7 +2130,7 @@ function CustomerPortal({
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                          <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                             PU Leather Origin
                           </label>
                           <div className="grid grid-cols-2 gap-2 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
@@ -2169,7 +2160,7 @@ function CustomerPortal({
                         </div>
                         {puOrigin === 'Indian' ? (
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Thickness Gauge
                             </label>
                             <select
@@ -2184,7 +2175,7 @@ function CustomerPortal({
                           </div>
                         ) : (
                           <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                            <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                               Imported Grade
                             </label>
                             <input
@@ -2197,7 +2188,7 @@ function CustomerPortal({
                         )}
                       </div>
                       <div>
-                        <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
+                        <label className="text-[12px] font-semibold text-slate-700 block mb-1.5">
                           Patch Finished Size (L x B)
                         </label>
                         <input
@@ -2225,7 +2216,7 @@ function CustomerPortal({
                     <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Dori (String)</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {doriOption === 'none' ? 'None' : doriOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -2284,7 +2275,7 @@ function CustomerPortal({
                     <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Barcode Plastic</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {plasticOption === 'none' ? 'None' : plasticOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -2352,7 +2343,7 @@ function CustomerPortal({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
                   {/* Quantity Input */}
                   <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700 block">
+                    <label className="text-[12px] font-semibold text-slate-700 block">
                       Order Quantity (Pcs) <span className="text-rose-500">*</span>
                     </label>
                     <input type="number"
@@ -2366,12 +2357,12 @@ function CustomerPortal({
                       className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${stepValidationErrors.qty ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
                     />
                     {stepValidationErrors.qty && (
-                      <p className="text-[11px] text-rose-600 font-medium">&#9888; {stepValidationErrors.qty}</p>
+                      <p className="text-[12px] text-rose-600 font-medium">&#9888; {stepValidationErrors.qty}</p>
                     )}
                   </div>
                   {/* Rate Input */}
                   <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700 block">
+                    <label className="text-[12px] font-semibold text-slate-700 block">
                       Agreed Unit Rate (&#8377;/pc) <span className="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.05"
@@ -2385,13 +2376,13 @@ function CustomerPortal({
                       className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${stepValidationErrors.rate ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
                     />
                     {stepValidationErrors.rate && (
-                      <p className="text-[11px] text-rose-600 font-medium">&#9888; {stepValidationErrors.rate}</p>
+                      <p className="text-[12px] text-rose-600 font-medium">&#9888; {stepValidationErrors.rate}</p>
                     )}
                   </div>
                 </div>
                 {/* Packaging Instructions */}
                 <div className="pt-2 border-t border-slate-100">
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                  <label className="text-[12px] font-semibold text-slate-700 block mb-1">
                     Packaging Instructions / Special Production Notes (Optional)
                   </label>
                   <textarea
@@ -2454,7 +2445,7 @@ function CustomerPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Artwork &amp; Prepress Proof</h3>
                   </div>
                   {orderImage && (
-                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                    <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                       &#10003; Print File Ready
                     </span>
                   )}
@@ -2480,7 +2471,7 @@ function CustomerPortal({
                     <div className="text-xs font-bold text-slate-800">
                       Upload Production Artwork
                     </div>
-                    <p className="text-[11px] text-slate-500 max-w-xs mt-1 leading-relaxed">
+                    <p className="text-[12px] text-slate-500 max-w-xs mt-1 leading-relaxed">
                       Drag &amp; drop your logo or tag artwork file (JPG, PNG, WEBP up to 25MB).
                     </p>
 
@@ -2507,7 +2498,7 @@ function CustomerPortal({
                           />
                         </div>
                         {/* Tag Dimensions Badge */}
-                        <div className="text-[9px] font-mono text-slate-400 uppercase tracking-widest shrink-0">
+                        <div className="text-[12px] font-mono text-slate-400 uppercase tracking-widest shrink-0">
                           {singleCardDimension || '50 x 90 mm'}
                         </div>
                       </div>
@@ -2561,40 +2552,40 @@ function CustomerPortal({
                     <h3 className="font-bold text-slate-900 text-sm">Production Job Ticket</h3>
                   </div>
                   <div>
-                    <span className="text-[10px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
+                    <span className="text-[12px] bg-slate-900 text-white px-2.5 py-1 rounded font-mono font-bold" title="Order ID">
                       {currentCustomerOrderId}
                     </span>
                   </div>
                 </div>
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Brand:</span>
+                    <span className="text-slate-500 text-[12px]">Brand:</span>
                     <span className="font-semibold text-slate-900 text-right">{brandName || '-'}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Product:</span>
+                    <span className="text-slate-500 text-[12px]">Product:</span>
                     <span className="font-semibold text-slate-900 text-right">{selectedType}</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Composition:</span>
+                    <span className="text-slate-500 text-[12px]">Composition:</span>
                     <span className="font-semibold text-slate-900 text-right">
                       {selectedType === 'Tag' || selectedType === 'Tag Kit' ? (isMultiCard ? (tagCards.length === 2 ? '2-Piece Tag (Base + Upper)' : tagCards.length === 3 ? '3-Piece Tag (Base + Middle + Upper)' : `${tagCards.length}-Piece Set`) : 'Single Tag (1 Pc)') : 'Standard Unit'}
                     </span>
                   </div>
 
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Volume:</span>
+                    <span className="text-slate-500 text-[12px]">Volume:</span>
                     <span className="font-semibold font-mono text-slate-900 text-right">{Number(qty || 0).toLocaleString()} pcs</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Unit Rate:</span>
+                    <span className="text-slate-500 text-[12px]">Unit Rate:</span>
                     <span className="font-semibold font-mono text-slate-900 text-right">{formatCurrency(Number(rate || 0))}/pc</span>
                   </div>
                   
                   {selectedType !== 'Tag Kit' && (
                     <div className="flex justify-between items-start gap-2">
-                      <span className="text-slate-500 text-[11px]">Handwork Attachments:</span>
-                      <span className="text-[11px] text-slate-600 text-right">
+                      <span className="text-slate-500 text-[12px]">Handwork Attachments:</span>
+                      <span className="text-[12px] text-slate-600 text-right">
                         Dori: {doriOption === 'custom' ? 'Custom' : doriOption === 'none' ? 'None' : 'Regular'} | Plastic: {plasticOption === 'custom' ? 'Custom' : plasticOption === 'none' ? 'None' : 'Regular'}
                       </span>
                     </div>
@@ -2647,13 +2638,13 @@ function CustomerPortal({
                     className="bg-transparent text-xs text-slate-800 font-semibold outline-none cursor-pointer pr-1"
                   >
                     <option value="all" className="bg-white text-slate-800">All Statuses ({customerOrders.length})</option>
-                    <option value="pending" className="bg-white text-slate-800">Pending Approval ({customerOrders.filter(o => o.status === 'pending' || o.status === 'placed').length})</option>
-                    <option value="approved" className="bg-white text-slate-800">Approved ({customerOrders.filter(o => o.status === 'approved' || o.status === 'confirmed').length})</option>
-                    <option value="in_production" className="bg-white text-slate-800">In Production ({customerOrders.filter(o => o.status === 'in_production').length})</option>
-                    <option value="ready_dispatch" className="bg-white text-slate-800">Ready / QC ({customerOrders.filter(o => o.status === 'ready_dispatch').length})</option>
-                    <option value="shipped" className="bg-white text-slate-800">Dispatched ({customerOrders.filter(o => o.status === 'shipped').length})</option>
-                    <option value="delivered" className="bg-white text-slate-800">Delivered ({customerOrders.filter(o => o.status === 'delivered').length})</option>
-                    <option value="rejected" className="bg-white text-slate-800">Rejected ({customerOrders.filter(o => o.status === 'rejected').length})</option>
+                    <option value="pending" className="bg-white text-slate-800">Awaiting Approval ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'pending').length})</option>
+                    <option value="approved" className="bg-white text-slate-800">Approved ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'approved').length})</option>
+                    <option value="in_production" className="bg-white text-slate-800">In Production ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'in_production').length})</option>
+                    <option value="ready_dispatch" className="bg-white text-slate-800">Ready to Dispatch ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'ready_dispatch').length})</option>
+                    <option value="shipped" className="bg-white text-slate-800">Dispatched ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'shipped').length})</option>
+                    <option value="delivered" className="bg-white text-slate-800">Delivered ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'delivered').length})</option>
+                    <option value="rejected" className="bg-white text-slate-800">Rejected ({customerOrders.filter(o => window.uBMS.orderGroup(o) === 'rejected').length})</option>
                   </select>
                 </div>
                 {(orderStatusFilter !== 'all' || searchBrandSpecs || searchDoriPlastic || searchQty || searchRate) && (
@@ -2688,7 +2679,7 @@ function CustomerPortal({
                   <col style={{ width: '110px' }} />
                   <col style={{ width: '160px' }} />
                 </colgroup>
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-y border-slate-200 rounded-xl font-bold">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-y border-slate-200 rounded-xl font-bold">
                   <tr>
                     <th style={{ width: '130px' }} className="py-3 px-4 font-semibold">Order ID</th>
                     <th style={{ width: '84px' }} className="py-3 px-4 text-center font-semibold">Artwork</th>
@@ -2797,7 +2788,7 @@ function CustomerPortal({
                             setSearchQty('');
                             setSearchRate('');
                           }}
-                          className="text-[11px] text-slate-700 hover:text-slate-900 font-semibold underline"
+                          className="text-[12px] text-slate-700 hover:text-slate-900 font-semibold underline"
                           title="Reset search fields"
                         >
                           Clear
@@ -2833,7 +2824,7 @@ function CustomerPortal({
                           <div className="font-mono font-bold text-slate-900 text-sm" title={`Order ${order.customerOrderId || (window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(order.id) : order.id)}`}>
                             {order.customerOrderId || (order.id.includes('-') ? order.id.split('-').pop() : order.id)}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">{formatDate(order.createdAt)}</div>
+                          <div className="text-[12px] text-slate-400 mt-0.5">{formatDate(order.createdAt)}</div>
                         </td>
                         {/* 2. ARTWORK (LARGER SIZE WITH CLICK TO ENLARGE) */}
                         <td className="py-4 px-4 align-top">
@@ -2871,19 +2862,19 @@ function CustomerPortal({
                             )}
                           </div>
                           <div className="mt-1.5 flex flex-wrap gap-1.5 items-center">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 font-medium text-[11px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 font-medium text-[12px]">
                               {firstItem.type || 'Tag'}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200 text-[12px] font-medium">
                               {firstItem.material || 'Standard'}
                             </span>
                           </div>
                           {firstItem.isMultiCard && firstItem.cards && firstItem.cards.length > 0 && (
                             <div className="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1">
-                              <span className="text-[10px] font-semibold text-slate-800 bg-white border border-slate-200 px-1.5 py-0.5 rounded inline-block">
+                              <span className="text-[12px] font-semibold text-slate-800 bg-white border border-slate-200 px-1.5 py-0.5 rounded inline-block">
                                 {firstItem.cards.length}-Card Set
                               </span>
-                              <div className="text-[11px] text-slate-600 space-y-0.5">
+                              <div className="text-[12px] text-slate-600 space-y-0.5">
                                 {firstItem.cards.map((c, ci) => (
                                   <div key={ci} className="flex items-center space-x-1">
                                     <span className="text-slate-900 font-medium">&bull; {c.title}:</span>
@@ -2899,7 +2890,7 @@ function CustomerPortal({
                             </div>
                           )}
                           {order.items.length > 1 && (
-                            <span className="inline-block mt-1 text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
+                            <span className="inline-block mt-1 text-[12px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
                               + {order.items.length - 1} more item(s)
                             </span>
                           )}
@@ -2918,7 +2909,7 @@ function CustomerPortal({
                           <div className="font-mono font-bold text-slate-900 text-sm">
                             {Number(firstItem.quantity || 0).toLocaleString()}
                           </div>
-                          <span className="text-[11px] text-slate-400">pcs</span>
+                          <span className="text-[12px] text-slate-400">pcs</span>
                         </td>
                         {/* 6. RATE */}
                         <td className="py-4 px-4 align-top font-mono font-medium text-slate-700 text-sm whitespace-nowrap">
@@ -2933,20 +2924,9 @@ function CustomerPortal({
                         {/* 8. STATUS & ACTIONS */}
                         <td className="py-4 px-4 align-top text-center">
                           <div className="flex flex-col items-center justify-center gap-1.5">
-                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase inline-flex items-center justify-center space-x-1 whitespace-nowrap ${
-                              order.status === 'approved' || order.status === 'confirmed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                              order.status === 'rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
-                              order.status === 'in_production' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
-                              order.status === 'ready_dispatch' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
-                              order.status === 'shipped' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
-                              order.status === 'delivered' ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' :
-                              'bg-amber-50 text-amber-700 border border-amber-200'
-                            }`}>
+                            <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-semibold inline-flex items-center justify-center space-x-1 whitespace-nowrap ${window.uBMS.orderStageTone(order)}`}>
                               <span>
-                                {order.status === 'pending' || order.status === 'placed' ? 'Pending' :
-                                 order.status === 'approved' || order.status === 'confirmed' ? 'Approved' :
-                                 order.status === 'rejected' ? 'Rejected' :
-                                 (order.status || 'Pending').replace(/_/g, ' ')}
+                                {window.uBMS.orderStageLabel(order)}
                               </span>
                             </span>
                             {window.uBMS.OrderTracker && !['pending', 'placed', 'rejected', 'cancelled'].includes(order.status) && (
@@ -3019,25 +2999,25 @@ function CustomerPortal({
           {/* KPI Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Total Billed</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Billed</span>
               <span className="text-lg font-black text-slate-900 font-mono mt-0.5 block">
                 {formatCurrency(customerInvoices.reduce((acc, i) => acc + (Number(i.total) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Total Paid</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Paid</span>
               <span className="text-lg font-black text-emerald-600 font-mono mt-0.5 block">
                 {formatCurrency(customerInvoices.reduce((acc, i) => acc + (Number(i.paidAmount) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Balance Outstanding</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Balance Outstanding</span>
               <span className="text-lg font-black text-amber-700 font-mono mt-0.5 block">
                 {formatCurrency(customerInvoices.reduce((acc, i) => acc + (Number(i.balanceDue) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">Unsettled Bills</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Unsettled Bills</span>
               <span className="text-lg font-black text-rose-600 font-mono mt-0.5 block">
                 {customerInvoices.filter(i => i.status !== 'paid' && Number(i.balanceDue) > 0).length}
               </span>
@@ -3110,7 +3090,7 @@ function CustomerPortal({
           <div className="bg-white border border-slate-200 rounded-3xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-600 bg-slate-50 border-y border-slate-200 font-bold">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-600 bg-slate-50 border-y border-slate-200 font-bold">
                   <tr>
                     <th className="py-3 px-4 font-bold">Invoice No</th>
                     <th className="py-3 px-4 font-bold">Order Ref</th>
@@ -3140,13 +3120,13 @@ function CustomerPortal({
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{inv.id}</td>
                           <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">
                             <div>{linked?.customerOrderId || (inv.orderId && inv.orderId.includes('-') ? inv.orderId.split('-').pop() : inv.orderId)}</div>
-                            <span className="text-[10px] text-slate-400 font-mono">Order Ref: {window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(inv.orderId || linked?.customerOrderId) : (linked?.customerOrderId || inv.orderId)}</span>
+                            <span className="text-[12px] text-slate-400 font-mono">Order Ref: {window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(inv.orderId || linked?.customerOrderId) : (linked?.customerOrderId || inv.orderId)}</span>
                           </td>
                           <td className="py-3.5 px-4 text-slate-600">{formatDate(inv.issueDate)}</td>
                           <td className="py-3.5 px-4 text-slate-600">
                             <div>{formatDate(inv.dueDate)}</div>
                             {isOverdue && (
-                              <span className="text-[9px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-full inline-block mt-0.5">
+                              <span className="text-[12px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-full inline-block mt-0.5">
                                 Overdue
                               </span>
                             )}
@@ -3159,7 +3139,7 @@ function CustomerPortal({
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-center">
-                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
+                            <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                               inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                               (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                               'bg-rose-50 text-rose-700 border border-rose-200'
@@ -3253,7 +3233,7 @@ function CustomerPortal({
                 <col style={{ width: '120px' }} />
                 <col style={{ width: '110px' }} />
               </colgroup>
-              <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
+              <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                 <tr>
                   <th className="py-3 px-3 font-semibold">Invoice &amp; Order</th>
                   <th className="py-3 px-3 text-center font-semibold">Artwork</th>
@@ -3326,7 +3306,7 @@ function CustomerPortal({
                           setCustInvRegSearchQty('');
                           setCustInvRegSearchRate('');
                         }}
-                        className="text-[11px] text-slate-700 hover:text-slate-900 font-semibold underline cursor-pointer"
+                        className="text-[12px] text-slate-700 hover:text-slate-900 font-semibold underline cursor-pointer"
                       >
                         Clear
                       </button>
@@ -3349,9 +3329,9 @@ function CustomerPortal({
                       <tr key={rowKey} className="hover:bg-slate-50 transition-colors">
                         <td className="py-4 px-3 align-top font-mono">
                           <div className="font-bold text-slate-900 text-xs">{inv.id}</div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">{window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(inv.orderId || linkedOrder?.customerOrderId) : (linkedOrder?.customerOrderId || inv.orderId)}</div>
+                          <div className="text-[12px] text-slate-500 mt-0.5">{window.uBMS.getCustomerFacingOrderId ? window.uBMS.getCustomerFacingOrderId(inv.orderId || linkedOrder?.customerOrderId) : (linkedOrder?.customerOrderId || inv.orderId)}</div>
                           {linkedOrder?.customerOrderId && (
-                            <span className="text-[9px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 rounded inline-block mt-1">
+                            <span className="text-[12px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 rounded inline-block mt-1">
                               {linkedOrder.customerOrderId}
                             </span>
                           )}
@@ -3370,7 +3350,7 @@ function CustomerPortal({
                               />
                             </div>
                           ) : (
-                            <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 mx-auto">
+                            <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 mx-auto">
                               TAG
                             </div>
                           )}
@@ -3385,23 +3365,23 @@ function CustomerPortal({
                             </span>
                           </div>
                           <div className="mt-1 flex flex-wrap gap-1 items-center">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[12px] font-medium">
                               {item.type || 'Tag'}
                             </span>
                             {item.material && (
-                              <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-200 text-[11px]">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-200 text-[12px]">
                                 {item.material}
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="py-4 px-3 align-top text-xs space-y-1">
-                          {item.dori ? <div className="text-slate-700">Dori: <strong>{item.dori}</strong></div> : <span className="text-slate-400 text-[11px]">No Dori</span>}
+                          {item.dori ? <div className="text-slate-700">Dori: <strong>{item.dori}</strong></div> : <span className="text-slate-400 text-[12px]">No Dori</span>}
                           {item.plastic && <div className="text-slate-700">Seal: <strong>{item.plastic}</strong></div>}
                         </td>
                         <td className="py-4 px-3 align-top text-right font-mono font-bold text-slate-900">
                           {Number(item.quantity || 0).toLocaleString()}
-                          <span className="text-[10px] text-slate-400 block font-normal">pcs</span>
+                          <span className="text-[12px] text-slate-400 block font-normal">pcs</span>
                         </td>
                         <td className="py-4 px-3 align-top text-right font-mono text-slate-700">
                           {formatCurrency(item.unitPrice || 0)}
@@ -3410,7 +3390,7 @@ function CustomerPortal({
                           {formatCurrency(item.total || Number(item.quantity || 0) * Number(item.unitPrice || 0))}
                         </td>
                         <td className="py-4 px-3 align-top text-center">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
+                          <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                             inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                             'bg-rose-50 text-rose-700 border border-rose-200'
@@ -3459,15 +3439,15 @@ function CustomerPortal({
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-xs font-bold uppercase block tracking-wider">Net Outstanding</span>
                   {outstandingLedger.netOutstanding < 0 ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                       Credit Balance
                     </span>
                   ) : outstandingLedger.netOutstanding > 0 ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                       Payment Due
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                       Settled
                     </span>
                   )}
@@ -3483,7 +3463,7 @@ function CustomerPortal({
                     ? `${formatCurrency(Math.abs(outstandingLedger.netOutstanding))} (Cr)`
                     : formatCurrency(outstandingLedger.netOutstanding)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium flex items-center justify-between">
+                <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium flex items-center justify-between">
                   <span>Gross Bills: <strong className="text-slate-800 font-mono">{formatCurrency(outstandingLedger.totalBillsDue)}</strong></span>
                   <span>Advance: <strong className="text-emerald-700 font-mono">{formatCurrency(outstandingLedger.totalPaymentOnAccount)}</strong></span>
                 </div>
@@ -3493,14 +3473,14 @@ function CustomerPortal({
               <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-xs font-bold uppercase block tracking-wider">Unpaid Bills Due</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono">
                     {outstandingLedger.bills.length} Bill(s)
                   </span>
                 </div>
                 <div className="text-2xl font-black text-rose-600 mt-2 font-mono">
                   {formatCurrency(outstandingLedger.totalBillsDue)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+                <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                   <span className="font-semibold text-rose-600">{outstandingLedger.unpaidBills.length} Unpaid</span> &bull; <span className="font-semibold text-sky-700">{outstandingLedger.partialBills.length} Partial Paid</span>
                 </div>
               </div>
@@ -3509,14 +3489,14 @@ function CustomerPortal({
               <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-xs font-bold uppercase block tracking-wider">Payment on Account</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Advance Credit
                   </span>
                 </div>
                 <div className="text-2xl font-black text-emerald-600 mt-2 font-mono">
                   {formatCurrency(outstandingLedger.totalPaymentOnAccount)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+                <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                   {outstandingLedger.paymentsOnAccount.length > 0 
                     ? `${outstandingLedger.paymentsOnAccount.length} unallocated receipt(s)` 
                     : 'No unallocated receipts'}
@@ -3527,14 +3507,14 @@ function CustomerPortal({
               <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-xs font-bold uppercase block tracking-wider">0 - 30 Days Aging</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                     Current
                   </span>
                 </div>
                 <div className="text-2xl font-black text-slate-800 mt-2 font-mono">
                   {formatCurrency(outstandingLedger.aging0to30)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
+                <div className="text-[12px] text-slate-500 mt-2 pt-2 border-t border-slate-100 font-medium">
                   Overdue (31d+): <span className={`font-mono font-bold ${(outstandingLedger.aging31to60 + outstandingLedger.aging60Plus) > 0 ? 'text-rose-600' : 'text-slate-600'}`}>{formatCurrency(outstandingLedger.aging31to60 + outstandingLedger.aging60Plus)}</span>
                 </div>
               </div>
@@ -3603,7 +3583,7 @@ function CustomerPortal({
               {/* Table */}
               <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
                 <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="text-[11px] uppercase tracking-wider text-slate-600 bg-slate-50/90 border-b border-slate-200 font-bold">
+                  <thead className="text-[12px] uppercase tracking-wider text-slate-600 bg-slate-50/90 border-b border-slate-200 font-bold">
                     <tr>
                       <th className="py-3 px-4">Doc / Ref No</th>
                       <th className="py-3 px-4">Type &amp; Status</th>
@@ -3634,7 +3614,7 @@ function CustomerPortal({
                                 <span>{item.id}</span>
                               </div>
                               {item.orderId && item.orderId !== 'N/A' && (
-                                <span className="text-[10px] text-slate-500 font-normal font-sans block">
+                                <span className="text-[12px] text-slate-500 font-normal font-sans block">
                                   Ref: {item.orderId}
                                 </span>
                               )}
@@ -3644,16 +3624,16 @@ function CustomerPortal({
                             <td className="py-3.5 px-4">
                               {isBill ? (
                                 item.billType === 'partial' ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
                                     Partial Paid Bill
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                     Unpaid Bill
                                   </span>
                                 )
                               ) : (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   Payment on Account
                                 </span>
                               )}
@@ -3670,17 +3650,17 @@ function CustomerPortal({
                                 <div>
                                   <span className="text-slate-700">{formatDate(item.dueDate)}</span>
                                   {item.isOverdue ? (
-                                    <span className="text-[9px] block text-rose-600 font-bold">
+                                    <span className="text-[12px] block text-rose-600 font-bold">
                                       {item.overdueDays}d overdue
                                     </span>
                                   ) : (
-                                    <span className="text-[9px] block text-emerald-600 font-medium">
+                                    <span className="text-[12px] block text-emerald-600 font-medium">
                                       Current
                                     </span>
                                   )}
                                 </div>
                               ) : (
-                                <span className="text-slate-400 italic text-[11px]">— On Account</span>
+                                <span className="text-slate-400 italic text-[12px]">— On Account</span>
                               )}
                             </td>
 
@@ -3711,7 +3691,7 @@ function CustomerPortal({
                               ) : (
                                 <span className="text-emerald-600">
                                   -{formatCurrency(item.amount)}
-                                  <span className="text-[10px] font-normal ml-1 text-emerald-700 font-sans">(Credit)</span>
+                                  <span className="text-[12px] font-normal ml-1 text-emerald-700 font-sans">(Credit)</span>
                                 </span>
                               )}
                             </td>
@@ -3727,7 +3707,7 @@ function CustomerPortal({
                                   View Bill
                                 </button>
                               ) : (
-                                <span className="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                <span className="text-[12px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                   {item.paymentMode || 'Receipt'}
                                 </span>
                               )}
@@ -3746,11 +3726,11 @@ function CustomerPortal({
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-slate-900 font-bold">
                         {formatCurrency(outstandingLedger.totalBillsDue)}
-                        <span className="block text-[9px] font-normal text-slate-500">Gross Bills Due</span>
+                        <span className="block text-[12px] font-normal text-slate-500">Gross Bills Due</span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-emerald-700 font-bold">
                         {outstandingLedger.totalPaymentOnAccount > 0 ? `-${formatCurrency(outstandingLedger.totalPaymentOnAccount)}` : '₹0.00'}
-                        <span className="block text-[9px] font-normal text-slate-500">On Account Credit</span>
+                        <span className="block text-[12px] font-normal text-slate-500">On Account Credit</span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono font-black text-sm">
                         <span className={outstandingLedger.netOutstanding < 0 ? 'text-emerald-700' : outstandingLedger.netOutstanding > 0 ? 'text-rose-600' : 'text-slate-800'}>
@@ -3758,7 +3738,7 @@ function CustomerPortal({
                             ? `${formatCurrency(Math.abs(outstandingLedger.netOutstanding))} (Cr)`
                             : formatCurrency(outstandingLedger.netOutstanding)}
                         </span>
-                        <span className="block text-[9px] font-normal text-slate-500">
+                        <span className="block text-[12px] font-normal text-slate-500">
                           {outstandingLedger.netOutstanding < 0 ? 'In Advance (Credit)' : 'Net Amount Payable'}
                         </span>
                       </td>
@@ -3791,7 +3771,7 @@ function CustomerPortal({
           <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs text-slate-800">
             <h3 className="font-extrabold text-slate-900 text-base mb-1">Statement of Account (General Ledger)</h3>
             <table className="w-full text-left text-xs text-slate-700 mt-3">
-              <thead className="text-[11px] uppercase tracking-wider text-slate-600 bg-slate-50 border-y border-slate-200 rounded-xl">
+              <thead className="text-[12px] uppercase tracking-wider text-slate-600 bg-slate-50 border-y border-slate-200 rounded-xl">
                 <tr>
                   <th className="py-3 px-4 font-bold">Date</th>
                   <th className="py-3 px-4 font-bold">Particulars</th>
@@ -3827,7 +3807,7 @@ function CustomerPortal({
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-sm">{customerThread.accountManager}</h3>
-                <span className="text-[11px] text-emerald-600 flex items-center space-x-1 font-semibold">
+                <span className="text-[12px] text-emerald-600 flex items-center space-x-1 font-semibold">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
                   <span>Assigned Account Manager &bull; Online</span>
                 </span>
@@ -3845,7 +3825,7 @@ function CustomerPortal({
                 }`}>
                   <p>{msg.text}</p>
                 </div>
-                <span className="text-[10px] text-slate-400 mt-1 px-1">{msg.sender} &bull; {msg.timestamp}</span>
+                <span className="text-[12px] text-slate-400 mt-1 px-1">{msg.sender} &bull; {msg.timestamp}</span>
               </div>
             ))}
           </div>
@@ -3909,7 +3889,7 @@ function CustomerPortal({
                             key={i}
                             type="button"
                             onClick={() => setEditBrandName(b)}
-                            className="text-[10px] bg-white border border-slate-200 hover:border-slate-400 text-slate-600 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+                            className="text-[12px] bg-white border border-slate-200 hover:border-slate-400 text-slate-600 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
                           >
                             {b}
                           </button>
@@ -4028,7 +4008,7 @@ function CustomerPortal({
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                  <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                  <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                     Paper Board Quality
                                   </label>
                                   <PaperCatalogCombobox
@@ -4039,7 +4019,7 @@ function CustomerPortal({
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] font-semibold text-slate-500 block mb-1">
+                                  <label className="text-[12px] font-semibold text-slate-500 block mb-1">
                                     Product Size
                                   </label>
                                   <input
@@ -4160,7 +4140,7 @@ function CustomerPortal({
                     <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Dori (String)</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {editDoriOption === 'none' ? 'None' : editDoriOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -4209,7 +4189,7 @@ function CustomerPortal({
                     <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Barcode Plastic</span>
-                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        <span className="text-[12px] font-mono text-slate-500 font-semibold">
                           {editPlasticOption === 'none' ? 'None' : editPlasticOption === 'reg' ? 'Regular' : 'Custom'}
                         </span>
                       </div>
@@ -4265,7 +4245,7 @@ function CustomerPortal({
                     type="file"
                     accept="image/*"
                     onChange={handleEditImageUpload}
-                    className="text-[11px] text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[11px] file:font-semibold file:bg-slate-900 file:text-white cursor-pointer"
+                    className="text-[12px] text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[12px] file:font-semibold file:bg-slate-900 file:text-white cursor-pointer"
                   />
                   {editOrderImage && (
                     <div className="flex items-center space-x-2">
@@ -4318,7 +4298,7 @@ function CustomerPortal({
                     />
                   </div>
                   <div className="bg-emerald-50 px-3.5 py-2.5 rounded-xl border border-emerald-200 flex flex-col justify-center">
-                    <span className="text-[10px] text-emerald-700 font-bold uppercase">Order Total</span>
+                    <span className="text-[12px] text-emerald-700 font-bold uppercase">Order Total</span>
                     <span className="text-emerald-700 font-black text-sm">
                       {formatCurrency((Number(editQty) || 0) * (Number(editRate) || 0))}
                     </span>

@@ -84,7 +84,7 @@ window.uBMS = window.uBMS || {};
               <Input label="Started" type="datetime-local" value={form.startTime} onChange={e => set('startTime', e.target.value)} />
               <Input label="Finished" type="datetime-local" value={form.endTime} onChange={e => set('endTime', e.target.value)} />
             </div>
-            <div className="text-[11px] text-slate-600">Time taken: <strong>{hours > 0 ? `${hours.toFixed(2)} h` : '—'}</strong>
+            <div className="text-[12px] text-slate-600">Time taken: <strong>{hours > 0 ? `${hours.toFixed(2)} h` : '—'}</strong>
               {can(me, 'production.costing') && hours > 0 && rateSum > 0 && <> • Labour cost ≈ <strong>{inr(hours * rateSum)}</strong></>}
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -103,7 +103,7 @@ window.uBMS = window.uBMS || {};
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold text-slate-600">Crew who worked on it</span>
+              <span className="text-[12px] font-semibold text-slate-600">Crew who worked on it</span>
               <Badge tone={short ? 'red' : 'green'}>{form.staffIds.length} / min {cfg.minStaff}</Badge>
             </div>
             <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Search staff" className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs mb-2" />
@@ -118,7 +118,7 @@ window.uBMS = window.uBMS || {};
               ))}
             </div>
             {short && (
-              <div className="mt-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">
+              <div className="mt-2 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">
                 {cfg.label} needs at least {cfg.minStaff} people.
                 {can(me, 'production.plan') && (
                   <Input className="mt-2" label="Reason for fewer people (supervisor override)" value={form.overrideReason} onChange={e => set('overrideReason', e.target.value)} />
@@ -210,7 +210,7 @@ window.uBMS = window.uBMS || {};
                             <Input className="col-span-4 sm:col-span-2" label={p === 0 ? 'Ups' : ''} type="number" min="1" inputMode="numeric" value={v.ups} onChange={e => setPc(i, p, 'ups', e.target.value)} />
                             <Input className="col-span-4 sm:col-span-2" label={p === 0 ? 'Colours' : ''} type="number" min="0" inputMode="numeric" value={v.colours} onChange={e => setPc(i, p, 'colours', e.target.value)} />
                             <Input className="col-span-4 sm:col-span-2" label={p === 0 ? 'Sheets' : ''} type="number" min="1" inputMode="numeric" value={v.sheets} placeholder={auto ? String(auto) : 'auto'} onChange={e => setPc(i, p, 'sheets', e.target.value)} />
-                            <div className={`col-span-12 sm:col-span-2 text-[11px] pb-2 ${low ? 'text-rose-700 font-semibold' : 'text-slate-500'}`}>
+                            <div className={`col-span-12 sm:col-span-2 text-[12px] pb-2 ${low ? 'text-rose-700 font-semibold' : 'text-slate-500'}`}>
                               {pc.stockSheets === null ? '' : low ? `Only ${num(pc.stockSheets)} in stock` : `${num(pc.stockSheets)} in stock`}
                             </div>
                           </div>
@@ -573,7 +573,7 @@ window.uBMS = window.uBMS || {};
           <div className="mb-2"><Btn kind="secondary" onClick={autoCrop}>Auto-crop all pcs from order artwork</Btn></div>
         )}
         {missingArt.length > 0 && (
-          <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 mb-2">
+          <div className="text-[12px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 mb-2">
             {missingArt.join(', ')} {missingArt.length === 1 ? 'has' : 'have'} no artwork of its own yet; the form will show the full item artwork for it.
           </div>
         )}
@@ -631,7 +631,7 @@ window.uBMS = window.uBMS || {};
     const st = s.status === 'completed' ? 'done' : s.running ? 'working' : job.stage === step ? 'next' : 'wait';
     const cls = st === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : st === 'working' ? 'bg-sky-50 border-sky-300 text-sky-800' : st === 'next' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-400';
     return (
-      <div className={`border rounded-lg px-2 py-1 text-[10px] ${cls}`}>
+      <div className={`border rounded-lg px-2 py-1 text-[12px] ${cls}`}>
         <div className="font-bold">{STEP_LABEL[step]}</div>
         <div className="tabular-nums">{st === 'working' ? `running ${Math.round((Date.now() - new Date(s.running.startedAt)) / 60000)} min` : s[field] !== undefined && s[field] !== null ? `${num(s[field])} good` : st === 'next' ? 'waiting' : '—'}{s.wasteSheets ? ` • ${num(s.wasteSheets)} waste` : ''}</div>
       </div>
@@ -736,8 +736,8 @@ window.uBMS = window.uBMS || {};
                       {g.onHold && <Badge tone="slate">on hold</Badge>}
                     </div>
                     <div className="text-xs text-slate-600 truncate">{f.itemName} • {f.partyName} • order {f.customerOrderId}</div>
-                    <div className="text-[11px] text-slate-500 tabular-nums">{num(f.orderQty)} + {num(f.wastageQty || 0)} wastage = {num(f.productionQty)} tags • {g.pcs.length} pc{g.pcs.length === 1 ? '' : 's'}</div>
-                    {f.note && <div className="text-[11px] text-amber-800 mt-0.5">Note: {f.note}</div>}
+                    <div className="text-[12px] text-slate-500 tabular-nums">{num(f.orderQty)} + {num(f.wastageQty || 0)} wastage = {num(f.productionQty)} tags • {g.pcs.length} pc{g.pcs.length === 1 ? '' : 's'}</div>
+                    {f.note && <div className="text-[12px] text-amber-800 mt-0.5">Note: {f.note}</div>}
                   </div>
                 </div>
                 <div className="mt-3 space-y-2">

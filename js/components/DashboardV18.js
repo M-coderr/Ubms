@@ -74,9 +74,9 @@ function DashboardV18({
     o.status === 'in_production' || 
     o.status === 'ready_dispatch'
   ).length;
-  const inProductionOrders = orders.filter(o => o.status === 'in_production').length;
+  const inProductionOrders = orders.filter(o => window.uBMS.orderGroup(o) === 'in_production').length;
   const strictPendingOrders = orders.filter(o => o.status === 'placed' || o.status === 'pending').length;
-  const approvedOrders = orders.filter(o => o.status === 'approved' || o.status === 'confirmed').length;
+  const approvedOrders = orders.filter(o => window.uBMS.orderGroup(o) === 'approved').length;
   const deliveredOrders = orders.filter(o => o.status === 'delivered' || o.status === 'shipped').length;
   
   const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
@@ -242,7 +242,7 @@ function DashboardV18({
       const lower = q.toLowerCase();
       if (lower.includes('order') || lower.includes('status') || lower.includes('last')) {
         if (lastPlacedOrder) {
-          reply = `You have ${totalOrders} total orders booked. ${deliveredOrders} are delivered, ${inProductionOrders} currently on the production floor, and ${strictPendingOrders} awaiting review. Your latest order is #${getCustomerOrderNumber(lastPlacedOrder)} for ${lastPlacedOrder.items?.[0]?.brandName || 'Custom'} (${formatCurrency(lastPlacedOrder.total)}) with status "${lastPlacedOrder.status}".`;
+          reply = `You have ${totalOrders} total orders booked. ${deliveredOrders} are delivered, ${inProductionOrders} currently on the production floor, and ${strictPendingOrders} awaiting review. Your latest order is #${getCustomerOrderNumber(lastPlacedOrder)} for ${lastPlacedOrder.items?.[0]?.brandName || 'Custom'} (${formatCurrency(lastPlacedOrder.total)}) with status "${window.uBMS.orderStageLabel(lastPlacedOrder)}".`;
         } else {
           reply = `You currently have 0 orders in the system. You can easily start a custom packaging run by clicking "+ New Order".`;
         }
@@ -289,14 +289,14 @@ function DashboardV18({
               <div>
                 <div className="flex items-center space-x-2">
                   <h2 className="text-xl sm:text-2xl font-bold text-stone-900">{persona?.name || 'Account User'}</h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Active
                   </span>
                 </div>
                 <p className="text-xs text-stone-500 font-medium mt-0.5">
                   {persona?.company || persona?.roleLabel || (persona?.isCustomer ? 'Client Partner' : 'Enterprise Staff')}
                 </p>
-                <p className="text-[11px] text-stone-400 mt-0.5">
+                <p className="text-[12px] text-stone-400 mt-0.5">
                   ✉ {persona?.email || 'user@ubms.internal'} &bull; 📞 {persona?.phone || '+91 98250 00000'}
                 </p>
               </div>
@@ -358,7 +358,7 @@ function DashboardV18({
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
                   {greetingText}, {customerFirstName}!
                 </h1>
-                <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>Verified Client</span>
                 </span>
@@ -383,7 +383,7 @@ function DashboardV18({
               <span className="text-xs text-stone-400 group-hover:text-stone-600 pr-3 font-normal">
                 Search orders, bills...
               </span>
-              <span className="text-[10px] text-stone-400 border border-stone-200 rounded px-1.5 py-0.5 mr-2 font-mono hidden md:inline">
+              <span className="text-[12px] text-stone-400 border border-stone-200 rounded px-1.5 py-0.5 mr-2 font-mono hidden md:inline">
                 ⌘K
               </span>
               <div className="w-7 h-7 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center group-hover:scale-105 transition-all">
@@ -423,7 +423,7 @@ function DashboardV18({
                   <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                 </svg>
                 {notificationsList.length > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-600 text-white font-mono text-[9px] font-bold flex items-center justify-center shadow-xs animate-pulse">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-600 text-white font-mono text-[12px] font-bold flex items-center justify-center shadow-xs animate-pulse">
                     {notificationsList.length}
                   </span>
                 )}
@@ -435,7 +435,7 @@ function DashboardV18({
                   <div className="flex items-center justify-between pb-3 border-b border-stone-100">
                     <div className="flex items-center space-x-2">
                       <span className="text-xs font-bold text-stone-900">Notifications &amp; Alerts</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-700 font-mono">
+                      <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-stone-100 text-stone-700 font-mono">
                         {notificationsList.length}
                       </span>
                     </div>
@@ -445,7 +445,7 @@ function DashboardV18({
                         onClick={() => {
                           setDismissedNotifications(notificationsList.map(n => n.id));
                         }}
-                        className="text-[11px] text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
+                        className="text-[12px] text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
                       >
                         Mark all as read
                       </button>
@@ -476,10 +476,10 @@ function DashboardV18({
                             <div className="text-xs font-bold text-stone-900 leading-tight">
                               {item.title}
                             </div>
-                            <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-2">
+                            <p className="text-[12px] text-stone-500 mt-0.5 line-clamp-2">
                               {item.desc}
                             </p>
-                            <span className="text-[10px] text-stone-400 font-mono mt-1 block">
+                            <span className="text-[12px] text-stone-400 font-mono mt-1 block">
                               {item.time}
                             </span>
                           </div>
@@ -535,7 +535,7 @@ function DashboardV18({
                       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       <span className="text-xs font-bold text-stone-900">Account Support</span>
                     </div>
-                    <span className="text-[10px] font-mono text-stone-400">Direct Desk</span>
+                    <span className="text-[12px] font-mono text-stone-400">Direct Desk</span>
                   </div>
 
                   <div className="py-3">
@@ -545,8 +545,8 @@ function DashboardV18({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-stone-900">Parth (Account Desk)</div>
-                        <p className="text-[11px] text-stone-500 truncate">Senior Production Coordinator</p>
-                        <p className="text-[10px] text-emerald-600 font-semibold mt-0.5">● Online for order queries</p>
+                        <p className="text-[12px] text-stone-500 truncate">Senior Production Coordinator</p>
+                        <p className="text-[12px] text-emerald-600 font-semibold mt-0.5">● Online for order queries</p>
                       </div>
                     </div>
 
@@ -634,7 +634,7 @@ function DashboardV18({
                   <>
                     {/* Matched Orders */}
                     <div>
-                      <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2">
+                      <div className="text-[12px] font-bold text-stone-400 uppercase tracking-wider mb-2">
                         Orders ({searchResults.matchedOrders.length})
                       </div>
                       {searchResults.matchedOrders.length > 0 ? (
@@ -660,8 +660,8 @@ function DashboardV18({
                                 <span className="text-xs font-mono font-bold text-stone-900">
                                   {formatCurrency(ord.total)}
                                 </span>
-                                <span className="block text-[10px] font-semibold text-stone-500 uppercase">
-                                  {ord.status}
+                                <span className="block text-[12px] font-semibold text-stone-500">
+                                  {window.uBMS.orderStageLabel(ord)}
                                 </span>
                               </div>
                             </div>
@@ -674,7 +674,7 @@ function DashboardV18({
 
                     {/* Matched Invoices */}
                     <div className="pt-2 border-t border-stone-100">
-                      <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2">
+                      <div className="text-[12px] font-bold text-stone-400 uppercase tracking-wider mb-2">
                         Bills &amp; Invoices ({searchResults.matchedInvoices.length})
                       </div>
                       {searchResults.matchedInvoices.length > 0 ? (
@@ -701,7 +701,7 @@ function DashboardV18({
                                   <div className="text-xs font-mono font-bold text-stone-900">
                                     {formatCurrency(inv.total)}
                                   </div>
-                                  <div className="text-[10px] font-semibold text-amber-700">
+                                  <div className="text-[12px] font-semibold text-amber-700">
                                     Due: {formatCurrency(inv.balanceDue || 0)}
                                   </div>
                                 </div>
@@ -775,7 +775,7 @@ function DashboardV18({
             
             {/* Left: Samsung Style Now Badge */}
             <div className="flex items-center space-x-2.5">
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-stone-900 text-white text-[11px] font-bold tracking-wide shadow-xs">
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-stone-900 text-white text-[12px] font-bold tracking-wide shadow-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                 <span>✦ NOW BRIEF</span>
               </span>
@@ -817,7 +817,7 @@ function DashboardV18({
                 <span>⏳</span>
                 <span>Pending Review</span>
                 {strictPendingOrders > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[12px] font-bold">
                     {strictPendingOrders}
                   </span>
                 )}
@@ -886,13 +886,13 @@ function DashboardV18({
                       </div>
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md font-mono">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md font-mono">
                             Last Placed Order
                           </span>
                           <span className="text-xs font-mono font-bold text-stone-900">
                             #{getCustomerOrderNumber(lastPlacedOrder)}
                           </span>
-                          <span className="text-[11px] text-stone-400">
+                          <span className="text-[12px] text-stone-400">
                             &bull; {formatDate(lastPlacedOrder.createdAt)}
                           </span>
                         </div>
@@ -906,13 +906,8 @@ function DashboardV18({
                     </div>
 
                     <div className="flex items-center space-x-3 shrink-0">
-                      <span className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                        lastPlacedOrder.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                        lastPlacedOrder.status === 'in_production' ? 'bg-sky-50 text-sky-700 border-sky-200' :
-                        lastPlacedOrder.status === 'ready_dispatch' ? 'bg-purple-50 text-purple-700 border-purple-200' :
-                        'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}>
-                        ● {lastPlacedOrder.status.replace('_', ' ').toUpperCase()}
+                      <span className={`text-xs font-bold px-3 py-1 rounded-full ${window.uBMS.orderStageTone(lastPlacedOrder)}`}>
+                        ● {window.uBMS.orderStageLabel(lastPlacedOrder)}
                       </span>
 
                       <button
@@ -959,7 +954,7 @@ function DashboardV18({
                       </div>
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md font-mono">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md font-mono">
                             Action Required &bull; Review Needed
                           </span>
                           <span className="text-xs font-mono font-bold text-stone-900">
@@ -1020,13 +1015,13 @@ function DashboardV18({
                       </div>
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
                             Latest Tax Invoice
                           </span>
                           <span className="text-xs font-mono font-bold text-stone-900">
                             #{lastGeneratedBill.id}
                           </span>
-                          <span className="text-[11px] text-stone-400">
+                          <span className="text-[12px] text-stone-400">
                             &bull; Issued {formatDate(lastGeneratedBill.issueDate || lastGeneratedBill.createdAt)}
                           </span>
                         </div>
@@ -1117,7 +1112,7 @@ function DashboardV18({
                   <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm font-bold">
                     📦
                   </div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-stone-400">
                     Total Orders
                   </span>
                 </div>
@@ -1149,7 +1144,7 @@ function DashboardV18({
                   <div className="text-xl font-bold font-mono text-amber-950 mt-1">
                     {pendingOrders}
                   </div>
-                  <p className="text-[10px] text-amber-700/80 mt-0.5 font-medium">
+                  <p className="text-[12px] text-amber-700/80 mt-0.5 font-medium">
                     {inProductionOrders > 0 ? `${inProductionOrders} in production` : 'Awaiting dispatch'}
                   </p>
                 </div>
@@ -1163,7 +1158,7 @@ function DashboardV18({
                   <div className="text-xl font-bold font-mono text-emerald-950 mt-1">
                     {deliveredOrders}
                   </div>
-                  <p className="text-[10px] text-emerald-700/80 mt-0.5 font-medium">
+                  <p className="text-[12px] text-emerald-700/80 mt-0.5 font-medium">
                     {fulfillmentRate}% fulfillment rate
                   </p>
                 </div>
@@ -1201,11 +1196,11 @@ function DashboardV18({
                   <div className="w-8 h-8 rounded-xl bg-[#4d6a5c] text-emerald-100 flex items-center justify-center text-sm font-bold">
                     💰
                   </div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-emerald-200">
                     Outstanding Dues
                   </span>
                 </div>
-                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#4e6b5d] text-emerald-200">
+                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#4e6b5d] text-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
                   <span>Live Ledger</span>
                 </span>
@@ -1229,7 +1224,7 @@ function DashboardV18({
                   <span className="w-2 h-2 rounded-full bg-emerald-300" />
                   <span>{unsettledInvoices.length} Unsettled Invoices</span>
                 </div>
-                <span className="text-emerald-200/80 text-[11px]">
+                <span className="text-emerald-200/80 text-[12px]">
                   Standard 15-day cycle
                 </span>
               </div>
@@ -1262,7 +1257,7 @@ function DashboardV18({
               <div className="flex items-center justify-between pb-3 border-b border-stone-100">
                 <div className="flex items-center space-x-2">
                   <h3 className="text-base font-bold text-stone-900">Recent Orders</h3>
-                  <span className="text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
+                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
                     {orders.length}
                   </span>
                 </div>
@@ -1290,14 +1285,14 @@ function DashboardV18({
                           <span className="text-xs font-bold font-mono text-stone-900">
                             #{getCustomerOrderNumber(ord)}
                           </span>
-                          <span className="text-[11px] text-stone-400">
+                          <span className="text-[12px] text-stone-400">
                             &bull; {formatDate(ord.createdAt)}
                           </span>
                         </div>
                         <div className="text-xs font-semibold text-stone-700 truncate mt-0.5">
                           {ord.items?.[0]?.brandName || 'Custom Brand'} &bull; {ord.items?.[0]?.name || 'Hang Tags & Labels'}
                         </div>
-                        <div className="text-[11px] text-stone-400 font-mono">
+                        <div className="text-[12px] text-stone-400 font-mono">
                           {(ord.items?.[0]?.quantity || 1000).toLocaleString('en-IN')} pcs
                         </div>
                       </div>
@@ -1306,14 +1301,8 @@ function DashboardV18({
                         <div className="text-xs font-mono font-bold text-stone-900">
                           {formatCurrency(ord.total)}
                         </div>
-                        <span className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                          ord.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
-                          ord.status === 'in_production' ? 'bg-sky-50 text-sky-700 border border-sky-200/60' :
-                          ord.status === 'ready_dispatch' ? 'bg-purple-50 text-purple-700 border border-purple-200/60' :
-                          ord.status === 'rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200/60' :
-                          'bg-amber-50 text-amber-700 border border-amber-200/60'
-                        }`}>
-                          {ord.status.replace('_', ' ')}
+                        <span className={`inline-block mt-1 text-[12px] font-bold px-2 py-0.5 rounded-md ${window.uBMS.orderStageTone(ord)}`}>
+                          {window.uBMS.orderStageLabel(ord)}
                         </span>
                       </div>
                     </div>
@@ -1350,7 +1339,7 @@ function DashboardV18({
               <div className="flex items-center justify-between pb-3 border-b border-stone-100">
                 <div className="flex items-center space-x-2">
                   <h3 className="text-base font-bold text-stone-900">Recent Bills</h3>
-                  <span className="text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
+                  <span className="text-[12px] font-bold font-mono px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600">
                     {invoiceList.length}
                   </span>
                 </div>
@@ -1377,14 +1366,14 @@ function DashboardV18({
                           <span className="text-xs font-bold font-mono text-stone-900">
                             #{inv.id}
                           </span>
-                          <span className="text-[11px] text-stone-400">
+                          <span className="text-[12px] text-stone-400">
                             &bull; {formatDate(inv.issueDate || inv.createdAt)}
                           </span>
                         </div>
                         <div className="text-xs font-semibold text-stone-700 truncate mt-0.5">
                           Order Ref: #{getCustomerOrderNumber(inv.orderId) || 'Direct Run'}
                         </div>
-                        <div className="text-[11px] text-stone-400 font-mono">
+                        <div className="text-[12px] text-stone-400 font-mono">
                           Due: {formatDate(inv.dueDate || inv.expectedDelivery)}
                         </div>
                       </div>
@@ -1394,12 +1383,12 @@ function DashboardV18({
                           <div className="text-xs font-mono font-bold text-stone-900">
                             {formatCurrency(inv.total)}
                           </div>
-                          <span className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                          <span className={`inline-block mt-0.5 text-[12px] font-bold px-2 py-0.5 rounded-md ${
                             inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
                             inv.status === 'partial' ? 'bg-amber-50 text-amber-700 border border-amber-200/60' :
                             'bg-rose-50 text-rose-700 border border-rose-200/60'
                           }`}>
-                            {inv.status ? inv.status.toUpperCase() : 'PENDING'}
+                            {window.uBMS.invoiceStatusLabel(inv)}
                           </span>
                         </div>
 
@@ -1416,7 +1405,7 @@ function DashboardV18({
                 ) : (
                   <div className="py-10 text-center">
                     <p className="text-xs text-stone-400 font-medium">No billing invoices issued yet</p>
-                    <p className="text-[11px] text-stone-400 mt-1">Invoices appear here once orders are confirmed.</p>
+                    <p className="text-[12px] text-stone-400 mt-1">Invoices appear here once orders are confirmed.</p>
                   </div>
                 )}
               </div>
@@ -1477,7 +1466,7 @@ function DashboardV18({
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-stone-900 leading-none">uBMS Assistant</h3>
-                    <p className="text-[10px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
+                    <p className="text-[12px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       <span>Live Client Assistant</span>
                     </p>
@@ -1520,7 +1509,7 @@ function DashboardV18({
                       key={idx}
                       type="button"
                       onClick={() => handleSageAsk(chip.text)}
-                      className="p-2.5 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-left text-[11px] font-medium text-stone-700 transition-all cursor-pointer flex items-center space-x-2"
+                      className="p-2.5 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-left text-[12px] font-medium text-stone-700 transition-all cursor-pointer flex items-center space-x-2"
                     >
                       <span>{chip.icon}</span>
                       <span className="truncate">{chip.text}</span>
@@ -1647,7 +1636,7 @@ function DashboardV18({
           <div>
             <p className="text-xs text-stone-500 font-medium">Orders Placed</p>
             <h3 className="text-2xl font-bold font-mono text-stone-900 mt-1">{totalOrders}</h3>
-            <p className="text-[11px] text-stone-400 mt-0.5">{inProductionOrders} in production</p>
+            <p className="text-[12px] text-stone-400 mt-0.5">{inProductionOrders} in production</p>
           </div>
           <div className="flex items-end space-x-1.5 h-10">
             <span className="w-1.5 bg-stone-800 rounded-full h-4" />
@@ -1665,7 +1654,7 @@ function DashboardV18({
           <div>
             <p className="text-xs text-stone-500 font-medium">Client Accounts</p>
             <h3 className="text-2xl font-bold font-mono text-stone-900 mt-0.5">{totalCustomers}</h3>
-            <p className="text-[11px] text-stone-400">Registered brands</p>
+            <p className="text-[12px] text-stone-400">Registered brands</p>
           </div>
           <svg className="w-16 h-8 text-stone-700" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M0,25 Q20,10 40,25 T80,12" />
@@ -1679,7 +1668,7 @@ function DashboardV18({
           <div>
             <p className="text-xs text-stone-500 font-medium">Order Revenue</p>
             <h3 className="text-2xl font-bold font-mono text-stone-900 mt-0.5">{formatCurrency(totalRevenue)}</h3>
-            <p className="text-[11px] text-stone-400">Booked value</p>
+            <p className="text-[12px] text-stone-400">Booked value</p>
           </div>
           <div className="w-10 h-10 rounded-2xl bg-[#f7eedf] flex items-center justify-center text-[#8d693f]">
             ₹
@@ -1695,7 +1684,7 @@ function DashboardV18({
               <span className="text-xs font-semibold text-emerald-100">Live Ledger</span>
             </div>
             <h3 className="text-2xl font-bold font-mono text-white mt-1">{formatCurrency(outstandingAmount)}</h3>
-            <p className="text-[11px] text-emerald-100/70 mt-0.5 font-medium">Unsettled Balance</p>
+            <p className="text-[12px] text-emerald-100/70 mt-0.5 font-medium">Unsettled Balance</p>
           </div>
           <svg className="w-20 h-10 text-emerald-200" viewBox="0 0 80 40" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M0,28 Q15,5 30,22 T60,10 T80,24" />
@@ -1725,7 +1714,7 @@ function DashboardV18({
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-mono font-bold">{formatCurrency(ord.total)}</div>
-                    <span className="text-[10px] font-semibold text-stone-500 uppercase">{ord.status}</span>
+                    <span className="text-[12px] font-semibold text-stone-500">{window.uBMS.orderStageLabel(ord)}</span>
                   </div>
                 </div>
               ))
@@ -1755,7 +1744,7 @@ function DashboardV18({
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-mono font-bold">{formatCurrency(inv.total)}</div>
-                    <span className="text-[10px] font-semibold text-stone-500 uppercase">{inv.status}</span>
+                    <span className="text-[12px] font-semibold text-stone-500">{window.uBMS.invoiceStatusLabel(inv)}</span>
                   </div>
                 </div>
               ))
@@ -1802,7 +1791,7 @@ function DashboardV18({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-stone-900 leading-none">uBMS Assistant</h3>
-                  <p className="text-[10px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
+                  <p className="text-[12px] text-stone-400 font-medium mt-1 flex items-center space-x-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     <span>Real-time local numbers</span>
                   </p>

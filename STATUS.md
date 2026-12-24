@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.38  
+**Version**: 4.39  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -29,7 +29,8 @@ Orders move between stages automatically; customers see only the current stage; 
 | **Design & UI System** | Minimalist Light Theme | ✅ Complete | Warm Ivory Paper Linen (`#F9F8F5`), crisp white cards, slate-900 typography |
 | | Bespoke uBMS Visual Language | ✅ Complete | Unique manufacturing-oriented terminology, zero SaaS clone copycat elements |
 | | Responsive Layout | ✅ Complete | Fluid 2-column studio grid and mobile-friendly viewports |
-| | Two-Tier Navigation System | ✅ Complete | Level 1 Module Groups on Left Sidebar + Level 2 Dynamic Sub-Tabs on Top Bar |
+| | Two-Tier Navigation System | ✅ Complete | Level 1 Module Groups on Left Sidebar (icon + name, can be narrowed) + Level 2 Dynamic Sub-Tabs on Top Bar; Back and Refresh keep the screen (v4.39) |
+| | One set of status names (v4.39) | ✅ Complete | Every screen shows the same order status, from the shared list in `js/data.js` |
 | **Backend & Security (v4.0)** | Node.js + SQLite server | ✅ Complete | `server/`: per-record storage, transactions, daily backups, first-run import of `data/*.json` |
 | | Logins & sessions | ✅ Complete | Own username/password per person (scrypt), forced change of temporary password, 30-day sessions, brute-force lockout |
 | | Role-based access | ✅ Complete | 10 roles (`server/roles.js`); menus filtered per role; server checks every read and write; customers see only their own data |
@@ -118,6 +119,13 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.39 — December 24, 2026
+- Side menu shows the name of every module (not only icons); the « button makes it narrow, with the names under the icons.
+- Refresh stays on the open screen; the browser's / Android's Back button goes to the screen before. While a window (order review, payment …) is open, Back does not leave it.
+- Small text (8–11 px) raised to at least 12 px on all office and customer screens.
+- One set of order status names and colours on the dashboard, registers, pipeline and customer portal (e.g. "Awaiting Approval", "Printing").
+- Fixed garbled characters on Create Invoice (•, ✓, ₹). Test user switch is a small pill that opens on click and no longer covers the phone app's bottom menu.
 
 ### Version 4.38 — December 24, 2026
 - Daily Attendance with several punches: IN times in the IN column and OUT times in the OUT column, one line per pair ("inside now" / "no OUT" for an open pair). More than 2 pairs: first and latest shown, "+N more" opens all. Day detail in Monthly Payroll lists the pairs as "9:00 – 1:00".

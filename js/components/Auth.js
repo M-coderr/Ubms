@@ -70,7 +70,7 @@ function LoginScreen({ onSignedIn }) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="text-[11px] text-slate-400 mt-4">Forgot your password? Ask the owner to reset it from Settings → Users &amp; Access.</p>
+      <p className="text-[12px] text-slate-400 mt-4">Forgot your password? Ask the owner to reset it from Settings → Users &amp; Access.</p>
     </AuthShell>
   );
 }

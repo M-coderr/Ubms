@@ -72,9 +72,9 @@ function Stat({ label, value, sub, tone }) {
   const color = tone === 'good' ? 'text-emerald-700' : tone === 'bad' ? 'text-rose-700' : tone === 'warn' ? 'text-amber-700' : 'text-slate-900';
   return (
     <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs">
-      <div className="text-[11px] font-semibold text-slate-500">{label}</div>
+      <div className="text-[12px] font-semibold text-slate-500">{label}</div>
       <div className={`text-lg font-bold mt-0.5 tabular-nums ${color}`}>{value}</div>
-      {sub && <div className="text-[11px] text-slate-500 mt-0.5">{sub}</div>}
+      {sub && <div className="text-[12px] text-slate-500 mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -88,7 +88,7 @@ function Badge({ children, tone = 'slate' }) {
     blue: 'bg-sky-50 text-sky-700 border-sky-200',
     purple: 'bg-violet-50 text-violet-700 border-violet-200'
   };
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap ${tones[tone] || tones.slate}`}>{children}</span>;
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[12px] font-semibold whitespace-nowrap ${tones[tone] || tones.slate}`}>{children}</span>;
 }
 
 function Btn(all) {
@@ -112,9 +112,9 @@ function Input(all) {
   const props = omit(all, ['label', 'hint', 'className']);
   return (
     <label className={`block ${className}`}>
-      {label && <span className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</span>}
+      {label && <span className="block text-[12px] font-semibold text-slate-600 mb-1">{label}</span>}
       <input {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900" />
-      {hint && <span className="block text-[10px] text-slate-500 mt-0.5">{hint}</span>}
+      {hint && <span className="block text-[12px] text-slate-500 mt-0.5">{hint}</span>}
     </label>
   );
 }
@@ -137,7 +137,7 @@ function StaffSearch({ label = 'Staff', people, value, onChange, placeholder, al
   const pick = (p) => { onChange(p.id); setQ(p.id ? p.name : ''); setOpen(false); };
   return (
     <div className={`relative ${className}`}>
-      {label && <span className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</span>}
+      {label && <span className="block text-[12px] font-semibold text-slate-600 mb-1">{label}</span>}
       <input
         value={q} placeholder={placeholder} role="combobox" aria-expanded={open} aria-label={label || placeholder} autoComplete="off"
         onFocus={(e) => { setOpen(true); e.target.select(); }}
@@ -172,7 +172,7 @@ function Select(all) {
   const props = omit(all, ['label', 'children', 'className']);
   return (
     <label className={`block ${className}`}>
-      {label && <span className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</span>}
+      {label && <span className="block text-[12px] font-semibold text-slate-600 mb-1">{label}</span>}
       <select {...props} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
         {children}
       </select>
@@ -215,7 +215,7 @@ function Table({ head, children, empty }) {
     <div className="overflow-x-auto -mx-4 px-4">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+          <tr className="text-left text-[12px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             {head.map((h, i) => <th key={i} className={`py-2 pr-3 font-semibold whitespace-nowrap ${h && h.right ? 'text-right' : ''}`}>{h && h.label !== undefined ? h.label : h}</th>)}
           </tr>
         </thead>
@@ -242,12 +242,7 @@ async function post(url, body, toast, okMsg) {
 // ---------------------------------------------------------------------------
 // Order stage tracker (what customers see)
 // ---------------------------------------------------------------------------
-const STAGE_LABELS = {
-  pending: 'Awaiting Approval', approved: 'Approved', cutting: 'Paper Cutting', printing: 'Printing', punching: 'Punching',
-  handwork: 'Handwork', ready_dispatch: 'Ready to Dispatch', dispatched: 'Dispatched', delivered: 'Delivered',
-  rejected: 'Rejected', cancelled: 'Cancelled'
-};
-const STAGE_FROM_STATUS = { placed: 'pending', pending: 'pending', approved: 'approved', confirmed: 'approved', in_production: 'cutting', ready_dispatch: 'ready_dispatch', shipped: 'dispatched', delivered: 'delivered', rejected: 'rejected', cancelled: 'cancelled' };
+const STAGE_LABELS = window.uBMS.STAGE_LABELS; // js/data.js
 
 function needsHandwork(item) {
   const yes = (v) => v && !/^\s*(none|no|-|n\/a)\s*$/i.test(String(v));
@@ -255,7 +250,7 @@ function needsHandwork(item) {
 }
 
 function orderProgress(order) {
-  const stage = order.stage || STAGE_FROM_STATUS[order.status] || 'pending';
+  const stage = window.uBMS.orderStage(order);
   const hw = (order.items || []).some(needsHandwork);
   const keys = ['pending', 'approved', 'cutting', 'printing', 'punching', ...(hw ? ['handwork'] : []), 'ready_dispatch', 'dispatched', 'delivered'];
   const at = keys.indexOf(stage);
@@ -268,8 +263,7 @@ function OrderTracker({ order, compact }) {
   if (compact) {
     return (
       <div className="w-full min-w-[120px]" title={`Now: ${p.label}`}>
-        <div className="text-[10px] font-bold text-slate-800 text-center">{p.label}</div>
-        <div className="flex gap-0.5 mt-1" aria-hidden="true">
+        <div className="flex gap-0.5" aria-hidden="true">
           {p.keys.map((k, i) => (
             <span key={k} className={`h-1.5 flex-1 rounded-full ${i < p.at ? 'bg-emerald-500' : i === p.at ? 'bg-slate-900' : 'bg-slate-200'}`} />
           ))}
@@ -282,8 +276,8 @@ function OrderTracker({ order, compact }) {
     <ol className="flex flex-wrap items-center gap-y-2">
       {p.keys.map((k, i) => (
         <li key={k} className="flex items-center">
-          <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold ${i < p.at ? 'text-emerald-700' : i === p.at ? 'bg-slate-900 text-white' : 'text-slate-400'}`}>
-            <span className={`w-4 h-4 rounded-full text-[9px] flex items-center justify-center ${i < p.at ? 'bg-emerald-100' : i === p.at ? 'bg-white text-slate-900' : 'bg-slate-100'}`}>{i < p.at ? '✓' : i + 1}</span>
+          <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[12px] font-semibold ${i < p.at ? 'text-emerald-700' : i === p.at ? 'bg-slate-900 text-white' : 'text-slate-400'}`}>
+            <span className={`w-4 h-4 rounded-full text-[12px] flex items-center justify-center ${i < p.at ? 'bg-emerald-100' : i === p.at ? 'bg-white text-slate-900' : 'bg-slate-100'}`}>{i < p.at ? '✓' : i + 1}</span>
             {STAGE_LABELS[k]}
           </span>
           {i < p.keys.length - 1 && <span className="text-slate-300 mx-0.5">›</span>}
@@ -307,12 +301,12 @@ function OrderPipeline({ orders }) {
         {cols.map(k => (
           <div key={k} className="bg-slate-50 border border-slate-200 rounded-2xl p-2 min-h-[120px]">
             <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[11px] font-bold text-slate-700">{STAGE_LABELS[k]}</span>
+              <span className="text-[12px] font-bold text-slate-700">{STAGE_LABELS[k]}</span>
               <Badge>{by(k).length}</Badge>
             </div>
             <div className="space-y-2">
               {by(k).map(o => (
-                <div key={o.id} className="bg-white border border-slate-200 rounded-xl p-2 text-[11px]">
+                <div key={o.id} className="bg-white border border-slate-200 rounded-xl p-2 text-[12px]">
                   <div className="font-bold text-slate-900">{o.customerOrderId || o.id}</div>
                   <div className="text-slate-500 truncate">{o.customerCompany}</div>
                   <div className="text-slate-500">{(o.items || []).length} item(s) • {num((o.items || []).reduce((a, i) => a + (Number(i.quantity) || 0), 0))} pcs</div>
@@ -357,7 +351,7 @@ function ModuleRouter(props) {
 
 Object.assign(window.uBMS, {
   ui: { inr, num, fmtDate, fmtTime, fmtDateTime, localInput, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post },
-  OrderTracker, orderProgress, isModuleTab, ModuleRouter, STAGE_LABELS
+  OrderTracker, orderProgress, isModuleTab, ModuleRouter
 });
 
 })();

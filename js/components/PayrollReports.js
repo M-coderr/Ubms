@@ -236,7 +236,7 @@ window.uBMS = window.uBMS || {};
               </tr>
             ))}
           </Table>
-          <p className="text-[11px] text-slate-500 mt-2">Click a loan to see every EMI. EMIs are cut from salary when a payroll month is paid (never more than the pay-rule limit).</p>
+          <p className="text-[12px] text-slate-500 mt-2">Click a loan to see every EMI. EMIs are cut from salary when a payroll month is paid (never more than the pay-rule limit).</p>
         </Card>
         <Card title="Salary advances" className="mt-4"><ReportTable head={aHead} rows={aRows} empty="No advances." /></Card>
         {openLoan && (
@@ -267,7 +267,7 @@ window.uBMS = window.uBMS || {};
         />
         <Card>
           <div className="overflow-x-auto">
-            <table className="text-[11px] border-collapse">
+            <table className="text-[12px] border-collapse">
               <thead><tr>
                 <th className="sticky left-0 bg-white text-left pr-3 py-1">Employee</th>
                 {data.lines[0] && data.lines[0].days.map(d => <th key={d.date} className={`px-1 py-1 text-center font-semibold ${d.weeklyOff || d.holiday ? 'text-slate-400' : 'text-slate-600'}`}>{Number(d.date.slice(8))}<div className="font-normal">{WEEKDAY[d.weekday][0]}</div></th>)}
@@ -285,7 +285,7 @@ window.uBMS = window.uBMS || {};
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch (fix in Monthly Payroll) • SW weekly off not paid (sandwich rule)</p>
+          <p className="text-[12px] text-slate-500 mt-2">P present • ½ half day • A absent • WO weekly off • H holiday • L paid leave • LWP leave without pay • M missed OUT punch (fix in Monthly Payroll) • SW weekly off not paid (sandwich rule)</p>
         </Card>
       </div>
     );
@@ -350,7 +350,7 @@ window.uBMS = window.uBMS || {};
         {bar}
         <Card title={`${label} by month`}>
           <ReportTable head={tableHead} rows={tableRows} empty="No payroll in this period." />
-          <p className="text-[11px] text-slate-500 mt-2">Months not yet approved are worked out from current attendance and may still change.</p>
+          <p className="text-[12px] text-slate-500 mt-2">Months not yet approved are worked out from current attendance and may still change.</p>
         </Card>
       </div>
     );

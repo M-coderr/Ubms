@@ -556,7 +556,7 @@ function AttendancePayrollSection({
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Name</th>
                     <th className="py-3 px-4 font-semibold">Shift</th>
@@ -588,12 +588,12 @@ function AttendancePayrollSection({
                       <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="font-bold text-slate-900">{att.name}</div>
-                          <div className="text-[11px] text-slate-500">{att.role}</div>
+                          <div className="text-[12px] text-slate-500">{att.role}</div>
                         </td>
 
                         <td className="py-3.5 px-4">
                           <div className="font-medium text-slate-900">{att.shiftName}</div>
-                          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                          <span className={`text-[12px] font-bold px-1.5 py-0.2 rounded ${
                             (att.employeeType || '').includes('Operator') ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'
                           }`}>
                             {att.employeeType || 'Office Staff'}
@@ -605,7 +605,7 @@ function AttendancePayrollSection({
                           {multi ? (
                             <div className="pt-1">
                               {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{ptime(pr.in)}</div>)}
-                              {pairs.length > 2 && <button type="button" onClick={() => setOpenPunches(o => ({ ...o, [att.staffId]: !o[att.staffId] }))} className="mt-0.5 text-[10px] font-semibold text-indigo-700 hover:underline">{openPunches[att.staffId] ? 'Show less ▴' : `+${pairs.length - 2} more ▾`}</button>}
+                              {pairs.length > 2 && <button type="button" onClick={() => setOpenPunches(o => ({ ...o, [att.staffId]: !o[att.staffId] }))} className="mt-0.5 text-[12px] font-semibold text-indigo-700 hover:underline">{openPunches[att.staffId] ? 'Show less ▴' : `+${pairs.length - 2} more ▾`}</button>}
                             </div>
                           ) : isEditingIn ? (
                             <div className="flex items-center space-x-1.5 animate-fade-in">
@@ -648,7 +648,7 @@ function AttendancePayrollSection({
                               title="Click to edit Check-In time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkIn || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -658,7 +658,7 @@ function AttendancePayrollSection({
                           {multi ? (
                             <div className="pt-1">
                               {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{pr.out ? ptime(pr.out) : (att.date || selectedDate) === todayStr ? <span className="text-amber-700 font-sans text-xs">inside now</span> : <span className="text-rose-700 font-sans text-xs">no OUT</span>}</div>)}
-                              {att.outsideMinutes ? <div className="text-[10px] text-rose-700 mt-0.5">{Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</div> : null}
+                              {att.outsideMinutes ? <div className="text-[12px] text-rose-700 mt-0.5">{Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</div> : null}
                             </div>
                           ) : isEditingOut ? (
                             <div className="flex items-center space-x-1.5 animate-fade-in">
@@ -701,7 +701,7 @@ function AttendancePayrollSection({
                               title="Click to edit Check-Out time"
                             >
                               <span className="font-mono font-bold text-slate-800">{att.checkOut || '--:--'}</span>
-                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
+                              <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
@@ -716,7 +716,7 @@ function AttendancePayrollSection({
 
                         <td className="py-3.5 px-4">
                           <div className="flex items-center space-x-1.5">
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                            <span className={`text-[12px] px-2 py-0.5 rounded-full font-semibold ${
                               (att.punchMethod || '').includes('Face')
                                 ? 'bg-purple-50 text-purple-700 border border-purple-200'
                                 : 'bg-blue-50 text-blue-700 border border-blue-200'
@@ -727,7 +727,7 @@ function AttendancePayrollSection({
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
+                          <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
                             att.status === 'Present' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             att.status === 'Late' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                             att.status === 'Half-Day' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
@@ -740,19 +740,19 @@ function AttendancePayrollSection({
                         <td className="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                           <button
                             onClick={() => handleToggleAttendanceStatus(att.staffId, 'Present')}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer"
+                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
                             Present
                           </button>
                           <button
                             onClick={() => handleToggleAttendanceStatus(att.staffId, 'Late')}
-                            className="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer"
+                            className="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
                             Late
                           </button>
                           <button
                             onClick={() => handleToggleAttendanceStatus(att.staffId, 'Leave')}
-                            className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer"
+                            className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
                             Leave
                           </button>
@@ -849,11 +849,11 @@ function AttendancePayrollSection({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{shift.name}</h3>
-                      {shift.category && <p className="text-[11px] text-slate-500">{shift.category}</p>}
+                      {shift.category && <p className="text-[12px] text-slate-500">{shift.category}</p>}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-sm font-semibold text-slate-900 tabular-nums">{shift.startTime} &ndash; {shift.endTime}</div>
-                      <div className="text-[11px] text-slate-500">{shift.standardHours} h of work</div>
+                      <div className="text-[12px] text-slate-500">{shift.standardHours} h of work</div>
                     </div>
                   </div>
                   {shift.description && <p className="text-xs text-slate-600 mt-2">{shift.description}</p>}
@@ -986,7 +986,7 @@ function AttendancePayrollSection({
 
             <div className="overflow-x-auto mt-4">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
+                <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Name</th>
                     <th className="py-3 px-4 font-semibold">Given on</th>
@@ -1010,7 +1010,7 @@ function AttendancePayrollSection({
                       <tr key={loan.loanId} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="font-semibold text-slate-900">{loan.staffName}</div>
-                          <div className="text-[11px] text-slate-500">{loan.role}</div>
+                          <div className="text-[12px] text-slate-500">{loan.role}</div>
                         </td>
                         <td className="py-3.5 px-4 text-slate-600">{formatDate ? formatDate(loan.disbursedDate) : loan.disbursedDate}</td>
                         <td className="py-3.5 px-4 text-slate-600">{loan.reason}</td>
@@ -1018,7 +1018,7 @@ function AttendancePayrollSection({
                         <td className="py-3.5 px-4 text-right tabular-nums text-slate-900">{formatCurrency(loan.monthlyEmi)}</td>
                         <td className="py-3.5 px-4 text-right tabular-nums text-emerald-700">
                           {formatCurrency(loan.totalRepaid)}
-                          <span className="block text-[10px] text-slate-500">{percentRepaid}%</span>
+                          <span className="block text-[12px] text-slate-500">{percentRepaid}%</span>
                         </td>
                         <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-slate-900">
                           {formatCurrency(loan.remainingBalance)}
@@ -1027,7 +1027,7 @@ function AttendancePayrollSection({
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                          <span className={`text-[12px] px-2 py-0.5 rounded-full font-semibold ${
                             loan.status === 'Active' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           }`}>
                             {loan.status === 'Active' ? 'running' : 'closed'}
@@ -1038,7 +1038,7 @@ function AttendancePayrollSection({
                             <button
                               type="button"
                               onClick={() => setCollectingLoanEmi(loan)}
-                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer"
+                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg text-[12px] font-bold cursor-pointer"
                             >
                               Record repayment
                             </button>
@@ -1046,7 +1046,7 @@ function AttendancePayrollSection({
                           <button
                             type="button"
                             onClick={() => setViewingLoanLedger(loan)}
-                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-[10px] font-medium cursor-pointer"
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-[12px] font-medium cursor-pointer"
                           >
                             History
                           </button>
@@ -1130,7 +1130,7 @@ function AttendancePayrollSection({
                   <div>
                     <span className="text-slate-500 block">Employee:</span>
                     <strong className="text-slate-900 text-sm">{collectingLoanEmi.staffName}</strong>
-                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">Remaining Balance: {formatCurrency(collectingLoanEmi.remainingBalance)}</div>
+                    <div className="text-[12px] text-slate-400 font-mono mt-0.5">Remaining Balance: {formatCurrency(collectingLoanEmi.remainingBalance)}</div>
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Repayment Amount (₹)</label>
@@ -1171,29 +1171,29 @@ function AttendancePayrollSection({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div>
                     <h3 className="font-bold text-slate-900 text-base">Loan history</h3>
-                    <span className="text-[11px] text-slate-500">{viewingLoanLedger.loanId} &bull; {viewingLoanLedger.staffName}</span>
+                    <span className="text-[12px] text-slate-500">{viewingLoanLedger.loanId} &bull; {viewingLoanLedger.staffName}</span>
                   </div>
                   <button onClick={() => setViewingLoanLedger(null)} className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer" aria-label="Close">&times;</button>
                 </div>
                 <div className="mt-4 space-y-3">
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-center font-mono text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 block font-sans">Principal</span>
+                      <span className="text-[12px] text-slate-400 block font-sans">Principal</span>
                       <strong className="text-slate-900">{formatCurrency(viewingLoanLedger.principalAmount)}</strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block font-sans">Repaid</span>
+                      <span className="text-[12px] text-slate-400 block font-sans">Repaid</span>
                       <strong className="text-emerald-700">{formatCurrency(viewingLoanLedger.totalRepaid)}</strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block font-sans">Balance</span>
+                      <span className="text-[12px] text-slate-400 block font-sans">Balance</span>
                       <strong className="text-amber-800">{formatCurrency(viewingLoanLedger.remainingBalance)}</strong>
                     </div>
                   </div>
 
                   <div className="max-h-60 overflow-y-auto">
                     <table className="w-full text-left text-xs text-slate-700">
-                      <thead className="text-[10px] uppercase tracking-wider text-slate-500 bg-slate-50">
+                      <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50">
                         <tr>
                           <th className="py-2 px-3">#</th>
                           <th className="py-2 px-3">Date</th>

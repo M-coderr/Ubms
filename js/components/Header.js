@@ -35,7 +35,7 @@ function Header({
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-lg tracking-tight text-stone-900">uBMS</span>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white text-stone-600 font-semibold border border-stone-200/80 hidden sm:inline">
+                <span className="text-[12px] px-2.5 py-0.5 rounded-full bg-white text-stone-600 font-semibold border border-stone-200/80 hidden sm:inline">
                   {currentPortal === 'customer' ? 'Customer Portal' : 'Business Suite'}
                 </span>
               </div>
@@ -49,21 +49,21 @@ function Header({
                 className="flex items-center space-x-2.5 bg-white hover:border-stone-400 pl-1 pr-3 py-1 rounded-full border border-stone-200/80 transition-all text-left shadow-xs"
                 aria-expanded={showMenu}
               >
-                <div className="w-8 h-8 rounded-full bg-stone-900 text-white flex items-center justify-center text-[11px] font-bold">
+                <div className="w-8 h-8 rounded-full bg-stone-900 text-white flex items-center justify-center text-[12px] font-bold">
                   {activePersona.avatar}
                 </div>
                 <div className="hidden lg:block text-xs leading-tight">
                   <div className="font-semibold text-stone-900">{me.name}</div>
-                  <div className="text-[10px] text-stone-500 font-normal">{me.roleLabel}</div>
+                  <div className="text-[12px] text-stone-500 font-normal">{me.roleLabel}</div>
                 </div>
-                <span className="text-stone-400 text-[10px]" aria-hidden="true">▾</span>
+                <span className="text-stone-400 text-[12px]" aria-hidden="true">▾</span>
               </button>
 
               {showMenu && (
                 <div className="absolute right-0 mt-2 w-64 bg-white border border-stone-200/90 rounded-3xl shadow-2xl py-2 z-50 animate-fade-in text-stone-800">
                   <div className="px-3.5 py-2 border-b border-slate-100">
                     <p className="text-xs font-bold text-slate-900">{me.name}</p>
-                    <p className="text-[11px] text-slate-500">{me.roleLabel} &bull; {me.username}</p>
+                    <p className="text-[12px] text-slate-500">{me.roleLabel} &bull; {me.username}</p>
                   </div>
                   <button onClick={() => { setShowMenu(false); onChangePassword(); }} className="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-50">Change password</button>
                   {currentPortal !== 'customer' && (
@@ -81,7 +81,7 @@ function Header({
           <nav className="md:hidden pb-3 max-h-[70vh] overflow-y-auto">
             {groups.map(g => (
               <div key={g.id} className="py-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">{g.label}</div>
+                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400 px-1">{g.label}</div>
                 <div className="flex flex-wrap gap-1.5 mt-1">
                   {g.tabs.map(t => (
                     <button

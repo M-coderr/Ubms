@@ -13,7 +13,7 @@ function App() {
   const [authChecked, setAuthChecked] = React.useState(false);
   const [changingPassword, setChangingPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
-  const [customerTab, setCustomerTab] = React.useState('dashboard');
+  const [customerTab, setCustomerTabRaw] = React.useState('dashboard');
   const [adminTab, setAdminTabRaw] = React.useState('dashboard');
   const [orders, setOrders] = React.useState([]);
   const [users, setUsers] = React.useState({ team: [], customers: [] });
@@ -61,12 +61,46 @@ function App() {
     };
   }, [me, isCustomer]);
 
-  const setAdminTab = (tab) => {
-    if (window.uBMS.canSeeTab && !window.uBMS.canSeeTab(tab) && tab !== 'profile') {
-      tab = window.uBMS.firstAllowedTab();
-    }
-    setAdminTabRaw(tab);
+  // The open screen is kept in the address (#all_orders), so Refresh stays on
+  // it and the browser's (and Android's) Back button goes to the screen before.
+  const tabFromAddress = () => decodeURIComponent(location.hash.replace(/^#/, ''));
+  const allowedAdminTab = (tab) => (
+    window.uBMS.canSeeTab(tab) || tab === 'profile' ? tab : window.uBMS.firstAllowedTab()
+  );
+  const allowedCustomerTab = (tab) => (
+    tab === 'profile' || window.uBMS.CUSTOMER_NAV_GROUPS.some(g => g.tabs.some(t => t.key === tab)) ? tab : 'dashboard'
+  );
+  const openTab = (tab, isCust) => {
+    const next = isCust ? allowedCustomerTab(tab) : allowedAdminTab(tab);
+    (isCust ? setCustomerTabRaw : setAdminTabRaw)(next);
+    return next;
   };
+  const goTo = (tab, isCust) => {
+    const next = openTab(tab, isCust);
+    if (tabFromAddress() !== next) {
+      history.pushState(null, '', `#${next}`);
+      window.scrollTo(0, 0);
+    }
+  };
+  const setAdminTab = (tab) => goTo(tab, false);
+  const setCustomerTab = (tab) => goTo(tab, true);
+
+  const shownTab = isCustomer ? customerTab : adminTab;
+  React.useEffect(() => {
+    if (!me || me.mustChange) return;
+    const onBack = () => {
+      // a window (order review, payment ...) is open: stay, so nothing typed is lost
+      const open = [...document.querySelectorAll('#root .fixed.inset-0')].some(el => el.getClientRects().length);
+      if (open) {
+        history.pushState(null, '', `#${shownTab}`);
+        showToast('Close the open window first, then go back.');
+        return;
+      }
+      openTab(tabFromAddress() || 'dashboard', isCustomer);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [me, isCustomer, shownTab]);
 
   const showToast = (message, type = 'info') => {
     const id = Date.now() + Math.random();
@@ -149,8 +183,10 @@ function App() {
     window.uBMS.api('GET', '/api/settings').then(s => { window.uBMS.companyName = s.company && s.company.name; }).catch(() => {});
     if (me.kind !== 'customer') {
       window.uBMS.applyNavPermissions(me.permissions);
-      setAdminTabRaw(window.uBMS.canSeeTab('dashboard') ? 'dashboard' : window.uBMS.firstAllowedTab());
     }
+    // after a refresh: the screen in the address, if this person may open it
+    const first = openTab(tabFromAddress() || 'dashboard', me.kind === 'customer');
+    history.replaceState(null, '', `#${first}`);
     loadAll(false);
   }, [me && me.accountId, me && me.mustChange]);
 
@@ -175,6 +211,7 @@ function App() {
   const handleSignOut = async () => {
     try { await window.uBMS.api('POST', '/api/auth/logout', {}); } catch (e) {}
     setMe(null);
+    history.replaceState(null, '', location.pathname); // the next person starts on their own first screen
     if (window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
     setOrders([]); setInvoices([]); setPayments([]); setProduction([]); setPayroll({ staffSummary: [], dailyAttendance: [] });
     setUsers({ team: [], customers: [] }); setMessages([]); setEstimates([]);
@@ -199,7 +236,7 @@ function App() {
     ordersRef.current = updated;
     setOrders(updated);
     window.uBMS.DataService.saveOrders(updated);
-    showToast(`Order ${updatedOrder.customerOrderId || updatedOrder.id} updated (${String(updatedOrder.status || '').replace(/_/g, ' ')})`, 'success');
+    showToast(`Order ${updatedOrder.customerOrderId || updatedOrder.id} updated (${window.uBMS.orderStageLabel(updatedOrder)})`, 'success');
   };
   const handleSaveEstimate = (newOrUpdatedEst) => {
     const exists = estimates.find(e => e.id === newOrUpdatedEst.id);
@@ -482,9 +519,9 @@ function App() {
           </div>
           <div className="flex items-center space-x-2 bg-white border border-stone-200/80 pl-2 pr-3 py-1 rounded-full shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            <span className="font-mono font-semibold text-[11px] text-stone-800">v{(ver && ver.running) || '…'}</span>
+            <span className="font-mono font-semibold text-[12px] text-stone-800">v{(ver && ver.running) || '…'}</span>
             <span className="text-stone-400" aria-hidden="true">&bull;</span>
-            <span className="text-[11px]">Signed in as {me.name} ({me.roleLabel})</span>
+            <span className="text-[12px]">Signed in as {me.name} ({me.roleLabel})</span>
           </div>
         </div>
       </footer>
