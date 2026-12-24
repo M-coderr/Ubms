@@ -167,9 +167,12 @@ function tagLimitFor(item) {
 }
 
 // The artwork of an order item (or of one pc of it), wherever the order keeps it.
+// Placeholder pictures (placehold.co) are not artwork and are skipped.
+const realImage = (v) => (v && !/^https?:\/\/placehold\.co\//i.test(String(v)) ? v : null);
 function itemImage(order, item, pcIndex) {
   const card = item && item.isMultiCard && Array.isArray(item.cards) && pcIndex !== undefined ? item.cards[pcIndex] : null;
-  return (card && (card.image || card.artwork)) || (item && (item.image || item.artwork)) || (order && order.artwork) || null;
+  return realImage(card && card.image) || realImage(card && card.artwork) || realImage(item && item.image)
+    || realImage(item && item.artwork) || realImage(order && order.artwork) || null;
 }
 
 function itemNeedsHandwork(item) {

@@ -64,7 +64,7 @@ function InvoiceModal({ order, onClose }) {
                 </div>
               )}
               <div className="text-xs text-slate-500 mt-1">Date: {formatDate(order.issueDate || order.createdAt)}</div>
-              <div className="text-xs text-slate-500">Due: {formatDate(order.dueDate || order.expectedDelivery)}</div>
+              {(order.dueDate || order.expectedDelivery) && <div className="text-xs text-slate-500">Due: {formatDate(order.dueDate || order.expectedDelivery)}</div>}
             </div>
           </div>
 

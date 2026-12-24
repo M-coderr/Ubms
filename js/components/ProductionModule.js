@@ -468,16 +468,16 @@ window.uBMS = window.uBMS || {};
     const pages = [];
     for (let i = 0; i < pcs.length; i += 3) pages.push(pcs.slice(i, i + 3));
     const top = `<header>
-        <div class="h1">${esc(it.name)}${first.priority === 'urgent' ? ' <span class="urgent">URGENT</span>' : ''}</div>
+        <div class="h1">${esc(it.name)}${first.priority === 'urgent' || o.priority === 'urgent' ? ' <span class="urgent">URGENT</span>' : ''}</div>
         <div class="facts">
           <div><small>Tag qty</small><b>${num(first.orderQty)}</b><i>+${num(first.wastageQty)} wastage</i></div>
           <div><small>Pcs</small><b>${pcs.length}</b><i>${fin || 'No dori / plastic'}</i></div>
           <div><small>Order date</small><b>${esc(d(o.createdAt))}</b></div>
-          <div><small>Delivery by</small><b>${esc(d(o.expectedDelivery)) || '—'}</b></div>
+          <div><small>Type</small><b>${esc(it.orderType || o.orderType || 'New')}</b></div>
         </div>
         <div class="job">${esc(f.jobNumber)}</div>
       </header>
-      ${first.note || o.customerNotes ? `<div class="note"><b>Note:</b> ${esc([first.note, o.customerNotes].filter(Boolean).join(' · '))}</div>` : ''}`;
+      ${[first.note, o.productionNotes, o.customerNotes].some(Boolean) ? `<div class="note"><b>Note:</b> ${esc([...new Set([first.note, o.productionNotes, o.customerNotes].filter(Boolean))].join(' · '))}</div>` : ''}`;
     const bottom = `<div class="after">
         <div class="box"><small>Handwork${fin ? ` · ${fin}` : ''}</small>${it.needsHandwork ? `Karigar ${hw && hw.karigarName ? `<b>${esc(hw.karigarName)}</b>` : line} &nbsp; Tags made ${hw && hw.completedQty ? `<b>${num(hw.completedQty)}</b>` : line}` : 'Not needed'}</div>
         <div class="box"><small>Packing</small>Boxes ${ds && ds.packages ? `<b>${esc(ds.packages)}</b>` : line} &nbsp; By ${line}</div>

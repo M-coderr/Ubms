@@ -55,6 +55,7 @@ function board(ctx) {
   const orderCache = {};
   const jobs = allJobs.map(raw => {
     const j = { ...withPrintForm(raw, allJobs) };
+    j.image = wf.itemImage(null, { image: j.image });
     if (!j.image && j.orderId) {
       const o = orderCache[j.orderId] || (orderCache[j.orderId] = db.get('orders', j.orderId) || {});
       const it = (o.items || [])[j.itemIndex];

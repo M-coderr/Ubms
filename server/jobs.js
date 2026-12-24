@@ -68,7 +68,10 @@ function printFormDefaults(job, all) {
     && String(j.createdAt || j.date || '') < String(job.createdAt || job.date || '9999'));
   const size = normSize(job.size);
   return {
-    dieStatus: size && earlier.some(j => normSize(j.size) === size) ? 'repeat' : 'new',
+    // no size on the order: the die is known only from the same item's pc
+    dieStatus: size
+      ? (earlier.some(j => normSize(j.size) === size) ? 'repeat' : 'new')
+      : (job.itemCode && earlier.some(j => j.itemCode === job.itemCode && (j.pcNo || 1) === (job.pcNo || 1)) ? 'repeat' : 'new'),
     butterStatus: job.itemCode && earlier.some(j => j.itemCode === job.itemCode && (j.pcNo || 1) === (job.pcNo || 1)) ? 'repeat' : 'new',
     colourNames: '',
   };
@@ -114,15 +117,16 @@ function orderForm(jobNumber) {
   const first = pcs[0];
   const order = db.get('orders', first.orderId) || {};
   const item = (order.items || [])[first.itemIndex] || {};
-  for (const j of pcs) if (!j.image) j.image = wf.itemImage(order, item, (j.pcNo || 1) - 1);
+  for (const j of pcs) j.image = wf.itemImage(order, item, (j.pcNo || 1) - 1) || wf.itemImage(null, { image: j.image });
   const hw = db.get('handwork', `HW-${first.orderId}-${first.itemIndex + 1}`);
   const dsp = item.dispatchId ? db.get('dispatches', item.dispatchId) : null;
   const inv = db.find('invoices', i => i.sourceOrderId === first.orderId && Number(i.sourceItemIndex) === first.itemIndex && i.status !== 'cancelled')[0] || null;
   const step = (j, s, field) => (j[s] && j[s].status === 'completed' ? { done: true, sheets: j[s][field] ?? null, waste: j[s].wasteSheets ?? null, at: j[s].completedTime || j[s].completedAt || null, by: j[s].operatorName || null } : { done: false, running: !!(j[s] && j[s].running) });
   return {
     jobNumber,
-    order: { id: order.id, customerOrderId: order.customerOrderId, orderType: order.orderType || null, createdAt: order.createdAt || null, expectedDelivery: order.expectedDelivery || null, customerNotes: order.customerNotes || '' },
-    item: { name: item.name || first.itemName, itemCode: item.itemCode || first.itemCode, brandName: item.brandName || null, type: item.type || null, image: wf.itemImage(order, item) || first.image || null, dori: item.dori || null, plastic: item.plastic || null, needsHandwork: wf.itemNeedsHandwork(item) },
+    order: { id: order.id, customerOrderId: order.customerOrderId, orderType: order.orderType || null, createdAt: order.createdAt || null, priority: order.priority || null,
+      customerNotes: order.customerNotes || '', productionNotes: (order.internalNotes || []).map(n => n && n.text).filter(Boolean).join(' · ') },
+    item: { orderType: item.orderType || null, name: item.name || first.itemName, itemCode: item.itemCode || first.itemCode, brandName: item.brandName || null, type: item.type || null, image: wf.itemImage(order, item) || null, dori: item.dori || null, plastic: item.plastic || null, needsHandwork: wf.itemNeedsHandwork(item) },
     pcs: pcs.map(j => ({ ...j, cut: step(j, 'cutting', 'goodSheetsCut'), printed: step(j, 'printing', 'goodSheetsPrinted'), punched: step(j, 'punching', 'goodSheetsPunched') })),
     handwork: hw ? { karigarName: hw.karigarName, completedQty: hw.completedQty || 0, status: hw.status } : null,
     dispatch: dsp ? { id: dsp.id, date: dsp.date, qty: (dsp.items || []).find(l => l.itemIndex === first.itemIndex)?.qty ?? null, packages: dsp.packages, carrier: dsp.carrier } : null,

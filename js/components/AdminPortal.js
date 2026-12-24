@@ -825,7 +825,10 @@ function AdminPortal({
     setAdminCustomerInputFocused(false);
   };
 
-  const [adminOrderType, setAdminOrderType] = React.useState('New Order'); // 'New Order' or 'Repeat Order'
+  const [adminOrderType, setAdminOrderType] = React.useState('New Order'); // mode for the item being entered: 'New Order' or 'Repeat Order'
+  const [adminPriority, setAdminPriority] = React.useState('normal'); // 'normal' | 'urgent'
+  // pc names, the same everywhere
+  const adminPcTitles = (n) => (n >= 3 ? ['1st Pc (Base Pc)', '2nd Pc (Middle Pc)', '3rd Pc (Upper Pc)'] : ['1st Pc (Base Pc)', '2nd Pc (Upper Pc)']);
   const [adminBrandName, setAdminBrandName] = React.useState(selectedCust?.company || '');
   const [adminBrandInputFocused, setAdminBrandInputFocused] = React.useState(false);
   const [adminItemCode, setAdminItemCode] = React.useState('');
@@ -850,9 +853,9 @@ function AdminPortal({
   const [adminPuOrigin, setAdminPuOrigin] = React.useState('Indian'); // 'Indian' or 'Imported'
   const [adminPuThickness, setAdminPuThickness] = React.useState('1.8'); // '1.2', '1.8', '2.2'
 
-  // Commercials & Trims
+  // Quantity & trims (the rate is entered by whoever approves the order)
   const [adminQty, setAdminQty] = React.useState(0);
-  const [adminRate, setAdminRate] = React.useState(0);
+  const [adminLastRate, setAdminLastRate] = React.useState(0); // repeat item: rate used last time, a hint for approval
   const [adminOrderImage, setAdminOrderImage] = React.useState('');
   const [adminDoriOption, setAdminDoriOption] = React.useState('reg'); // 'none', 'reg', 'custom'
   const [adminDoriCustom, setAdminDoriCustom] = React.useState('');
@@ -867,7 +870,6 @@ function AdminPortal({
 
   // Batch items & notes
   const [adminOrderItems, setAdminOrderItems] = React.useState([]);
-  const [adminOrderDiscount, setAdminOrderDiscount] = React.useState(0);
   const [adminOrderNotes, setAdminOrderNotes] = React.useState('');
   const [adminStepValidationErrors, setAdminStepValidationErrors] = React.useState({});
   const [adminIsSubmitting, setAdminIsSubmitting] = React.useState(false);
@@ -885,21 +887,27 @@ function AdminPortal({
   const [reviewPlasticRate, setReviewPlasticRate] = React.useState(0.10);
   const [reviewBaseRate, setReviewBaseRate] = React.useState(0);
   const [reviewItemQty, setReviewItemQty] = React.useState(1000);
+  // one row per item: { qty, rate, doriRate, plasticRate } + order discount
+  const [reviewRows, setReviewRows] = React.useState([]);
+  const [reviewDiscount, setReviewDiscount] = React.useState(0);
+
+  // Party the lists below are for: none while the typed party is not a saved one
+  const partyCust = adminPartyMismatch ? null : selectedCust;
 
   // Collect all saved brands for selected customer
   const adminCustomerSavedBrands = React.useMemo(() => {
     const brandSet = new Set();
-    if (selectedCust?.brands && Array.isArray(selectedCust.brands)) {
-      selectedCust.brands.forEach(b => {
+    if (partyCust?.brands && Array.isArray(partyCust.brands)) {
+      partyCust.brands.forEach(b => {
         if (b && typeof b === 'string' && b.trim()) brandSet.add(b.trim());
       });
     }
-    if (selectedCust?.company && typeof selectedCust.company === 'string' && selectedCust.company.trim()) {
-      brandSet.add(selectedCust.company.trim());
+    if (partyCust?.company && typeof partyCust.company === 'string' && partyCust.company.trim()) {
+      brandSet.add(partyCust.company.trim());
     }
     (orders || []).forEach(o => {
-      const isThisCust = o.customerId === selectedCust?.id || 
-                         (o.customerCompany && selectedCust?.company && o.customerCompany === selectedCust.company);
+      const isThisCust = o.customerId === partyCust?.id || 
+                         (o.customerCompany && partyCust?.company && o.customerCompany === partyCust.company);
       if (isThisCust && Array.isArray(o.items)) {
         o.items.forEach(item => {
           if (item.brandName && typeof item.brandName === 'string' && item.brandName.trim()) {
@@ -909,7 +917,7 @@ function AdminPortal({
       }
     });
     return Array.from(brandSet).sort();
-  }, [selectedCust, orders]);
+  }, [partyCust, orders]);
 
   // Filtered brand suggestions for selected customer
   const adminFilteredBrandSuggestions = React.useMemo(() => {
@@ -924,8 +932,8 @@ function AdminPortal({
     const list = [];
     const seen = new Set();
     (orders || []).forEach(o => {
-      const isThisCust = o.customerId === selectedCust?.id || 
-                         (o.customerCompany && selectedCust?.company && o.customerCompany === selectedCust.company);
+      const isThisCust = o.customerId === partyCust?.id || 
+                         (o.customerCompany && partyCust?.company && o.customerCompany === partyCust.company);
       if (isThisCust && Array.isArray(o.items)) {
         o.items.forEach(item => {
           const code = item.itemCode || item.name || item.id;
@@ -941,7 +949,7 @@ function AdminPortal({
       }
     });
     return list;
-  }, [orders, selectedCust]);
+  }, [orders, partyCust]);
 
   // Filtered list of past items based on admin search query
   const adminFilteredRepeatItems = React.useMemo(() => {
@@ -985,7 +993,8 @@ function AdminPortal({
         setAdminPuOrigin('Imported');
       }
       if (found.image) setAdminOrderImage(found.image);
-      if (found.unitPrice) setAdminRate(found.unitPrice);
+      setAdminLastRate(Number(found.unitPrice) || 0);
+      setAdminSingleCardDimension(found.dimension || (!found.isMultiCard && found.cards && found.cards[0] ? found.cards[0].dimension : '') || '');
       if (found.quantity) setAdminQty(found.quantity);
       if (found.dori) {
         if (found.dori === 'None') {
@@ -1015,7 +1024,7 @@ function AdminPortal({
         setAdminIsMultiCard(true);
         setAdminTagCards(found.cards.map((c, i) => ({
           id: i + 1,
-          title: c.title || (i === 0 ? 'Tag 1 (Base Tag)' : i === 1 ? 'Tag 2 (Upper Tag)' : 'Tag 3 (Overlay Tag)'),
+          title: c.title || adminPcTitles(found.cards.length)[i] || `Pc ${i + 1}`,
           catalogId: c.catalogId || availableCatalogs[0]?.id,
           dimension: c.dimension || ''
         })));
@@ -1041,9 +1050,6 @@ function AdminPortal({
     const typeObj = availableTypes.find(t => t.name === newType);
     if (typeObj) {
       setAdminSelectedMaterial(typeObj.materials[0] || '');
-      if (typeObj.defaultRate && (!adminRate || Number(adminRate) === 0)) {
-        setAdminRate(typeObj.defaultRate);
-      }
     }
   };
 
@@ -1106,11 +1112,8 @@ function AdminPortal({
     if (adminPlasticOption === 'custom' && (!adminPlasticCustom || !adminPlasticCustom.trim())) {
       errors.plasticCustom = 'Please specify custom plastic lock details.';
     }
-    if (!adminQty || Number(adminQty) <= 0) {
-      errors.qty = 'Please enter a valid quantity in pieces (greater than 0).';
-    }
-    if (!adminRate || Number(adminRate) <= 0) {
-      errors.rate = 'Please enter a valid rate per piece (greater than 0).';
+    if (!adminQty || !(Number(adminQty) > 0) || !Number.isInteger(Number(adminQty))) {
+      errors.qty = 'Please enter the quantity in pieces (a whole number greater than 0).';
     }
     setAdminStepValidationErrors(errors);
     return Object.keys(errors).length === 0;
@@ -1189,11 +1192,12 @@ function AdminPortal({
           : 'Regular';
 
     const quantityNum = Number(adminQty) || 0;
-    const rateNum = Number(adminRate) || 0;
-    const itemTotal = quantityNum * rateNum;
+    const isRepeat = adminOrderType === 'Repeat Order' && !!adminRepeatSelectedItemCode;
 
     return {
-      id: 'ITEM-' + Date.now().toString().slice(-4),
+      id: 'ITEM-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      orderType: isRepeat ? 'Repeat' : 'New',
+      dimension: (!adminIsMultiCard && adminSingleCardDimension) || '',
       itemCode: activeItemCode,
       name: activeItemName,
       brandName: (adminBrandName || selectedCust?.company || '').trim(),
@@ -1207,10 +1211,11 @@ function AdminPortal({
       doriRate: isTagKit || adminDoriOption === "none" ? 0 : (adminDoriOption === "custom" ? 0.40 : 0.20),
       plastic: plasticValue,
       plasticRate: isTagKit || adminPlasticOption === "none" ? 0 : (adminPlasticOption === "custom" ? 0.15 : 0.10),
-      image: adminOrderImage || 'https://placehold.co/120x120/1e293b/ffffff?text=' + encodeURIComponent(adminSelectedType),
+      image: adminOrderImage || '',
       quantity: quantityNum,
-      unitPrice: rateNum,
-      total: itemTotal
+      unitPrice: 0,
+      total: 0,
+      ...(isRepeat && adminLastRate > 0 ? { lastRate: adminLastRate } : {})
     };
   }, [
     adminSelectedType,
@@ -1227,7 +1232,7 @@ function AdminPortal({
     adminPlasticOption,
     adminPlasticCustom,
     adminQty,
-    adminRate,
+    adminLastRate,
     adminBrandName,
     selectedCust,
     adminOrderType,
@@ -1238,11 +1243,8 @@ function AdminPortal({
     adminOrderImage
   ]);
 
-  // Calculations
-  const adminStagedTotal = adminOrderItems.reduce((acc, i) => acc + i.total, 0);
-  const adminDraftTotal = (Number(adminQty) || 0) * (Number(adminRate) || 0);
-  const adminGrossTotal = adminStagedTotal + (adminOrderItems.length > 0 && (!adminBrandName.trim() || Number(adminQty) <= 0) ? 0 : adminDraftTotal);
-  const adminFinalTotal = Math.max(0, adminGrossTotal - Number(adminOrderDiscount || 0));
+  // The item on screen counts once it has a quantity (or a past item is picked to repeat)
+  const adminDraftStarted = Number(adminQty) > 0 || (adminOrderType === 'Repeat Order' && !!adminRepeatSelectedItemCode);
 
   // Add Item to Staged Items
   const handleAdminAddItem = (e) => {
@@ -1261,11 +1263,15 @@ function AdminPortal({
     setAdminSelectedCatalogId(availableCatalogs[0]?.id || 'CAT-IV350');
     setAdminIsMultiCard(false);
     setAdminTagCards([
-      { id: 1, title: 'Tag 1 (Base Tag)', catalogId: availableCatalogs[0]?.id || 'CAT-IV350', dimension: '' },
-      { id: 2, title: 'Tag 2 (Upper Tag)', catalogId: availableCatalogs[1]?.id || 'CAT-KF280', dimension: '' }
+      { id: 1, title: adminPcTitles(2)[0], catalogId: availableCatalogs[0]?.id || 'CAT-IV350', dimension: '' },
+      { id: 2, title: adminPcTitles(2)[1], catalogId: availableCatalogs[1]?.id || 'CAT-KF280', dimension: '' }
     ]);
     setAdminQty(0);
-    setAdminRate(0);
+    setAdminLastRate(0);
+    // clear the repeat pick so the same past item is not added twice by mistake
+    setAdminRepeatSelectedItemCode('');
+    setAdminRepeatSelectedItemName('');
+    setAdminRepeatSearchQuery('');
     setAdminDoriOption('reg');
     setAdminDoriCustom('');
     setAdminPlasticOption('reg');
@@ -1283,51 +1289,55 @@ function AdminPortal({
   const handleAdminSubmitOrder = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (adminIsSubmitting) return;
-
-    let itemsToSubmit = [...adminOrderItems];
-    if (adminBrandName.trim() && Number(adminQty) > 0 && Number(adminRate) > 0) {
-      itemsToSubmit.push(adminCurrentDraftItem);
-    }
-
-    if (itemsToSubmit.length === 0) {
-      if (!validateAdminOrderForm()) return;
-    }
+    const fail = (msg) => { if (showToast) showToast(msg, 'error'); else alert(msg); };
 
     if (!(adminCustomerPartyQuery || '').trim() || adminPartyMismatch || !selectedCust) {
-      const msg = adminPartyExact
+      fail(adminPartyExact
         ? `Select "${adminPartyExact.company}" from the party list first.`
-        : `"${(adminCustomerPartyQuery || '').trim() || 'Party'}" is not a saved party. Choose one from the list, or use "Add new party".`;
-      if (showToast) showToast(msg, 'error'); else alert(msg);
+        : `"${(adminCustomerPartyQuery || '').trim() || 'Party'}" is not a saved party. Choose one from the list, or use "Add new party".`);
       return;
+    }
+
+    // The item on screen is booked too once it is started, with the same checks
+    // as "Add Another Article"; a half-filled item is never dropped silently.
+    let itemsToSubmit = [...adminOrderItems];
+    if (adminDraftStarted || itemsToSubmit.length === 0) {
+      if (!validateAdminOrderForm()) {
+        fail(itemsToSubmit.length
+          ? 'The item on screen is not complete: fill in the marked fields, or clear its quantity to book only the added items.'
+          : 'Fill in the marked fields first.');
+        return;
+      }
+      itemsToSubmit.push(adminCurrentDraftItem);
     }
 
     setAdminIsSubmitting(true);
     try {
-      const orderId = window.uBMS.getNextAdminOrderId(selectedCust, orders);
-      const customerOrderId = window.uBMS.getNextCustomerOrderId(selectedCust, orders);
       const nowIso = new Date().toISOString();
       const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-      const orderGross = itemsToSubmit.reduce((acc, i) => acc + i.total, 0);
-      const orderFinal = Math.max(0, orderGross - Number(adminOrderDiscount || 0));
+      const types = [...new Set(itemsToSubmit.map(i => i.orderType || 'New'))];
+      const orderTypeLabel = types.length > 1 ? 'Mixed (New + Repeat)' : types[0] === 'Repeat' ? 'Repeat Order' : 'New Order';
+      const orderId = window.uBMS.getNextAdminOrderId(selectedCust, orders);
+      const customerOrderId = window.uBMS.getNextCustomerOrderId(selectedCust, orders);
 
       const newOrder = {
         id: orderId,
         customerOrderId: customerOrderId,
-        orderType: adminOrderType || 'New Order',
+        orderType: orderTypeLabel,
         customerId: selectedCust.id,
         customerName: selectedCust.name,
         customerCompany: selectedCust.company || itemsToSubmit[0]?.brandName || adminBrandName,
         customerEmail: selectedCust.email,
         customerPhone: selectedCust.phone,
-        status: 'confirmed',
+        status: 'pending',
         paymentStatus: 'pending',
-        priority: 'standard',
+        priority: adminPriority === 'urgent' ? 'urgent' : 'normal',
         createdAt: nowIso,
-        expectedDelivery: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
         assignedTo: currentMember.name,
         assignedToId: currentMember.id,
         items: itemsToSubmit.map(i => ({
-          id: i.id || ('ITEM-' + Date.now().toString().slice(-4)),
+          id: i.id || ('ITEM-' + Date.now().toString(36).toUpperCase()),
+          orderType: i.orderType || 'New',
           itemCode: i.itemCode || i.name,
           name: i.name || i.itemCode,
           brandName: i.brandName,
@@ -1341,16 +1351,19 @@ function AdminPortal({
           doriRate: typeof i.doriRate === "number" ? i.doriRate : (i.dori === "None" ? 0 : ((i.dori || "").toLowerCase().includes("custom") ? 0.40 : 0.20)),
           plastic: i.plastic,
           plasticRate: typeof i.plasticRate === "number" ? i.plasticRate : (i.plastic === "None" ? 0 : ((i.plastic || "").toLowerCase().includes("custom") ? 0.15 : 0.10)),
-          image: i.image,
+          dimension: i.dimension || '',
+          image: i.image || '',
           quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          total: i.total
+          unitPrice: 0,
+          total: 0,
+          ...(i.lastRate ? { lastRate: i.lastRate } : {})
         })),
-        subtotal: orderGross,
+        // rates, discount and totals are entered at approval
+        subtotal: 0,
         tax: 0,
         shipping: 0,
-        discount: Number(adminOrderDiscount || 0),
-        total: orderFinal,
+        discount: 0,
+        total: 0,
         tracking: {
           carrier: 'Standard Logistics',
           trackingNumber: 'Processing',
@@ -1359,17 +1372,18 @@ function AdminPortal({
         },
         timeline: [
           {
-            stage: 'confirmed',
+            stage: 'pending',
             title: 'Order Booked by Admin',
             description: `Booked by ${currentMember.name} for ${selectedCust.company} (${itemsToSubmit.length} item(s)).`,
             timestamp: formattedDate,
             author: currentMember.name
           }
         ],
-        internalNotes: adminOrderNotes ? [
-          { id: 'N-1', author: currentMember.name, text: adminOrderNotes, timestamp: formattedDate }
+        // production notes stay inside the company (not shown to the customer)
+        internalNotes: adminOrderNotes.trim() ? [
+          { id: 'N-1', author: currentMember.name, text: adminOrderNotes.trim(), timestamp: formattedDate }
         ] : [],
-        customerNotes: adminOrderNotes
+        customerNotes: ''
       };
 
       let bookedOrder = null;
@@ -1380,13 +1394,13 @@ function AdminPortal({
 
       // Reset
       setAdminOrderItems([]);
-      setAdminOrderDiscount(0);
+      setAdminPriority('normal');
       setAdminOrderNotes('');
       setAdminBrandName(selectedCust?.company || '');
       setAdminOrderImage('');
       setAdminSingleCardDimension('');
       setAdminQty(0);
-      setAdminRate(0);
+      setAdminLastRate(0);
       setAdminDoriOption('reg');
       setAdminDoriCustom('');
       setAdminPlasticOption('reg');
@@ -1398,9 +1412,11 @@ function AdminPortal({
       setAdminIsSubmitting(false);
 
       setActiveTab('all_orders');
+      if (showToast) showToast(`Order ${(bookedOrder || newOrder).customerOrderId || ''} booked. Enter the rates when approving it.`, 'success');
     } catch (err) {
       console.error(err);
       setAdminIsSubmitting(false);
+      fail(`The order was not booked: ${err && err.message ? err.message : 'could not reach the server'}`);
     }
   };
 
@@ -2687,72 +2703,64 @@ function AdminPortal({
     return createdJobs;
   };
 
+  // dori / plastic: none, regular or custom, and the default handwork rate for each
+  const fastenerKind = (v) => {
+    const t = String(v || '').trim().toLowerCase();
+    if (!t || t === 'none') return 'none';
+    return (t === 'reg' || t === 'regular' || t.startsWith('reg.')) ? 'reg' : 'custom';
+  };
+  const defaultFastenerRate = (kind, saved, reg, custom) => {
+    if (kind === 'none') return 0;
+    if (typeof saved === 'number' && saved > 0) return saved;
+    return kind === 'custom' ? custom : reg;
+  };
+
   const handleOpenOrderReview = (order) => {
     if (!order) return;
-    const firstItem = order.items?.[0] || {};
-    const doriStr = (firstItem.dori || '').trim().toLowerCase();
-    const isNoneDori = doriStr === 'none';
-    const isRegDori = doriStr === 'reg' || doriStr === 'regular' || doriStr.startsWith('reg.');
-    const isCustomDori = !isNoneDori && !isRegDori;
-    const plasticStr = (firstItem.plastic || '').trim().toLowerCase();
-    const isNonePlastic = plasticStr === 'none';
-    const isRegPlastic = plasticStr === 'reg' || plasticStr === 'regular' || plasticStr.startsWith('reg.');
-    const isCustomPlastic = !isNonePlastic && !isRegPlastic;
-    let initDori = 0.20;
-    if (isNoneDori) initDori = 0;
-    else if (isCustomDori) initDori = typeof firstItem.doriRate === 'number' && firstItem.doriRate > 0 && firstItem.doriRate !== 0.20 ? firstItem.doriRate : 0.40;
-    else initDori = typeof firstItem.doriRate === 'number' ? firstItem.doriRate : 0.20;
-    let initPlastic = 0.10;
-    if (isNonePlastic) initPlastic = 0;
-    else if (isCustomPlastic) initPlastic = typeof firstItem.plasticRate === 'number' && firstItem.plasticRate > 0 && firstItem.plasticRate !== 0.10 ? firstItem.plasticRate : 0.15;
-    else initPlastic = typeof firstItem.plasticRate === 'number' ? firstItem.plasticRate : 0.10;
-    setReviewDoriRate(initDori);
-    setReviewPlasticRate(initPlastic);
-    setReviewBaseRate(Number(firstItem.unitPrice) || 0);
-    setReviewItemQty(Number(firstItem.quantity) || Number(order.totalQuantity) || 1000);
+    setReviewRows((order.items || []).map(it => ({
+      qty: Number(it.quantity) || 0,
+      rate: Number(it.unitPrice) > 0 ? Number(it.unitPrice) : (Number(it.lastRate) > 0 ? Number(it.lastRate) : ''),
+      doriRate: defaultFastenerRate(fastenerKind(it.dori), it.doriRate, 0.20, 0.40),
+      plasticRate: defaultFastenerRate(fastenerKind(it.plastic), it.plasticRate, 0.10, 0.15),
+    })));
+    setReviewDiscount(Number(order.discount) || 0);
     setReviewModalOrder(order);
   };
 
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  // the item rate is the price per tag; dori / plastic rates are the karigar's handwork rates
+  const reviewMissingRates = reviewModalOrder ? reviewRows.filter(r => !(Number(r.rate) > 0)).length : 0;
+  const reviewSubtotal = r2(reviewRows.reduce((acc, r) => acc + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0));
+  const reviewDiscountBad = Number(reviewDiscount) < 0 || Number(reviewDiscount) > reviewSubtotal;
+
   const getUpdatedOrderFromReview = () => {
     if (!reviewModalOrder) return null;
-    const dRate = Number(reviewDoriRate) || 0;
-    const pRate = Number(reviewPlasticRate) || 0;
-    const bRate = Number(reviewBaseRate) || 0;
-    const qty = Number(reviewItemQty) || Number(reviewModalOrder.items?.[0]?.quantity) || 1000;
-    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-
-    const updatedItems = (reviewModalOrder.items || []).map((it, idx) => {
-      if (idx === 0) {
-        return {
-          ...it,
-          doriRate: dRate,
-          plasticRate: pRate,
-          quantity: qty,
-          unitPrice: bRate,
-          total: r2(qty * bRate)
-        };
-      }
-      return it;
-    });
-
-    // Keep the order's discount, GST and shipping; only the goods value changes.
     const o = reviewModalOrder;
+    const updatedItems = (o.items || []).map((it, idx) => {
+      const r = reviewRows[idx] || {};
+      const qty = Math.max(0, Math.round(Number(r.qty) || Number(it.quantity) || 0));
+      const rate = Number(r.rate) || 0;
+      return {
+        ...it,
+        quantity: qty,
+        unitPrice: rate,
+        total: r2(qty * rate),
+        doriRate: fastenerKind(it.dori) === 'none' ? 0 : r2(r.doriRate),
+        plasticRate: fastenerKind(it.plastic) === 'none' ? 0 : r2(r.plasticRate),
+      };
+    });
+    // Keep the order's GST and shipping; discount from this screen.
     const oldSubtotal = Number(o.subtotal) || (o.items || []).reduce((acc, it) => acc + (Number(it.total) || 0), 0);
-    const discount = Number(o.discount) || 0;
+    const oldDiscount = Number(o.discount) || 0;
     const shipping = Number(o.shipping) || 0;
     const taxRate = o.taxRate !== undefined && o.taxRate !== null
       ? Number(o.taxRate) || 0
-      : (Number(o.tax) > 0 && oldSubtotal - discount > 0 ? Number(o.tax) / (oldSubtotal - discount) * 100 : 0);
+      : (Number(o.tax) > 0 && oldSubtotal - oldDiscount > 0 ? Number(o.tax) / (oldSubtotal - oldDiscount) * 100 : 0);
     const newSubtotal = r2(updatedItems.reduce((acc, it) => acc + (Number(it.total) || 0), 0));
+    const discount = Math.min(newSubtotal, Math.max(0, r2(reviewDiscount)));
     const taxable = Math.max(0, newSubtotal - discount);
     const tax = r2(taxable * taxRate / 100);
-    return {
-      ...o,
-      items: updatedItems,
-      subtotal: newSubtotal,
-      tax,
-      total: r2(taxable + tax + shipping)
-    };
+    return { ...o, items: updatedItems, subtotal: newSubtotal, discount, tax, total: r2(taxable + tax + shipping) };
   };
 
   const handleSaveReviewRatesOnly = () => {
@@ -2765,8 +2773,8 @@ function AdminPortal({
         ...(updated.timeline || []),
         {
           stage: updated.status || 'pending',
-          title: 'Handwork Rates Updated',
-          description: "Rates reviewed by " + currentMember.name + ": Dori @ \u20B9" + Number(reviewDoriRate).toFixed(2) + "/pc, Plastic @ \u20B9" + Number(reviewPlasticRate).toFixed(2) + "/pc.",
+          title: 'Rates Updated',
+          description: 'Rates entered by ' + currentMember.name + ': ' + updated.items.map(it => (it.name || it.itemCode) + ' @ \u20B9' + Number(it.unitPrice || 0).toFixed(2) + '/pc').join(', ') + '.',
           timestamp: formattedDate,
           author: currentMember.name
         }
@@ -2777,6 +2785,10 @@ function AdminPortal({
   };
 
   const handleApproveFromReview = () => {
+    if (reviewMissingRates || reviewDiscountBad) {
+      showToast && showToast(reviewMissingRates ? 'Enter the rate for every item before approving.' : 'Discount must be between 0 and the order value.', 'error');
+      return;
+    }
     const updated = getUpdatedOrderFromReview();
     if (!updated) return;
     handleApproveOrder(updated);
@@ -2792,6 +2804,8 @@ function AdminPortal({
   };
 
   const handleApproveOrder = (order) => {
+    // no rates yet: approve from Review, where they are entered
+    if ((order.items || []).some(it => !(Number(it.unitPrice) > 0))) { handleOpenOrderReview(order); return; }
     const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
     const updated = {
       ...order,
@@ -2865,7 +2879,10 @@ function AdminPortal({
     const cur = STAGES.find(st => st.key === current) || { key: current, label: String(current || 'pending').replace(/_/g, ' ') };
     return [cur, ...STAGES.filter(st => allowed.includes(st.key))];
   };
-  const canMoveStatus = (from, to) => (MANUAL_MOVES[from] || []).includes(to);
+  // approving needs a rate on every item (entered in Review)
+  const needsRates = (o, to) => ['approved', 'confirmed', 'in_production'].includes(to) && ['pending', 'placed'].includes(o.status)
+    && (o.items || []).some(it => !(Number(it.unitPrice) > 0));
+  const canMoveStatus = (from, to, o) => (MANUAL_MOVES[from] || []).includes(to) && !(o && needsRates(o, to));
 
   const buildStatusUpdate = (o, newStatus, title, description, formattedDate) => ({
     ...o,
@@ -2879,6 +2896,7 @@ function AdminPortal({
 
   const handleManualStatusChange = (o, newStg) => {
     if (!newStg || newStg === o.status) return;
+    if (needsRates(o, newStg)) { handleOpenOrderReview(o); return; } // enter the rates there, then approve
     if (!canMoveStatus(o.status, newStg)) {
       alert('This status is set by the workflow. Use Start Production, the Production Floor or Dispatch instead.');
       return;
@@ -2893,13 +2911,15 @@ function AdminPortal({
     if (selectedOrderIds.length === 0) return;
     const formattedStage = newStatus.replace(/_/g, ' ');
     const chosen = orders.filter(o => selectedOrderIds.includes(o.id));
-    const movable = chosen.filter(o => canMoveStatus(o.status, newStatus));
-    const skipped = chosen.filter(o => !canMoveStatus(o.status, newStatus));
+    const movable = chosen.filter(o => canMoveStatus(o.status, newStatus, o));
+    const skipped = chosen.filter(o => !canMoveStatus(o.status, newStatus, o));
+    const unpriced = skipped.filter(o => needsRates(o, newStatus));
+    const unpricedNote = unpriced.length ? `\n\nWithout rates (open Review to enter them): ${unpriced.map(o => o.customerOrderId || o.id).join(', ')}` : '';
     if (!movable.length) {
-      alert(`None of the selected orders can be moved to "${formattedStage}" from their current status.`);
+      alert(`None of the selected orders can be moved to "${formattedStage}".${unpricedNote}`);
       return;
     }
-    const skipNote = skipped.length ? `\n\n${skipped.length} order(s) will be left as they are: ${skipped.map(o => o.customerOrderId || o.id).join(', ')}` : '';
+    const skipNote = skipped.length ? `\n\n${skipped.length} order(s) will be left as they are: ${skipped.map(o => o.customerOrderId || o.id).join(', ')}${unpricedNote}` : '';
     if (!confirm(`Move ${movable.length} order(s) to "${formattedStage}"?${skipNote}`)) return;
     const formattedDate = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
     movable.forEach(o => {
@@ -3195,6 +3215,18 @@ function AdminPortal({
                   >
                     <span>&#8635; Repeat Past Item</span>
                   </button>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="text-[11px] font-semibold text-slate-700">Priority</span>
+                  <div className="inline-grid grid-cols-2 gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
+                    {[['normal', 'Normal'], ['urgent', 'Urgent']].map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setAdminPriority(k)}
+                        className={`py-1 px-3 rounded-lg text-xs font-semibold cursor-pointer ${adminPriority === k ? (k === 'urgent' ? 'bg-rose-600 text-white' : 'bg-white text-slate-900 shadow-xs border border-slate-200/80') : 'text-slate-600 hover:text-slate-900'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* IF REPEAT ORDER: Searchable Autocomplete Picker */}
@@ -3503,7 +3535,7 @@ function AdminPortal({
                     <div className="space-y-3">
                       {!adminIsMultiCard ? (
                         /* Single Card Tag */
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                           <div>
                             <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
                               Paper Catalog Board <span className="text-rose-500">*</span>
@@ -3518,18 +3550,6 @@ function AdminPortal({
                               }}
                               availableCatalogs={availableCatalogs}
                               error={adminStepValidationErrors.selectedCatalogId}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] font-semibold text-slate-700 block mb-1.5">
-                              Product Size
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="e.g. 50 x 90 mm or 55 x 110 mm"
-                              value={adminSingleCardDimension}
-                              onChange={(e) => setAdminSingleCardDimension(e.target.value)}
-                              className="w-full bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium shadow-2xs transition-all"
                             />
                           </div>
                         </div>
@@ -3567,7 +3587,7 @@ function AdminPortal({
                                     </button>
                                   )}
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 gap-3">
                                   <div>
                                     <label className="text-[10px] font-semibold text-slate-500 block mb-1">
                                       Paper Board Quality
@@ -3577,18 +3597,6 @@ function AdminPortal({
                                       onSelectCatalog={(newCatId) => handleAdminUpdateCardCatalog(idx, newCatId)}
                                       availableCatalogs={availableCatalogs}
                                       placeholder="Select paper board..."
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-[10px] font-semibold text-slate-500 block mb-1">
-                                      Product Size
-                                    </label>
-                                    <input
-                                      type="text"
-                                      placeholder={idx === 0 ? "e.g. 55 x 110 mm" : "e.g. 45 x 90 mm"}
-                                      value={card.dimension}
-                                      onChange={(e) => handleAdminUpdateCardDimension(idx, e.target.value)}
-                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 font-medium shadow-2xs"
                                     />
                                   </div>
                                 </div>
@@ -3813,7 +3821,7 @@ function AdminPortal({
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                    Commercials
+                    Quantity &amp; Notes
                   </label>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
@@ -3837,32 +3845,15 @@ function AdminPortal({
                     )}
                   </div>
 
-                  {/* Rate Input */}
-                  <div className="sm:col-span-6 space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-700 block">
-                      Agreed Unit Rate (₹/pc) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.05"
-                      placeholder="e.g. 3.50"
-                      value={adminRate || ''}
-                      onChange={(e) => {
-                        setAdminRate(e.target.value);
-                        if (adminStepValidationErrors.rate) setAdminStepValidationErrors(prev => ({ ...prev, rate: null }));
-                      }}
-                      className={`w-full bg-slate-50/70 hover:bg-white focus:bg-white border ${adminStepValidationErrors.rate ? 'border-rose-400' : 'border-slate-200'} rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400`}
-                    />
-                    {adminStepValidationErrors.rate && (
-                      <p className="text-[11px] text-rose-600 font-medium">&#9888; {adminStepValidationErrors.rate}</p>
-                    )}
+                  <div className="sm:col-span-6 text-[11px] text-slate-500 pb-2">
+                    The rate is entered by whoever approves the order.{adminLastRate > 0 && <> Last time: <b className="text-slate-700">{formatCurrency(adminLastRate)}/pc</b>.</>}
                   </div>
                 </div>
 
                 {/* Packaging Instructions */}
                 <div className="pt-2 border-t border-slate-100">
                   <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                    Packaging Instructions / Special Production Notes (Optional)
+                    Production / Packing Notes (Optional, not shown to the customer)
                   </label>
                   <textarea
                     rows="2"
@@ -3885,10 +3876,9 @@ function AdminPortal({
                           <div>
                             <span className="font-mono font-bold text-slate-900 mr-2">{item.itemCode || item.name}</span>
                             <span className="font-semibold text-slate-800 mr-2">{item.brandName}</span>
-                            <span className="text-slate-500 font-mono">({item.quantity} pcs @ {formatCurrency(item.unitPrice)})</span>
+                            <span className="text-slate-500 font-mono">({Number(item.quantity).toLocaleString()} pcs{item.orderType === 'Repeat' ? ', repeat' : ''})</span>
                           </div>
                           <div className="flex items-center space-x-3">
-                            <span className="font-mono font-bold text-slate-900">{formatCurrency(item.total)}</span>
                             <button
                               type="button"
                               onClick={() => handleAdminRemoveItem(item.id)}
@@ -4067,8 +4057,8 @@ function AdminPortal({
                     <span className="font-semibold font-mono text-slate-900 text-right">{Number(adminQty || 0).toLocaleString()} pcs</span>
                   </div>
                   <div className="flex justify-between items-start gap-2">
-                    <span className="text-slate-500 text-[11px]">Unit Rate:</span>
-                    <span className="font-semibold font-mono text-slate-900 text-right">{formatCurrency(Number(adminRate || 0))}/pc</span>
+                    <span className="text-slate-500 text-[11px]">Priority:</span>
+                    <span className={`font-semibold text-right ${adminPriority === 'urgent' ? 'text-rose-600' : 'text-slate-900'}`}>{adminPriority === 'urgent' ? 'Urgent' : 'Normal'}</span>
                   </div>
                   
                   {adminSelectedType !== 'Tag Kit' && (
@@ -4080,27 +4070,13 @@ function AdminPortal({
                     </div>
                   )}
 
-                  {/* Commercial Adjustments */}
-                  <div className="pt-2 border-t border-slate-100 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-semibold text-slate-600">Special Discount (₹):</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={adminOrderDiscount || ''}
-                        onChange={(e) => setAdminOrderDiscount(Number(e.target.value) || 0)}
-                        placeholder="0"
-                        className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-right text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-slate-400"
-                      />
-                    </div>
-                  </div>
-
                   <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline">
-                    <span className="font-bold text-slate-900 text-xs uppercase tracking-wider">Estimated Total:</span>
+                    <span className="font-bold text-slate-900 text-xs uppercase tracking-wider">Items in this order:</span>
                     <span className="text-xl font-bold font-mono text-slate-900">
-                      {formatCurrency(adminFinalTotal)}
+                      {adminOrderItems.length + (adminDraftStarted ? 1 : 0)}
                     </span>
                   </div>
+                  <div className="text-[10px] text-slate-500">Rates, discount and total are entered when the order is approved.</div>
                 </div>
 
                 {/* Primary Booking Action */}
@@ -8451,203 +8427,78 @@ function AdminPortal({
               </button>
             </div>
 
-            {/* Order Item Specifications Card */}
+            {/* Items: rate per tag, qty, handwork rates */}
             {(() => {
-              const item = reviewModalOrder.items?.[0] || {};
-              const doriStr = (item.dori || '').trim().toLowerCase();
-              const isNoneDori = doriStr === 'none';
-              const isRegDori = doriStr === 'reg' || doriStr === 'regular' || doriStr.startsWith('reg.');
-              const isCustomDori = !isNoneDori && !isRegDori;
-              const plasticStr = (item.plastic || '').trim().toLowerCase();
-              const isNonePlastic = plasticStr === 'none';
-              const isRegPlastic = plasticStr === 'reg' || plasticStr === 'regular' || plasticStr.startsWith('reg.');
-              const isCustomPlastic = !isNonePlastic && !isRegPlastic;
-              const dRate = Number(reviewDoriRate) || 0;
-              const pRate = Number(reviewPlasticRate) || 0;
-              const bRate = Number(reviewBaseRate) || 0;
-              const qty = Number(reviewItemQty) || Number(item.quantity) || 1000;
-              const effectiveUnitRate = bRate + dRate + pRate;
-              const totalEstAmt = effectiveUnitRate * qty;
-
+              const o = reviewModalOrder;
+              const setRow = (i, k, v) => setReviewRows(rows => rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+              const inputCls = 'w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white text-slate-900 border-slate-300 focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-100 disabled:text-slate-400';
               return (
                 <div className="space-y-4">
-                  {(reviewModalOrder.items || []).length > 1 && (
-                    <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
-                      This order has {reviewModalOrder.items.length} items. Rates below apply to item 1 ({item.name || item.itemCode}) only; the other items keep their own rates.
+                  <div className="text-[11px] text-slate-500">
+                    Enter the rate (₹ per tag) for every item. Dori and plastic rates are the handwork (karigar) rates per piece.
+                    {o.priority === 'urgent' && <span className="ml-2 font-bold text-rose-600">URGENT</span>}
+                  </div>
+                  <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
+                    {(o.items || []).map((item, i) => {
+                      const r = reviewRows[i] || {};
+                      const dk = fastenerKind(item.dori), pk = fastenerKind(item.plastic);
+                      const missing = !(Number(r.rate) > 0);
+                      return (
+                        <div key={i} className={`border rounded-xl p-3 ${missing ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-slate-50/60'}`}>
+                          <div className="flex items-start gap-3">
+                            {item.image && !/placehold\.co/.test(item.image) ? (
+                              <img src={item.image} alt="" className="w-12 h-12 object-contain rounded-lg border border-slate-200 bg-white shrink-0" />
+                            ) : <div className="w-12 h-12 rounded-lg bg-slate-100 shrink-0" />}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-white text-slate-900 border border-slate-200">{item.itemCode || item.name || 'ITEM'}</span>
+                                <span className="font-bold text-slate-900 text-xs">{item.brandName || o.customerCompany}</span>
+                                {item.orderType === 'Repeat' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">REPEAT</span>}
+                              </div>
+                              <div className="text-[11px] text-slate-600 mt-0.5">
+                                {item.type || 'Tag'} • {item.material || 'Paper'} • {item.isMultiCard ? `${item.cards?.length || 2} pcs` : '1 pc'} • Dori: {item.dori || 'None'} • Plastic: {item.plastic || 'None'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2.5 items-end">
+                            <label className="block"><span className="block text-[10px] font-semibold text-slate-600 mb-0.5">Qty (pcs)</span>
+                              <input type="number" min="1" step="1" value={r.qty} onChange={e => setRow(i, 'qty', e.target.value)} className={inputCls} /></label>
+                            <label className="block"><span className={`block text-[10px] font-semibold mb-0.5 ${missing ? 'text-rose-700' : 'text-slate-600'}`}>Rate ₹/tag *</span>
+                              <input type="number" min="0" step="0.01" value={r.rate} placeholder="enter" onChange={e => setRow(i, 'rate', e.target.value)} className={`${inputCls} ${missing ? 'border-rose-400' : ''}`} />
+                              {item.lastRate > 0 && <span className="block text-[9px] text-slate-500 mt-0.5">last time ₹{Number(item.lastRate).toFixed(2)}</span>}</label>
+                            <label className="block"><span className="block text-[10px] font-semibold text-slate-600 mb-0.5">Dori ₹/pc{dk === 'custom' ? ' (custom)' : ''}</span>
+                              <input type="number" min="0" step="0.01" value={dk === 'none' ? 0 : r.doriRate} disabled={dk === 'none'} onChange={e => setRow(i, 'doriRate', e.target.value)} className={inputCls} /></label>
+                            <label className="block"><span className="block text-[10px] font-semibold text-slate-600 mb-0.5">Plastic ₹/pc{pk === 'custom' ? ' (custom)' : ''}</span>
+                              <input type="number" min="0" step="0.01" value={pk === 'none' ? 0 : r.plasticRate} disabled={pk === 'none'} onChange={e => setRow(i, 'plasticRate', e.target.value)} className={inputCls} /></label>
+                            <div className="text-right">
+                              <span className="block text-[10px] text-slate-500">Item value</span>
+                              <span className="font-mono font-bold text-slate-900 text-sm">{formatCurrency((Number(r.qty) || 0) * (Number(r.rate) || 0))}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Totals */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-3 gap-3 items-end">
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Goods value</span>
+                      <span className="font-mono font-bold text-slate-800 text-sm">{formatCurrency(reviewSubtotal)}</span>
                     </div>
+                    <label className="block">
+                      <span className={`text-[10px] block ${reviewDiscountBad ? 'text-rose-700 font-semibold' : 'text-slate-500'}`}>Discount ₹{reviewDiscountBad ? ' (0 – goods value)' : ''}</span>
+                      <input type="number" min="0" step="1" value={reviewDiscount || ''} placeholder="0" onChange={e => setReviewDiscount(e.target.value)}
+                        className={`w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white ${reviewDiscountBad ? 'border-rose-400' : 'border-slate-300'}`} />
+                    </label>
+                    <div className="text-right">
+                      <span className="text-[10px] text-indigo-700 block font-semibold">Order value (before GST)</span>
+                      <span className="font-mono font-bold text-indigo-900 text-base">{formatCurrency(Math.max(0, reviewSubtotal - (Number(reviewDiscount) || 0)))}</span>
+                    </div>
+                  </div>
+                  {reviewMissingRates > 0 && (
+                    <div className="text-[11px] text-rose-700">{reviewMissingRates} item{reviewMissingRates === 1 ? '' : 's'} still without a rate: approve is not possible until each item has one.</div>
                   )}
-                  {/* Specs Summary */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-white text-slate-900 border border-slate-200">
-                            {item.itemCode || item.name || 'ITEM'}
-                          </span>
-                          <span className="font-bold text-slate-900 text-sm">{item.brandName || reviewModalOrder.customerCompany}</span>
-                        </div>
-                        <div className="text-xs text-slate-600 flex flex-wrap gap-2 pt-1">
-                          <span>Category: <strong>{item.type || 'Tag'}</strong></span>
-                          <span>&bull;</span>
-                          <span>Board: <strong>{item.material || 'Standard Paper'}</strong></span>
-                          <span>&bull;</span>
-                          <span>Composition: <strong>{item.isMultiCard ? `${item.cards?.length || 2}-Piece Tag` : '1 PC (Single Tag)'}</strong></span>
-                        </div>
-                      </div>
-                      {item.image && (
-                        <img
-                          src={item.image}
-                          alt="Artwork"
-                          className="w-14 h-14 object-contain rounded-lg border border-slate-200 bg-white shadow-2xs shrink-0"
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Handwork Fasteners & Rates (Core Feature) */}
-                  <div className="border border-indigo-100 bg-indigo-50/30 rounded-xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="text-xs font-bold text-indigo-950 uppercase tracking-wider flex items-center space-x-1.5">
-                          <span>Handwork Fasteners &amp; Piece Rates</span>
-                        </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Verify customer fastener choices. Default rates are ₹0.40/pc for Custom Dori and ₹0.15/pc for Custom Plastic. You may override them below.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                      {/* DORI CARD */}
-                      <div className={`p-3.5 rounded-xl border transition-all ${
-                        isCustomDori ? 'bg-amber-50/50 border-amber-300 ring-1 ring-amber-200' : 'bg-white border-slate-200'
-                      }`}>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-bold text-slate-800">Dori (String)</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                            isCustomDori
-                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                              : isNoneDori
-                                ? 'bg-slate-100 text-slate-600'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}>
-                            {item.dori || 'Regular'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
-                          {isCustomDori ? (
-                            <span className="font-medium text-amber-900 font-mono">Specification: {item.dori}</span>
-                          ) : isNoneDori ? (
-                            <span>No string requested</span>
-                          ) : (
-                            <span>Standard regular cotton dori</span>
-                          )}
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                            Dori Rate (₹ per piece)
-                          </label>
-                          <div className="relative">
-                            <span className="absolute left-2.5 top-2 text-xs text-slate-400 font-bold">₹</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={reviewDoriRate}
-                              onChange={(e) => setReviewDoriRate(e.target.value)}
-                              disabled={isNoneDori}
-                              className={`w-full pl-6 pr-3 py-1.5 text-xs font-mono font-bold rounded-lg border ${
-                                isNoneDori ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-900 border-slate-300 focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400'
-                              }`}
-                            />
-                          </div>
-                          {isCustomDori && (
-                            <span className="text-[10px] text-amber-700 font-medium mt-1 block">
-                              {Number(reviewDoriRate) === 0.40 ? '• Standard custom rate (₹0.40)' : '• Admin custom override'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* PLASTIC LOCK CARD */}
-                      <div className={`p-3.5 rounded-xl border transition-all ${
-                        isCustomPlastic ? 'bg-amber-50/50 border-amber-300 ring-1 ring-amber-200' : 'bg-white border-slate-200'
-                      }`}>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-bold text-slate-800">Barcode Plastic</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                            isCustomPlastic
-                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                              : isNonePlastic
-                                ? 'bg-slate-100 text-slate-600'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}>
-                            {item.plastic || 'Regular'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
-                          {isCustomPlastic ? (
-                            <span className="font-medium text-amber-900 font-mono">Specification: {item.plastic}</span>
-                          ) : isNonePlastic ? (
-                            <span>No plastic seal requested</span>
-                          ) : (
-                            <span>Standard molded barcode seal lock</span>
-                          )}
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-                            Plastic Rate (₹ per piece)
-                          </label>
-                          <div className="relative">
-                            <span className="absolute left-2.5 top-2 text-xs text-slate-400 font-bold">₹</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={reviewPlasticRate}
-                              onChange={(e) => setReviewPlasticRate(e.target.value)}
-                              disabled={isNonePlastic}
-                              className={`w-full pl-6 pr-3 py-1.5 text-xs font-mono font-bold rounded-lg border ${
-                                isNonePlastic ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-900 border-slate-300 focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400'
-                              }`}
-                            />
-                          </div>
-                          {isCustomPlastic && (
-                            <span className="text-[10px] text-amber-700 font-medium mt-1 block">
-                              {Number(reviewPlasticRate) === 0.15 ? '• Standard custom rate (₹0.15)' : '• Admin custom override'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Commercials Summary Breakdown */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                    <div className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5">
-                      Commercials &amp; Total Recalculation
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Base Unit Rate</span>
-                        <span className="font-mono font-bold text-slate-800 text-xs">₹{bRate.toFixed(2)}</span>
-                      </div>
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Handwork Fasteners</span>
-                        <span className="font-mono font-bold text-indigo-700 text-xs">+ ₹{(dRate + pRate).toFixed(2)}</span>
-                      </div>
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] text-slate-500 block">Order Volume</span>
-                        <span className="font-mono font-bold text-slate-800 text-xs">{qty.toLocaleString()} pcs</span>
-                      </div>
-                      <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg">
-                        <span className="text-[10px] text-indigo-700 block font-semibold">Total Order Value</span>
-                        <span className="font-mono font-bold text-indigo-900 text-sm">
-                          {formatCurrency(totalEstAmt)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
 
                   {/* Modal Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
@@ -8672,7 +8523,8 @@ function AdminPortal({
                         <button
                           type="button"
                           onClick={handleApproveFromReview}
-                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
+                          disabled={reviewMissingRates > 0 || reviewDiscountBad}
+                          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-2xs flex items-center space-x-1"
                           title="Approve order with verified handwork piece rates"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
