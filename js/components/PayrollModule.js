@@ -174,7 +174,8 @@ window.uBMS = window.uBMS || {};
                 <tr key={d.date} className={d.kind === 'missed_out' ? 'bg-rose-50' : d.weeklyOff || d.holiday ? 'bg-slate-50/60' : ''}>
                   <td className="p-2 whitespace-nowrap">{d.date.slice(8)} {WEEKDAY[d.weekday]}</td>
                   <td className="p-2">{d.sandwich ? <Badge tone="red">Weekly off, unpaid (sandwich)</Badge> : <Badge tone={KIND[d.kind][1]}>{KIND[d.kind][0]}</Badge>}{d.holiday ? <span className="text-slate-500"> {d.holiday}</span> : null}{d.hrFixed ? <span className="text-slate-500" title={d.note || 'Changed by HR'}> (edited)</span> : null}</td>
-                  <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}</td>
+                  <td className="p-2 tabular-nums whitespace-nowrap">{d.checkIn || '—'} – {d.checkOut || '—'}
+                    {d.punches && d.punches.length > 2 && <div className="text-[10px] text-slate-500 whitespace-normal">{d.punches.map(x => `${x.type === 'in' ? 'in' : 'out'} ${x.time.replace(/^0/, '')}`).join(' · ')}{d.outsideMinutes ? <span className="text-rose-700"> · {hm(d.outsideMinutes)} out, not paid</span> : null}</div>}</td>
                   <td className="p-2 text-right tabular-nums">{d.workedMinutes ? hm(d.workedMinutes) : ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.lateMinutes || ''}</td>
                   <td className="p-2 text-right tabular-nums">{d.earlyMinutes || ''}</td>

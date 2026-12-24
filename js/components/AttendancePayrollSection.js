@@ -686,6 +686,15 @@ function AttendancePayrollSection({
                               <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
                             </div>
                           )}
+                          {Array.isArray(att.punches) && att.punches.length > 2 && (() => {
+                            const t = (x) => new Date(x.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+                            const last = att.punches[att.punches.length - 1];
+                            return <div className="text-[10px] text-slate-500 mt-0.5 max-w-[220px]">
+                              {att.punches.map(x => `${x.type} ${t(x)}`).join(' · ')}
+                              {att.outsideMinutes ? <span className="text-rose-700"> · {Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</span> : null}
+                              {last.type === 'in' && <div className="text-amber-700 font-semibold">Back inside since {t(last)}</div>}
+                            </div>;
+                          })()}
                         </td>
 
                         <td className="py-3.5 px-4 font-mono text-slate-700">

@@ -99,6 +99,32 @@ test('absent day, late minutes, early leaving, half day', () => {
   assert.equal(l.deductions.earlyCut, 62.5);   // 30/60 × 125
 });
 
+test('several punches in a day: only IN→OUT pairs are paid', () => {
+  const pr = require('../payroll');
+  const date = '2026-10-06'; // a Tuesday in another month, so the month tests are untouched
+  const put = (times) => {
+    for (const x of db.find('punches', q => q.date === date && q.staffId === daily)) db.remove('punches', x.id);
+    times.forEach((t, i) => db.put('punches', { id: `PP-${i}`, staffId: daily, name: 'Daily Worker', type: i % 2 ? 'out' : 'in', at: new Date(`${date}T${t}:00`).toISOString(), date }));
+    pr.rebuildAttendance(daily, date);
+    return engine.evaluateDay(engine.profile(daily), date, db.get('payroll.dailyAttendance', `${date}|${daily}`), '2026-12-31');
+  };
+  // 10–2 and 4–8: 8 h, the 2 h outside is not paid (and covers the 1 h break)
+  let d = put(['10:00', '14:00', '16:00', '20:00']);
+  assert.equal(d.workedMinutes, 480); assert.equal(d.outsideMinutes, 120);
+  // out for 4 hours in the middle: 5 h, not a full 8
+  d = put(['09:00', '11:00', '15:00', '18:00']);
+  assert.equal(d.workedMinutes, 300);
+  // 20 min out: the 1 h break already covers it
+  d = put(['09:00', '12:30', '12:50', '18:00']);
+  assert.equal(d.workedMinutes, 480);
+  assert.equal(d.punches.length, 4);
+  // came back in and never punched out: HR has to fix it
+  d = put(['09:00', '13:00', '14:00']);
+  assert.equal(d.kind, 'missed_out');
+  for (const x of db.find('punches', q => q.date === date)) db.remove('punches', x.id);
+  db.remove('payroll.dailyAttendance', `${date}|${daily}`);
+});
+
 test('overtime counts after 30 min, in 30-min steps, only when approved', async () => {
   attend(monthly, 9, '09:00 AM', '06:20 PM');   // 20 min extra → no OT
   attend(monthly, 10, '09:00 AM', '08:10 PM');  // 130 min extra → 120 OT

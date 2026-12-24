@@ -702,6 +702,7 @@ function init() {
   });
   const seeded = auth.seedAccounts();
   engine.migrateAdvancePeriods();
+  require('./payroll').migratePunchPairs();
   // v4.28: only Sundays are paid off. Once: leave types -> one unpaid type, no extra holidays.
   if (!db.getMeta('noPaidLeave', false)) {
     db.tx(() => {

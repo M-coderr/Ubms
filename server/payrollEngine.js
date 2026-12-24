@@ -156,7 +156,7 @@ function evaluateDay(p, date, row, today) {
 
   row = row || null;
   const hrStatus = row && row.hrStatus;
-  if (row) { base.checkIn = row.checkIn || null; base.checkOut = row.checkOut || null; base.note = row.hrNote || null; base.hrFixed = !!hrStatus || !!row.hrEdited; }
+  if (row) { base.punches = Array.isArray(row.punches) && row.punches.length > 1 ? row.punches.map(x => ({ type: x.type, time: toClock(new Date(x.at).getHours() * 60 + new Date(x.at).getMinutes()) })) : null; base.checkIn = row.checkIn || null; base.checkOut = row.checkOut || null; base.note = row.hrNote || null; base.hrFixed = !!hrStatus || !!row.hrEdited; }
 
   // HR decision wins (leave, absent, off, half day, present without times)
   if (hrStatus && ['absent', 'paid_leave', 'unpaid_leave', 'off', 'holiday'].includes(hrStatus)) return { ...base, kind: hrStatus };
@@ -184,7 +184,11 @@ function evaluateDay(p, date, row, today) {
 
   if (outMin <= inMin) outMin += 24 * 60; // night shift past midnight
   const gross = outMin - inMin;
-  const worked = Math.max(0, gross - (gross > 5 * 60 ? p.shift.breakMinutes : 0));
+  // only IN→OUT pairs are paid: time punched out in between is cut; the shift
+  // break is cut only for the part not already spent punched out
+  const outside = Math.max(0, Number(row.outsideMinutes) || 0);
+  const worked = Math.max(0, gross - Math.max(outside, gross > 5 * 60 ? p.shift.breakMinutes : 0));
+  base.outsideMinutes = outside;
   const offDay = isOff || !!hol;
   const day = { ...base, workedMinutes: worked };
 

@@ -101,16 +101,23 @@ function rebuildAttendance(staffId, date) {
   const existing = db.get('payroll.dailyAttendance', key) || {};
   if (!punches.length) return existing;
   const firstIn = punches.find(p => p.type === 'in');
-  const lastOut = [...punches].reverse().find(p => p.type === 'out');
-  // worked minutes = sum of in→out pairs
-  let mins = 0, openIn = null;
+  const last = punches[punches.length - 1];
+  // the day is finished only when the last punch is an OUT; IN after an OUT = back inside
+  const lastOut = last.type === 'out' ? last : null;
+  // only IN→OUT pairs are paid: time between an OUT and the next IN is not
+  let mins = 0, openIn = null, outside = 0, outAt = null;
   for (const p of punches) {
-    if (p.type === 'in') openIn = p;
-    else if (openIn) { mins += (new Date(p.at) - new Date(openIn.at)) / 60000; openIn = null; }
+    if (p.type === 'in') {
+      if (outAt) { outside += (new Date(p.at) - new Date(outAt)) / 60000; outAt = null; }
+      openIn = p;
+    } else if (openIn) { mins += (new Date(p.at) - new Date(openIn.at)) / 60000; openIn = null; outAt = p.at; }
   }
+  outside = Math.round(outside);
   const shift = prof.shift || {};
-  const breakMin = lastOut ? Number(shift.breakMinutes) || 0 : 0;
-  const hours = round2(Math.max(0, mins - (mins > 300 ? breakMin : 0)) / 60);
+  // the shift break is not cut again when the person already punched out for longer
+  const gross = mins + outside;
+  const breakMin = lastOut && gross > 300 ? Math.max(0, (Number(shift.breakMinutes) || 0) - outside) : 0;
+  const hours = round2(Math.max(0, mins - breakMin) / 60);
   const ot = round2(Math.max(0, hours - prof.standardHours));
   let status = 'Present';
   const start = parseClock(shift.startTime);
@@ -119,7 +126,6 @@ function rebuildAttendance(staffId, date) {
     if (d.getHours() * 60 + d.getMinutes() > start + (Number(shift.gracePeriodMinutes) || 0)) status = 'Late';
   }
   if (lastOut && hours > 0 && hours < (Number(shift.halfDayMinHours) || 4)) status = 'Half Day';
-  const last = punches[punches.length - 1];
   const row = {
     ...existing,
     _id: key, date, staffId, name: prof.name, role: prof.role, employeeType: prof.employeeType,
@@ -127,6 +133,7 @@ function rebuildAttendance(staffId, date) {
     status,
     checkIn: firstIn ? clock(new Date(firstIn.at)) : existing.checkIn || null,
     checkOut: lastOut ? clock(new Date(lastOut.at)) : null,
+    outsideMinutes: outside,
     hoursWorked: hours,
     overtime: `${ot} hrs`,
     punchMethod: last.method,
@@ -137,6 +144,29 @@ function rebuildAttendance(staffId, date) {
   };
   db.put('payroll.dailyAttendance', row, 'punch');
   return row;
+}
+
+// v4.30, once: days already punched in open months get the paired-time rule
+// (HR-edited days keep HR's times and only get the time spent outside).
+function migratePunchPairs() {
+  if (db.getMeta('punchPairs', false)) return 0;
+  const engine = require('./payrollEngine');
+  let n = 0;
+  db.tx(() => {
+    const days = new Set(db.list('punches').map(p => `${p.date}|${p.staffId}`));
+    for (const key of days) {
+      const [date, staffId] = key.split('|');
+      if (engine.isLocked(date.slice(0, 7))) continue;
+      const row = db.get('payroll.dailyAttendance', key);
+      if (row && (row.hrEdited || row.hrStatus)) {
+        const fresh = rebuildAttendance(staffId, date); // recomputes, then put HR's times back
+        db.put('payroll.dailyAttendance', { ...fresh, checkIn: row.checkIn, checkOut: row.checkOut, hrEdited: row.hrEdited, hrStatus: row.hrStatus, status: row.status }, 'system');
+      } else rebuildAttendance(staffId, date);
+      n++;
+    }
+    db.setMeta('punchPairs', true);
+  });
+  return n;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,5 +183,5 @@ function prevMonth(month) {
 }
 
 module.exports = {
-  staffProfile, hourlyRate, recordPunch, rebuildAttendance, payslip, prevMonth, localDate, clock,
+  staffProfile, hourlyRate, recordPunch, rebuildAttendance, migratePunchPairs, payslip, prevMonth, localDate, clock,
 };
