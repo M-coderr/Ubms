@@ -353,3 +353,23 @@ test('owner manages logins; others cannot', async () => {
   const self = (await owner.get('/api/admin/accounts')).data.accounts.find(a => a.username === 'meet');
   assert.equal((await owner.post(`/api/admin/accounts/${self.id}`, { role: 'staff' })).status, 400);
 });
+
+test('new party from the order form: added once, sales may add, operator / customer may not', async () => {
+  const add = await owner.post('/api/admin/customers', { company: 'Shree Labels', name: 'Ravi', phone: '98200 00000' });
+  assert.equal(add.status, 200, JSON.stringify(add.data));
+  assert.equal(add.data.customer.company, 'Shree Labels');
+  assert.equal(add.data.customer.abbr, 'SL');
+  const dup = await owner.post('/api/admin/customers', { company: '  shree labels ' });
+  assert.equal(dup.status, 409);
+  assert.match(dup.data.error, /already a party/);
+  assert.equal((await operator.post('/api/admin/customers', { company: 'X Prints' })).status, 403);
+  assert.equal((await customer.post('/api/admin/customers', { company: 'Y Prints' })).status, 403);
+  // order desk (sales) can add a party but not a customer login
+  const s = await owner.post('/api/admin/staff', { name: 'Desk Person', role: 'sales', wageType: 'Monthly', monthlySalary: 15000, username: 'desk1' });
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  const desk = client();
+  await desk.post('/api/auth/login', { username: 'desk1', password: s.data.login.password });
+  await desk.post('/api/auth/change-password', { oldPassword: s.data.login.password, newPassword: 'secret-123' });
+  assert.equal((await desk.post('/api/admin/customers', { company: 'Desk Party' })).status, 200);
+  assert.equal((await desk.post('/api/admin/customers', { company: 'Desk Party 2', username: 'dp2' })).status, 403);
+});

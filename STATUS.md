@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.29  
+**Version**: 4.30  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.30 — December 24, 2026
+- Fix: Place Order booked the order for MG Creation when a new party name was typed. Now the order is booked only for a party picked from the list: typing a saved party's exact name selects it; an unknown name shows "Add new party" (company, contact, phone, GSTIN, short code), which saves and selects it; until then the order number and job ticket show "Party not selected" and Confirm & Book is refused with a message. A party name already saved cannot be added twice. Order desk (sales) staff can add parties too, but not customer logins.
 
 ### Version 4.29 — December 24, 2026
 - Only Sundays are paid days off: no paid leave and no extra holidays. Leave types become one "Leave (no pay)"; the Holidays card, "Paid leave" / "Holiday" day choices, "PL left" and the holiday options in the rules are gone (existing settings switched once on restart). Setup page renamed "Payroll Rules".
