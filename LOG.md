@@ -4,6 +4,12 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.38: punches shown as IN/OUT pairs in their own columns
+
+- Owner: IN was shown once while all punches were listed under OUT; wanted INs in the IN column and OUTs in the OUT column. Daily Attendance builds pairs from `att.punches`, one aligned line per pair; >2 pairs folded to first + latest with a "+N more" toggle (row state `openPunches`). Quick edit stays for one-pair days. Payroll day detail shows "in – out" per pair (folded after 2).
+
+---
+
 ## [2026-12-24] — v4.37: punch list folds into a dropdown
 
 - Owner: 17 punches filled the OUT cell. More than 4 punches now show as a `<details>` summary ("17 punches · 2h 40m out, not paid") that opens an IN/OUT list; "Back inside since …" stays visible. Same in the Monthly Payroll day detail.

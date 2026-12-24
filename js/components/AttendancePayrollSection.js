@@ -145,6 +145,7 @@ function AttendancePayrollSection({
   // Instant Inline Edit State for Punch Register
   // { staffId, field: 'checkIn' | 'checkOut', value }
   const [editingPunch, setEditingPunch] = React.useState(null);
+  const [openPunches, setOpenPunches] = React.useState({}); // staffId -> all IN/OUT pairs shown
 
   // Month-wise Report Filters
   const [reportMonth, setReportMonth] = React.useState('2026-11');
@@ -575,6 +576,13 @@ function AttendancePayrollSection({
                   {filteredDailyAttendance.map(att => {
                     const isEditingIn = editingPunch?.staffId === att.staffId && editingPunch?.field === 'checkIn';
                     const isEditingOut = editingPunch?.staffId === att.staffId && editingPunch?.field === 'checkOut';
+                    // several punches: IN times in the IN column, OUT times in the OUT column, one line per pair
+                    const multi = Array.isArray(att.punches) && att.punches.length > 2;
+                    const ptime = (x) => new Date(x.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }).toUpperCase();
+                    const pairs = [];
+                    if (multi) for (const x of att.punches) { if (x.type === 'in') pairs.push({ in: x, out: null }); else if (pairs.length && !pairs[pairs.length - 1].out) pairs[pairs.length - 1].out = x; }
+                    const expanded = !!openPunches[att.staffId] || pairs.length <= 2;
+                    const shownPairs = expanded ? pairs : [pairs[0], pairs[pairs.length - 1]]; // first and latest pair
 
                     return (
                       <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
@@ -593,8 +601,13 @@ function AttendancePayrollSection({
                         </td>
 
                         {/* INSTANT EDIT CHECK-IN */}
-                        <td className="py-3.5 px-4">
-                          {isEditingIn ? (
+                        <td className="py-3.5 px-4 align-top">
+                          {multi ? (
+                            <div className="pt-1">
+                              {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{ptime(pr.in)}</div>)}
+                              {pairs.length > 2 && <button type="button" onClick={() => setOpenPunches(o => ({ ...o, [att.staffId]: !o[att.staffId] }))} className="mt-0.5 text-[10px] font-semibold text-indigo-700 hover:underline">{openPunches[att.staffId] ? 'Show less ▴' : `+${pairs.length - 2} more ▾`}</button>}
+                            </div>
+                          ) : isEditingIn ? (
                             <div className="flex items-center space-x-1.5 animate-fade-in">
                               <input
                                 type="text"
@@ -641,8 +654,13 @@ function AttendancePayrollSection({
                         </td>
 
                         {/* INSTANT EDIT CHECK-OUT */}
-                        <td className="py-3.5 px-4">
-                          {isEditingOut ? (
+                        <td className="py-3.5 px-4 align-top">
+                          {multi ? (
+                            <div className="pt-1">
+                              {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{pr.out ? ptime(pr.out) : (att.date || selectedDate) === todayStr ? <span className="text-amber-700 font-sans text-xs">inside now</span> : <span className="text-rose-700 font-sans text-xs">no OUT</span>}</div>)}
+                              {att.outsideMinutes ? <div className="text-[10px] text-rose-700 mt-0.5">{Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</div> : null}
+                            </div>
+                          ) : isEditingOut ? (
                             <div className="flex items-center space-x-1.5 animate-fade-in">
                               <input
                                 type="text"
@@ -686,25 +704,6 @@ function AttendancePayrollSection({
                               <span className="opacity-0 group-hover:opacity-100 text-indigo-600 text-[10px] font-bold">Edit</span>
                             </div>
                           )}
-                          {Array.isArray(att.punches) && att.punches.length > 2 && (() => {
-                            const t = (x) => new Date(x.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-                            const last = att.punches[att.punches.length - 1];
-                            const out = att.outsideMinutes ? <span className="text-rose-700">{Math.floor(att.outsideMinutes / 60)}h {att.outsideMinutes % 60}m out, not paid</span> : null;
-                            const list = (
-                              <div className="mt-1 space-y-0.5">
-                                {att.punches.map((x, i) => <div key={i} className="flex gap-2 tabular-nums"><span className={`w-7 font-semibold ${x.type === 'in' ? 'text-emerald-700' : 'text-slate-600'}`}>{x.type.toUpperCase()}</span><span>{t(x)}</span></div>)}
-                              </div>
-                            );
-                            return <div className="text-[10px] text-slate-500 mt-0.5 max-w-[220px]">
-                              {att.punches.length <= 4
-                                ? <>{att.punches.map(x => `${x.type} ${t(x)}`).join(' · ')}{out ? <> · {out}</> : null}</>
-                                : <details>
-                                    <summary className="cursor-pointer select-none text-slate-600 font-semibold">{att.punches.length} punches{out ? <span className="font-normal"> · {out}</span> : null}</summary>
-                                    {list}
-                                  </details>}
-                              {last.type === 'in' && <div className="text-amber-700 font-semibold">Back inside since {t(last)}</div>}
-                            </div>;
-                          })()}
                         </td>
 
                         <td className="py-3.5 px-4 font-mono text-slate-700">

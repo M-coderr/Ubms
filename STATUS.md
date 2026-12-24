@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.37  
+**Version**: 4.38  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.38 — December 24, 2026
+- Daily Attendance with several punches: IN times in the IN column and OUT times in the OUT column, one line per pair ("inside now" / "no OUT" for an open pair). More than 2 pairs: first and latest shown, "+N more" opens all. Day detail in Monthly Payroll lists the pairs as "9:00 – 1:00".
 
 ### Version 4.37 — December 24, 2026
 - Many punches in a day: Daily Attendance and the day detail show "N punches · time out" and open the full IN/OUT list on click (up to 4 punches still shown in one line).
