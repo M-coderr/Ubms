@@ -163,8 +163,13 @@ test('creating a record with an id someone else already used is refused', async 
 });
 
 test('owner approves; job cards created; stage follows production', async () => {
+  // the customer's rates are not kept: approval is refused until the owner enters them
   let r = await owner.post('/api/sync', { changes: [{ coll: 'orders', upserts: [{ id: orderId, set: { status: 'approved' } }] }] });
-  assert.equal(r.data.rejected.length, 0);
+  assert.equal(r.data.rejected.length, 1);
+  assert.match(r.data.rejected[0].reason, /Enter the rate/);
+  const priced = db.get('orders', orderId).items.map(it => ({ ...it, unitPrice: it.id === 'IT-A' ? 2.5 : 1.2, total: it.id === 'IT-A' ? 2500 : 600 }));
+  r = await owner.post('/api/sync', { changes: [{ coll: 'orders', upserts: [{ id: orderId, set: { status: 'approved', items: priced, subtotal: 3100, total: 3100 } }] }] });
+  assert.equal(r.data.rejected.length, 0, JSON.stringify(r.data.rejected));
   assert.equal(db.get('orders', orderId).stage, 'approved');
   const steps = ['cutting', 'printing', 'punching', 'handwork', 'dispatch'].map(k => ({ key: k }));
   const job = (id, itemIndex, qty) => ({

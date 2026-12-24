@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.44: customer order form matches Place Order
+
+- Owner asked for the customer form to match v4.39.
+- `CustomerPortal.js`: `rate` state, rate input and validation, default type rate, estimated total, unit rate, tag size inputs (single, per pc, edit modal) and `expectedDelivery` removed; `lastRate` hint for repeat items; `draftStarted` → item on screen validated and booked, or refused with a message; error message shows the server's reason; `image: ''`; `item.orderType`, `item.dimension`, `order.orderType` New / Repeat / Mixed; repeat pick cleared after adding; pc titles from `pcTitles`; re-order of a rejected order clears its rates; register and item tables show "Rate pending"; edit order keeps the factory's rate (read-only) and recomputes the total.
+- `server/app.js` `createOrder`: customer bookings get unitPrice / totals 0, no `expectedDelivery`, priority normal; `lastRate` set from the party's earlier priced orders by item code (browser value ignored). `server/access.js` `guardCustomer`: a change to an item's unitPrice is refused.
+- Tests: `ordercreate.test.js` +2; `flow.test.js` owner now enters rates before approving. Browser: customer books 2,500 pcs → pending, ₹0, no delivery date, "Rate pending" shown; no size or rate fields.
+
 ## [2026-12-24] — v4.43: jurisdiction sentence removed from bills
 
 - Owner: drop only "Subject to Ahmedabad jurisdiction." from the terms in `InvoiceModal.js`; the rest stays.

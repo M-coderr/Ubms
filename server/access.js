@@ -191,6 +191,11 @@ function guardCustomer(ctx, coll, before, after, isDelete) {
       const bad = changedKeys(before, after).filter(k => !CUSTOMER_ORDER_FIELDS.has(k));
       if (bad.length) throw httpError(403, `Customers cannot change: ${bad.join(', ')}`);
       if (after.status !== before.status && after.status !== 'cancelled') throw httpError(403, 'Customers can only cancel a pending order');
+      // rates are set by the factory: a customer edit keeps them as they are
+      const oldRate = new Map((before.items || []).map(it => [it.id, Number(it.unitPrice) || 0]));
+      if ((after.items || []).some(it => (Number(it.unitPrice) || 0) !== (oldRate.get(it.id) || 0))) {
+        throw httpError(403, 'The rate is set by the factory when the order is approved');
+      }
       return;
     }
     case 'messages':

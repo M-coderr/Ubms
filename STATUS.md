@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.43  
+**Version**: 4.44  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -119,6 +119,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.44 — December 24, 2026
+- Customer order form matches Place Order (v4.39): no rate, tag size or delivery date; "Rate pending" in the customer's register until the order is approved; the item on screen is booked with the same checks (no silent drop); server errors shown; no placeholder picture; repeat items keep their size, show last time's rate, and the pick clears after adding; each item New / Repeat. Edit order: rate shown read-only, no tag size.
+- Server: customer bookings are saved with no prices, delivery date or urgency; a customer edit cannot change a rate; an item's "last time" rate is looked up from the party's earlier orders (not taken from the browser).
 
 ### Version 4.43 — December 24, 2026
 - Printed bills no longer say "Subject to Ahmedabad jurisdiction"; the rest of the terms is unchanged.
