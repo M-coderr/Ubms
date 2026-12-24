@@ -78,6 +78,7 @@ const DEFAULT_SETTINGS = {
     liveCheckOffV428: true,      // marks that the v4.28 switch-off below has been done
     saveSnapshot: true,
     speakGreeting: true,         // say "Good morning, Meet" aloud on each punch (v4.33)
+    voiceName: '',               // tablet voice for the greeting; '' = automatic (a man's English voice)
   },
 };
 

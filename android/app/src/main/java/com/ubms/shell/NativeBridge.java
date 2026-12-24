@@ -57,6 +57,13 @@ final class NativeBridge {
         if (s != null) s.speak(text, style);
     }
 
+    /** The tablet's English voices as JSON: { engine, voices: [{ name, lang, net, installed }] }. */
+    @JavascriptInterface
+    public String voices() {
+        Speaker s = activity.speaker();
+        return s == null || !s.ready() ? "{}" : s.voicesJson();
+    }
+
     /** Is the tablet's voice ready? If not, the page uses the browser's own voice. */
     @JavascriptInterface
     public boolean canSpeak() {

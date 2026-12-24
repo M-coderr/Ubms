@@ -96,17 +96,71 @@
     return { hello: `Thank you, ${first}`, line: 'Good night, get home safe!' };
   }
 
-  // The voice: calm, slightly deep British man, a little slow (in the style of
-  // a film butler-assistant). Google's British male voices first; the female
-  // ones are skipped. Changing this needs only a server restart, not a new APK.
-  const VOICE = {
-    lang: 'en-GB',
-    voices: ['en-gb-x-rjs-local', 'en-gb-x-gbd-local', 'en-gb-x-gbb-local', 'en-gb-x-rjs-network', 'en-gb-x-gbd-network', 'en-gb-x-gbb-network'],
-    avoid: ['gba', 'gbc', 'gbg', 'female'],
-    pitch: 0.85,
-    rate: 0.92,
-  };
+  // The voice: a calm British man, a little slow (in the style of a film
+  // butler-assistant). The tablet's voices are read from the app; the first
+  // man's voice found in this order is used, unless HR picked one in setup.
+  // Google "Speech Services" voice names (x-<id>): these ids are men.
+  const MALE_IDS = ['en-gb-x-rjs', 'en-gb-x-gbd', 'en-gb-x-gbb', 'en-us-x-iom', 'en-us-x-iol', 'en-us-x-tpd',
+    'en-au-x-aub', 'en-au-x-aud', 'en-in-x-end', 'en-in-x-ene'];
+  const FEMALE_IDS = ['gba', 'gbc', 'gbg', 'iob', 'iog', 'tpc', 'tpf', 'sfg', 'aua', 'auc', 'ena', 'enc', 'female', '-language'];
   const BROWSER_MALE = /UK English Male|George|Ryan|Daniel|Arthur|Thomas|Oliver|Brian/i;
+  function isMale(name) {
+    const n = String(name).toLowerCase();
+    if (MALE_IDS.some(id => n.startsWith(id))) return true;
+    if (FEMALE_IDS.some(id => n.includes(id))) return false;
+    return /smtm\d|(^|[^e])male/.test(n); // Samsung "…SMTm00…", or a name that says male
+  }
+  function maleRank(name) {
+    const n = String(name).toLowerCase();
+    const i = MALE_IDS.findIndex(id => n.startsWith(id));
+    const base = i < 0 ? 50 : i;
+    return base * 2 + (n.includes('network') ? 1 : 0); // offline first: the gate may lose internet
+  }
+  const voice = { list: null, engine: '', chosen: '', reported: '' };
+
+  function nativeVoices() {
+    const N = window.uBMSNative;
+    if (!N || !N.voices || !N.canSpeak || !N.canSpeak()) return null;
+    try { const o = JSON.parse(N.voices()); return Array.isArray(o.voices) ? o : null; } catch (e) { return null; }
+  }
+
+  // Works out the voice to use; reports the tablet's voices to the server once
+  // (and again when the choice changes) so they show in Face Punch setup.
+  function chooseVoice() {
+    const o = voice.list ? { engine: voice.engine, voices: voice.list } : nativeVoices();
+    if (!o) return;
+    voice.list = o.voices; voice.engine = o.engine || '';
+    const ok = o.voices.filter(v => v.installed !== false);
+    const wanted = state.settings && state.settings.voiceName;
+    const pick = (wanted && ok.find(v => v.name === wanted))
+      || ok.filter(v => isMale(v.name)).sort((a, b) => maleRank(a.name) - maleRank(b.name))[0];
+    voice.chosen = pick ? pick.name : '';
+    const key = `${voice.chosen}|${ok.length}`;
+    if (key !== voice.reported) {
+      voice.reported = key;
+      api('POST', '/api/face/kiosk-voices', {
+        engine: voice.engine, chosen: voice.chosen, maleFound: ok.some(v => isMale(v.name)),
+        voices: o.voices.map(v => ({ ...v, male: isMale(v.name) })),
+      }).catch(() => { voice.reported = ''; });
+    }
+  }
+  // the tablet's voice engine starts a moment after the app: look for it a few times
+  (function waitForVoices(n) {
+    if (window.uBMSNative && window.uBMSNative.voices && !voice.list) chooseVoice();
+    if (!voice.list && n > 0) setTimeout(() => waitForVoices(n - 1), 1500);
+  })(20);
+
+  function voiceStyle() {
+    const chosen = voice.chosen;
+    const v = chosen && voice.list ? voice.list.find(x => x.name === chosen) : null;
+    return {
+      lang: v ? v.lang : 'en-GB',
+      voices: chosen ? [chosen] : MALE_IDS.flatMap(id => [`${id}-local`, `${id}-network`]),
+      avoid: FEMALE_IDS,
+      pitch: !chosen || isMale(chosen) ? 0.9 : 1.0, // a lower woman's voice only sounds odd
+      rate: 0.92,
+    };
+  }
 
   // Spoken with the tablet's own voice in the uBMS Face app, else the browser's.
   function speak(text) {
@@ -114,7 +168,8 @@
     const N = window.uBMSNative;
     try {
       if (N && N.canSpeak && N.canSpeak()) {
-        if (N.speakWith) N.speakWith(text, JSON.stringify(VOICE)); else N.speak(text);
+        if (N.voices) chooseVoice();
+        if (N.speakWith) N.speakWith(text, JSON.stringify(voiceStyle())); else N.speak(text);
         return;
       }
     } catch (e) { /* fall through */ }
@@ -128,7 +183,7 @@
       const v = gb.find(x => BROWSER_MALE.test(x.name)) || gb[0] || voices.find(x => /^en/i.test(x.lang));
       if (v) u.voice = v;
       u.lang = v ? v.lang : 'en-GB';
-      u.pitch = VOICE.pitch; u.rate = VOICE.rate;
+      u.pitch = 0.9; u.rate = 0.92;
       S.speak(u);
     } catch (e) { /* no voice on this device */ }
   }
@@ -187,6 +242,7 @@
     try {
       const d = await api('GET', '/api/face/kiosk');
       state.people = d.people; state.settings = d.settings;
+      if (voice.list) chooseVoice(); // HR may have picked another voice in setup
       $('status').textContent = `${d.people.length} people registered • strictness ${d.settings.matchThreshold}`;
       return true;
     } catch (e) {
@@ -385,6 +441,12 @@
   }
   function closeAdmin() { $('admin').classList.add('hidden'); $('admin').replaceChildren(); state.busy = false; }
   $('reg').addEventListener('click', () => showAdminLogin());
+  // Voice check while setting up: tap the line at the bottom to hear the greeting voice.
+  $('status').addEventListener('click', () => {
+    if (state.busy) return;
+    audioCtx();
+    speak(`${greeting('in', '', Date.now()).hello.replace(/,\s*$/, '')}. Voice check.`);
+  });
 
   $('fs').addEventListener('click', () => { (document.documentElement.requestFullscreen || function () {}).call(document.documentElement); });
   // In the uBMS Face app: already full screen; hold the clock 3 seconds for the

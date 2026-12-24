@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.34  
+**Version**: 4.35  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.35 — December 24, 2026
+- Greeting voice is now chosen from the voices the gate tablet actually has: the first man's English voice found (Google British male voices first, offline before online). The tablet reports its voices to the server; Attendance & Payroll → Setup → Face Punch → Recognition settings shows them in a **Voice on the gate tablet** list to pick from, and explains how to download a man's voice when the tablet has none. New APK (4.35).
 
 ### Version 4.34 — December 24, 2026
 - The voice now says only the greeting ("Good morning, Meet."); the rest stays on the screen, and nothing is spoken when a punch fails. New voice: a calm, slightly deep British man, a little slower (in the style of a film AI butler; the tablet's own voices, not a copy of an actor's voice). Which voice, pitch and speed now come from the server, so future voice changes need no new APK. New APK (4.34).

@@ -4,6 +4,18 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.35: man's voice picked from the tablet's own voice list
+
+- Owner: the greeting still sounds like a woman's voice. Likely causes: the British male voice data is not downloaded (the engine then uses its default, a woman's voice, e.g. `en-GB-language`), or another TTS engine with other voice names.
+- Android: `Speaker.voicesJson()` + bridge `voices()` → `{ engine, voices: [{ name, lang, net, installed }] }` (English only).
+- `kiosk.js` (v10): `isMale()` from Google voice ids (men: en-gb-x-rjs/gbd/gbb, en-us-x-iom/iol/tpd, en-au-x-aub/aud, en-in-x-end/ene; women skipped incl. `-language`), Samsung `SMTm..`, or "male" in the name; `maleRank()` prefers that order, offline first. `voiceName` from setup wins. The chosen exact name is sent in `speakWith`'s style; pitch 0.9 only for a man's voice. The list is reported to `POST /api/face/kiosk-voices` (gate only, stored in meta `kiosk-voices`) on start and when the choice changes; re-chosen on each 5-minute settings refresh.
+- Setup (`PayrollModule.js` ?v=4.35): "Voice on the gate tablet" list (men first), reported device / engine / time, and steps to download English (United Kingdom) voice data when no man's voice was found. `face.voiceName` setting (clipped to 80 chars).
+- Android `Speaker` now asks for Google's engine (`com.google.android.tts`); Samsung phones default to Samsung's own engine. Kiosk: tapping the bottom status line says "Good afternoon. Voice check." (setup aid); setup shows a hint when only American / Indian men's voices are installed.
+- Tried on a Samsung Galaxy M12 (USB, test server): fresh install → check-code dialog (matched the server) → gate sign-in → start-up steps → camera running. The phone reported 51 English voices: no en-GB voice downloaded (so before, the default woman's voice was used); men's voices en-us-x-iom/iol/tpd and en-in-x-end/ene installed; the kiosk picked `en-us-x-iom-local`.
+- Tests: gate reports voices, others refused (403), HR sees the list, `voiceName` reaches the kiosk. 64/64 pass.
+
+---
+
 ## [2026-12-24] — v4.34: greeting-only voice, JARVIS-style voice
 
 - Owner: keep the voice note to the greeting only; use a voice like JARVIS in Iron Man. A real actor's voice cannot be copied; chose the closest style the tablet's voices allow.

@@ -22,7 +22,11 @@ final class Speaker {
     private volatile boolean ready;
     private String lastStyle = "";
 
+    /** Google's engine has known man's voices; Samsung phones default to their own engine. */
+    private static final String GOOGLE_TTS = "com.google.android.tts";
+
     Speaker(Context ctx) {
+        // asks for Google's engine; Android falls back to the default one when it is not installed
         tts = new TextToSpeech(ctx.getApplicationContext(), status -> {
             if (status != TextToSpeech.SUCCESS || tts == null) return;
             tts.setAudioAttributes(new AudioAttributes.Builder()
@@ -31,7 +35,7 @@ final class Speaker {
                 .build());
             apply(new JSONObject());
             ready = true;
-        });
+        }, GOOGLE_TTS);
     }
 
     boolean ready() { return ready; }
@@ -116,6 +120,29 @@ final class Speaker {
     }
 
     private static double clamp(double x, double lo, double hi) { return Math.max(lo, Math.min(hi, x)); }
+
+    /** The tablet's voices, so the page can pick one and HR can see them in setup. */
+    String voicesJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("engine", tts == null ? "" : String.valueOf(tts.getDefaultEngine()));
+            JSONArray list = new JSONArray();
+            Set<Voice> all = tts == null ? null : tts.getVoices();
+            if (all != null) {
+                for (Voice v : all) {
+                    if (!"en".equals(v.getLocale().getLanguage())) continue; // English only: keeps the list short
+                    JSONObject x = new JSONObject();
+                    x.put("name", v.getName());
+                    x.put("lang", v.getLocale().toLanguageTag());
+                    x.put("net", v.isNetworkConnectionRequired());
+                    x.put("installed", usable(v));
+                    list.put(x);
+                }
+            }
+            o.put("voices", list);
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
 
     void stop() { if (tts != null) tts.stop(); }
 

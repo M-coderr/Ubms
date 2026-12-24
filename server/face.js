@@ -83,7 +83,7 @@ function kioskData() {
   const active = new Set(db.list('users.team').filter(m => m.status !== 'Inactive').map(m => m.id));
   const s = getSetting('face');
   return {
-    settings: { matchThreshold: s.matchThreshold, minMargin: s.minMargin, framesNeeded: s.framesNeeded, requireBlink: s.requireBlink, saveSnapshot: s.saveSnapshot, enabled: s.enabled, speakGreeting: s.speakGreeting !== false, punchGapSeconds: pay.punchGapSeconds() },
+    settings: { matchThreshold: s.matchThreshold, minMargin: s.minMargin, framesNeeded: s.framesNeeded, requireBlink: s.requireBlink, saveSnapshot: s.saveSnapshot, enabled: s.enabled, speakGreeting: s.speakGreeting !== false, voiceName: String(s.voiceName || ''), punchGapSeconds: pay.punchGapSeconds() },
     people: db.list('faces').filter(f => active.has(f.id)).map(f => ({ staffId: f.id, name: f.name, descriptors: f.descriptors })),
   };
 }
@@ -131,6 +131,19 @@ function kioskEvent(ctx, { type }) {
   });
   return { ok: true };
 }
+
+// The gate tablet reports its text-to-speech voices so HR can pick one in
+// setup (Face Punch → Recognition settings) when the automatic choice is wrong.
+const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+function reportVoices(ctx, body = {}) {
+  const voices = (Array.isArray(body.voices) ? body.voices : []).slice(0, 300).map(v => ({
+    name: clip(v && v.name, 80), lang: clip(v && v.lang, 20), net: !!(v && v.net), installed: v ? v.installed !== false : false, male: !!(v && v.male),
+  })).filter(v => v.name);
+  const rec = { engine: clip(body.engine, 80), chosen: clip(body.chosen, 80), maleFound: !!body.maleFound, voices, at: new Date().toISOString(), device: ctx.name };
+  db.tx(() => db.setMeta('kiosk-voices', rec));
+  return { ok: true };
+}
+function kioskVoices() { return db.getMeta('kiosk-voices', null); }
 
 function report(month) {
   const punches = db.find('punches', p => p.date.startsWith(month) && p.match);
@@ -181,4 +194,4 @@ function cleanupPhotos() {
   return n;
 }
 
-module.exports = { enroll, remove, list, kioskData, kioskPunch, kioskEvent, report, photo, cleanupPhotos, PHOTO_DAYS };
+module.exports = { enroll, remove, list, kioskData, kioskPunch, kioskEvent, reportVoices, kioskVoices, report, photo, cleanupPhotos, PHOTO_DAYS };
