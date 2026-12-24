@@ -836,6 +836,7 @@ window.uBMS = window.uBMS || {};
                 <Input label="Must beat the next person by" type="number" step="0.01" value={face.minMargin} onChange={e => setFace(f => ({ ...f, minMargin: e.target.value }))} />
                 <Input label="Frames in a row" type="number" value={face.framesNeeded} onChange={e => setFace(f => ({ ...f, framesNeeded: e.target.value }))} />
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!face.requireBlink} onChange={e => setFace(f => ({ ...f, requireBlink: e.target.checked }))} /> Ask for a blink or head turn before punching (slower; blocks someone holding up a photo)</label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.speakGreeting !== false} onChange={e => setFace(f => ({ ...f, speakGreeting: e.target.checked }))} /> Greet aloud on each punch ("Good morning, Meet. Have a great day!")</label>
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.saveSnapshot !== false} onChange={e => setFace(f => ({ ...f, saveSnapshot: e.target.checked }))} /> Save a small photo with each punch (kept 90 days)</label>
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={face.enabled !== false} onChange={e => setFace(f => ({ ...f, enabled: e.target.checked }))} /> Face punch switched on</label>
                 <Btn onClick={async () => { await post('/api/settings/face', face, showToast, 'Saved'); reload(true); }}>Save</Btn>

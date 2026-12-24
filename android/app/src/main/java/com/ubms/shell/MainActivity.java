@@ -75,13 +75,17 @@ public class MainActivity extends Activity {
     private String[] probeList;
     private ObjectAnimator pulse;
     private TextView loadingText;
+    private Speaker speaker;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         cfg = new ServerConfig(this);
         isFace = "face".equals(BuildConfig.APP_KIND);
-        if (isFace) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (isFace) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            speaker = new Speaker(this); // greetings on punch; starts while the page loads
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.night));
@@ -286,6 +290,7 @@ public class MainActivity extends Activity {
     WebView webView() { return web; }
     boolean pageIsOurs() { return cfg.isOurs(pageUrl); }
     void keepPrinter(WebView w) { printer = w; }
+    Speaker speaker() { return speaker; }
 
     private void openOutside(Uri uri) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
@@ -515,6 +520,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (printer != null) printer.destroy();
+        if (speaker != null) speaker.shutdown();
         web.destroy();
         super.onDestroy();
     }

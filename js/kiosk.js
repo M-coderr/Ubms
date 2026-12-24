@@ -76,7 +76,47 @@
     $('clock').textContent = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
     $('date').textContent = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   }
-  function showResult(kind, who, when, ms = 3500) {
+  // ------------------------------------------------------------------ greeting
+  // "Good morning, Meet" on screen and aloud, with a line for the time of day.
+  function greeting(type, fullName, at) {
+    const first = String(fullName || '').trim().split(/\s+/)[0] || '';
+    const d = new Date(at || Date.now());
+    const h = d.getHours();
+    const day = d.getDay(); // 0 Sunday, 1 Monday … 6 Saturday
+    if (type === 'in') {
+      if (h >= 4 && h < 12) return { hello: `Good morning, ${first}`, line: day === 1 ? 'Have a great week!' : 'Have a great day!' };
+      if (h >= 12 && h < 17) return { hello: `Good afternoon, ${first}`, line: 'Welcome!' };
+      if (h >= 17 && h < 22) return { hello: `Good evening, ${first}`, line: 'Have a good shift!' };
+      return { hello: `Hello, ${first}`, line: 'Have a good night shift!' };
+    }
+    if (day === 6 && h >= 12) return { hello: `Thank you, ${first}`, line: 'Enjoy your Sunday!' }; // only Sundays are off
+    if (h >= 4 && h < 12) return { hello: `Goodbye, ${first}`, line: 'Take care!' };
+    if (h >= 12 && h < 17) return { hello: `Goodbye, ${first}`, line: 'See you soon!' };
+    if (h >= 17 && h < 21) return { hello: `Thank you, ${first}`, line: 'Have a lovely evening!' };
+    return { hello: `Thank you, ${first}`, line: 'Good night, get home safe!' };
+  }
+
+  // Spoken with the tablet's own voice in the uBMS Face app, else the browser's.
+  function speak(text) {
+    if (!state.settings || state.settings.speakGreeting === false || !text) return;
+    const N = window.uBMSNative;
+    try { if (N && N.speak && N.canSpeak && N.canSpeak()) { N.speak(text); return; } } catch (e) { /* fall through */ }
+    const S = window.speechSynthesis;
+    if (!S || !window.SpeechSynthesisUtterance) return;
+    try {
+      S.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = S.getVoices();
+      const v = voices.find(x => /en[-_]IN/i.test(x.lang)) || voices.find(x => /^en/i.test(x.lang));
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'en-IN';
+      u.rate = 0.95;
+      S.speak(u);
+    } catch (e) { /* no voice on this device */ }
+  }
+  if (window.speechSynthesis) window.speechSynthesis.getVoices(); // starts loading the voice list
+
+  function showResult(kind, who, when, ms = 3500, voice = '') {
     const r = $('result');
     r.className = kind;
     $('rKind').textContent = kind === 'in' ? 'IN ✓' : kind === 'out' ? 'OUT ✓' : 'Not punched';
@@ -84,6 +124,7 @@
     $('rWhen').textContent = when;
     if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [80, 60, 80] : 150);
     chime(kind);
+    if (voice) setTimeout(() => speak(voice), 450); // just after the chime
     return new Promise(res => setTimeout(() => { r.className = ''; res(); }, ms));
   }
   // Punch sounds: a bright rising chime for IN, a falling one for OUT, and a
@@ -222,15 +263,19 @@
       state.cooldown.set(id, Date.now() + (Number(s.punchGapSeconds) || 10) * 1000);
       state.lastPunched = id;
       state.failedEpisodes = [];
-      const when = `${r.type === 'in' ? 'Welcome' : 'Goodbye'} • ${new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+      const g = greeting(r.type, r.name, r.at);
+      const time = new Date(r.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+      const when = `${g.line} • ${r.type === 'in' ? 'IN' : 'OUT'} at ${time}`;
       const missed = (r.missedOut || []).length
         ? ` — You forgot to punch OUT on ${r.missedOut.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })).join(', ')}. Ask HR or use the staff app.`
         : '';
-      await showResult(r.type, r.name, when + missed, missed ? 7000 : 3500);
+      const voice = `${g.hello}. ${g.line}${missed ? ' Please see HR about a missed punch.' : ''}`;
+      await showResult(r.type, g.hello, when + missed, missed ? 7000 : 3500, voice);
     } catch (e) {
       if (e.status === 401) { state.busy = false; return showLogin(); }
       state.cooldown.set(id, Date.now() + 10 * 1000);
-      await showResult('err', c.name, e.message, 4500);
+      const first = String(c.name || '').split(/\s+/)[0];
+      await showResult('err', c.name, e.message, 4500, /Already punched/i.test(e.message) ? `${first}, you have already punched.` : `Sorry ${first}, please try again.`);
     } finally {
       state.busy = false;
       resetCandidate();

@@ -346,6 +346,7 @@ test('face kiosk: separate login, consent, strict match, blink, snapshot', async
   assert.equal(again.status, 409, 'double punch blocked');
   assert.match(again.data.error, /Wait 10 seconds/, 'gap is 10 seconds (v4.32)');
   assert.equal((await kiosk.get('/api/face/kiosk')).data.settings.punchGapSeconds, 10);
+  assert.equal((await kiosk.get('/api/face/kiosk')).data.settings.speakGreeting, true, 'greets aloud by default (v4.33)');
   await kiosk.post('/api/face/event', { type: 'unrecognised' });
   const m = ok.data.at.slice(0, 7);
   const rep = (await owner.get(`/api/face/report?month=${m}`)).data;

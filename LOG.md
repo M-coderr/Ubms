@@ -4,6 +4,16 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.33: spoken greeting on every punch
+
+- Owner: greet the employee like "Good Morning, Meet" with a message for the time of day, with voice, on every punch.
+- `kiosk.js` (v8): `greeting(type, name, at)` → hello + line by hour (IN: 4–12 morning, Monday "great week"; 12–17 afternoon; 17–22 evening shift; else night shift. OUT: morning "Take care", afternoon "See you soon", 17–21 "lovely evening", else "get home safe"; Saturday after 12 "Enjoy your Sunday!" since only Sundays are off). Result screen: big line = greeting, small line = message • IN/OUT at time. `speak()` 450 ms after the chime: `uBMSNative.speak` when `canSpeak()`, else `speechSynthesis` with an en-IN voice if the device has one. Not punched: "Sorry Meet, please try again." / "Meet, you have already punched."
+- Android: `Speaker` (TextToSpeech, en-IN → UK → US, rate 0.95, media volume), created by `MainActivity` in the face app only; bridge `speak(text)` (own pages only, 300 chars max) and `canSpeak()`; manifest `<queries>` for `TTS_SERVICE` (Android 11+).
+- Setting `face.speakGreeting` (default on; added to existing installs), sent to the kiosk, checkbox in Face Punch setup (`PayrollModule.js` ?v=4.33).
+- Checked: greetings for 10 day/time cases by script; 64/64 tests (kiosk settings carry `speakGreeting`). The voice itself not heard (no speaker / tablet here).
+
+---
+
 ## [2026-12-24] — v4.32: face recognition ready faster; 10-second punch gap
 
 - Owner: face recognition still takes long on the loading screen ("other apps are instant"); later: change the 2-minute punch gap to 10 seconds for now.
