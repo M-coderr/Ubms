@@ -4,6 +4,14 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-24] — v4.29: only Sundays paid off; Paid days column removed
+
+- Owner: "remove paid days column; we give only Sundays as holiday, no other paid leaves".
+- Settings: default `leave_policy.types` = one unpaid type `LWP` "Leave (no pay)". `app.init` once (meta `noPaidLeave`) replaces existing leave types with it and empties `holidays.list`. The engine still supports paid types if a company adds one via the API (hr test sets PL itself).
+- UI: Payroll Rules page (was "& Holidays") loses the Holidays card, "Pay daily-wage staff for holidays", "Also for holidays"; HR day fix offers Leave (no pay) / Sunday-weekly off only; Employees list loses "PL left"; leave types editor loses Paid / Encash boxes. Paid days column removed from the 1–15 and month-end tables.
+
+---
+
 ## [2026-12-24] — v4.28: faster start for uBMS Face, new start-up screens
 
 - Owner: the face app is slow to start and the first loading screen does not look good.

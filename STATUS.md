@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.28  
+**Version**: 4.29  
 **Last Updated**: December 24, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -118,6 +118,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.29 — December 24, 2026
+- Only Sundays are paid days off: no paid leave and no extra holidays. Leave types become one "Leave (no pay)"; the Holidays card, "Paid leave" / "Holiday" day choices, "PL left" and the holiday options in the rules are gone (existing settings switched once on restart). Setup page renamed "Payroll Rules".
+- Monthly Payroll: "Paid days" column removed from the 1–15 and month-end tables (still in the person's detail and CSV).
 
 ### Version 4.28 — December 24, 2026
 - uBMS Face opens much faster: the face-recognition files (about 8 MB) are now kept on the tablet for a month instead of 5 minutes, scripts are sent compressed, and unchanged files are not downloaded again. The app opens the address that worked last time straight away (checking the others at the same time), and the camera, face models and staff list load together. The first punch no longer waits for the detector to warm up.
