@@ -220,6 +220,7 @@ function AdminPortal({
   const [viewMode, setViewMode] = React.useState('table'); // 'table' or 'kanban'
   const [selectedOrder, setSelectedOrder] = React.useState(null);
   const [selectedOrderIds, setSelectedOrderIds] = React.useState([]);
+  const [orderMenu, setOrderMenu] = React.useState(null); // the ⋯ menu of one order: { id, x, y }
   const [previewArtworkUrl, setPreviewArtworkUrl] = React.useState(null);
   const [bulkTargetStatus, setBulkTargetStatus] = React.useState('approved');
   // Admin Order Register Search & Filter State (Same as Customer Side)
@@ -2905,6 +2906,46 @@ function AdminPortal({
     onUpdateOrder(buildStatusUpdate(o, newStg, `Status changed to ${STAGES.find(s => s.key === newStg)?.label || newStg}`, `Updated by ${currentMember.name}.`, formattedDate));
   };
 
+  // The one next step of an order, shown in the Order Register. `main` = a
+  // decision or a start (filled button); the others only open a screen.
+  const nextStep = (o) => {
+    const stage = window.uBMS.orderStage(o);
+    const open = (tab, label, main) => (window.uBMS.canSeeTab(tab) ? { label, main, run: () => setActiveTab(tab) } : null);
+    if (stage === 'pending') {
+      if (!(me && me.permissions.includes('orders.approve'))) return null;
+      return needsRates(o, 'approved')
+        ? { label: 'Enter rates', main: true, run: () => handleOpenOrderReview(o) }
+        : { label: 'Approve', main: true, run: () => handleApproveOrder(o) };
+    }
+    if (stage === 'approved') return { label: 'Start production', main: true, run: () => handleOpenMoveToProduction(o) };
+    if (stage === 'handwork') return open('hw_board', 'Open handwork');
+    if (['cutting', 'printing', 'punching'].includes(stage)) return open('prod_floor', 'Open production');
+    if (stage === 'ready_dispatch') return open('dispatch_queue', 'Dispatch', true);
+    return null;
+  };
+  const menuSteps = (o) => [
+    { label: 'Review order', run: () => handleOpenOrderReview(o) },
+    ...manualStatusOptions(o.status).slice(1).filter(s => s.key !== 'approved').map(s => ({
+      label: { pending: 'Back to awaiting approval', rejected: 'Reject order', cancelled: 'Cancel order' }[s.key] || s.label,
+      danger: ['rejected', 'cancelled'].includes(s.key),
+      run: () => handleManualStatusChange(o, s.key)
+    }))
+  ];
+  const openOrderMenu = (e, o) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const height = menuSteps(o).length * 34 + 10;
+    setOrderMenu({ id: o.id, x: Math.max(8, r.right - 200), y: r.bottom + height + 8 > window.innerHeight ? r.top - height - 4 : r.bottom + 4 });
+  };
+  React.useEffect(() => {
+    if (!orderMenu) return;
+    const close = () => setOrderMenu(null);
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [orderMenu]);
+
   const handleBulkStatusChange = (newStatus) => {
     if (selectedOrderIds.length === 0) return;
     const formattedStage = STAGES.find(s => s.key === newStatus)?.label || newStatus;
@@ -4542,7 +4583,7 @@ function AdminPortal({
                     <col className="w-[124px] min-[1750px]:w-[250px]" />
                     <col className="w-[76px] min-[1750px]:w-[100px]" />
                     <col className="w-[124px] min-[1750px]:w-[140px]" />
-                    <col className="w-[200px] min-[1750px]:w-[210px]" />
+                    <col className="w-[190px] min-[1750px]:w-[210px]" />
                   </colgroup>
                   <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                     <tr>
@@ -4562,7 +4603,7 @@ function AdminPortal({
                       <th className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
                       <th className="py-3 px-3 text-right font-semibold">Qty</th>
                       <th className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
-                      <th className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
+                      <th className="py-3 px-3 font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
                     </tr>
                     {/* Individual search bar below columns matching Customer Side Order Register */}
                     <tr className="bg-slate-50/70 border-b border-slate-200">
@@ -4847,86 +4888,23 @@ function AdminPortal({
                             </div>
                           </td>
 
-                          {/* 7. STATUS & ACTIONS (LAST COLUMN): stays in view when the table scrolls sideways */}
-                          <td className="py-2 px-2 text-center sm:sticky sm:right-0 bg-white">
-                            <div className="flex flex-col items-center justify-center gap-1.5">
-                              {/* Status Pill Badge */}
-                              <div>
-                                <span className={`text-[12px] px-3 py-1 rounded-full font-bold inline-flex items-center space-x-1.5 shadow-2xs ${window.uBMS.orderStageTone(o)}`}>
-                                  <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                  <span>{window.uBMS.orderStageLabel(o)}</span>
-                                </span>
-                              </div>
-
-                              {/* Unapproved / Pending Orders: Show Review Order, Approve & Reject buttons (Production requires approval) */}
-                              {(!o.status || o.status === 'pending' || o.status === 'placed') ? (
-                                <div className="flex items-center justify-center gap-1 w-full">
-                                  <button type="button" onClick={() => handleOpenOrderReview(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 cursor-pointer" title="Check the order and enter its rates">Review</button>
-                                  <button type="button" onClick={() => handleApproveOrder(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 cursor-pointer" title="Approve (production can then start)">Approve</button>
-                                  <button type="button" onClick={() => handleOpenRejectModal(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer" title="Reject with a reason">Reject</button>
-                                </div>
-                              ) : o.status === 'approved' ? (
-                                <div className="flex flex-col items-center gap-1.5 w-full max-w-[150px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenMoveToProduction(o)}
-                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-700 hover:bg-brand-800 text-white shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
-                                    title="Create job card & start production"
-                                  >
-                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    <span>Start Production</span>
-                                  </button>
-                                  {manualStatusOptions(o.status).length > 1 && (
-                                  <select
-                                    value={o.status}
-                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
-                                  >
-                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                                  </select>
-                                  )}
-                                </div>
-                              ) : o.status === 'in_production' ? (
-                                <div className="flex flex-col items-center gap-1.5 w-full max-w-[150px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveTab('prod_floor')}
-                                    className="w-full px-2.5 py-1 rounded-xl text-xs font-medium bg-brand-700 hover:bg-brand-800 text-white shadow-xs transition-colors flex items-center justify-center space-x-1"
-                                    title="View this job in production flow"
-                                  >
-                                    <span>Production Flow &rarr;</span>
-                                  </button>
-                                  {manualStatusOptions(o.status).length > 1 && (
-                                  <select
-                                    value={o.status}
-                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
-                                  >
-                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                                  </select>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="w-full max-w-[150px] space-y-1">
-                                  {o.status === 'rejected' && o.rejectionReason && (
-                                    <div className="text-[12px] text-rose-600 truncate max-w-[140px] mx-auto font-medium" title={o.rejectionReason}>
-                                      {o.rejectionReason}
-                                    </div>
-                                  )}
-                                  {manualStatusOptions(o.status).length > 1 && (
-                                  <select
-                                    value={o.status}
-                                    onChange={(e) => handleManualStatusChange(o, e.target.value)}
-                                    className="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[12px] text-slate-800 focus:outline-none focus:border-slate-500 w-full"
-                                  >
-                                    {manualStatusOptions(o.status).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                                  </select>
-                                  )}
-                                </div>
-                              )}
+                          {/* 7. STATUS: where the order is, its one next step, the rest under ⋯. Stays in view when the table scrolls sideways */}
+                          <td className="py-3 px-3 align-top sm:sticky sm:right-0 bg-white">
+                            <div className={`flex items-center gap-2 text-xs font-semibold ${({ pending: 'text-amber-700', delivered: 'text-emerald-700', rejected: 'text-rose-700', cancelled: 'text-slate-500' })[window.uBMS.orderGroup(o)] || 'text-brand-700'}`}>
+                              <span className="w-2 h-2 rounded-full bg-current shrink-0" aria-hidden="true"></span>
+                              <span>{window.uBMS.orderStageLabel(o)}</span>
+                            </div>
+                            {o.status === 'rejected' && o.rejectionReason && (
+                              <div className="text-[12px] text-slate-500 mt-0.5 truncate" title={o.rejectionReason}>{o.rejectionReason}</div>
+                            )}
+                            <div className="flex items-center gap-1.5 mt-2">
+                              {(() => {
+                                const step = nextStep(o);
+                                return step ? (
+                                  <button type="button" onClick={step.run} className={`flex-1 h-8 px-2 rounded-lg text-xs font-semibold whitespace-nowrap border cursor-pointer transition-colors ${step.main ? 'bg-brand-700 hover:bg-brand-800 text-white border-brand-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'}`}>{step.label}</button>
+                                ) : <span className="flex-1" />;
+                              })()}
+                              <button type="button" onClick={(e) => openOrderMenu(e, o)} aria-haspopup="menu" aria-label={`More actions for ${o.customerOrderId || o.id}`} title="More" className="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-bold cursor-pointer">&#8943;</button>
                             </div>
                           </td>
 
@@ -8229,6 +8207,14 @@ function AdminPortal({
       )}
 
       {/* ARTWORK LIGHTBOX MODAL */}
+      {orderMenu && activeTab === 'all_orders' && orders.some(o => o.id === orderMenu.id) && ReactDOM.createPortal(
+        <div className="fixed inset-0 z-50" onClick={() => setOrderMenu(null)}>
+          <div role="menu" style={{ left: orderMenu.x, top: orderMenu.y, width: 200 }} className="fixed bg-white border border-slate-200 rounded-xl shadow-lg p-1">
+            {menuSteps(orders.find(o => o.id === orderMenu.id)).map((s, i) => (
+              <button key={s.label} type="button" role="menuitem" autoFocus={i === 0} onClick={s.run} className={`block w-full text-left px-3 py-2 rounded-lg text-xs font-medium cursor-pointer focus:outline-none ${s.danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-slate-800 hover:bg-slate-50 focus:bg-slate-50'}`}>{s.label}</button>
+            ))}
+          </div>
+        </div>, document.body)}
       {previewArtworkUrl && (
         <div 
           onClick={() => setPreviewArtworkUrl(null)}

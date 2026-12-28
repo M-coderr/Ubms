@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-28] — v4.48: Order Register status column
+
+- Owner: the status column needs a redesign. `nextStep` gives one action per stage, `menuSteps` the rest in a ⋯ menu (portal, closes on Escape / scroll / click outside); the three buttons, the status dropdown and the pill are gone.
+- An order in production without job cards now offers Start production (it opened the floor, where it was not listed). Approve shows only with `orders.approve`.
+
+---
+
 ## [2026-12-28] — v4.47: Order Register spacing and broken pictures
 
 - Owner asked about the spacing. `AdminPortal.js` all_orders: column widths set once in the colgroup, wider from 1750 px; Rate & Total no longer cuts lakh amounts; rows and tags get more space; `onError` shows the ART box.
