@@ -91,6 +91,39 @@ function Badge({ children, tone = 'slate' }) {
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[12px] font-semibold whitespace-nowrap ${tones[tone] || tones.slate}`}>{children}</span>;
 }
 
+// The ⋯ button of a list row: actions that are not the row's next step.
+// items: [{ label, run, danger }]
+function RowMenu({ items, label }) {
+  const [at, setAt] = React.useState(null);
+  React.useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null);
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const events = [['keydown', onKey], ['scroll', close, true], ['resize', close], ['popstate', close]];
+    events.forEach(([n, f, c]) => window.addEventListener(n, f, c));
+    return () => events.forEach(([n, f, c]) => window.removeEventListener(n, f, c));
+  }, [at]);
+  const toggle = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const height = items.length * 34 + 10;
+    setAt({ left: Math.max(8, r.right - 200), top: r.bottom + height + 8 > window.innerHeight ? r.top - height - 4 : r.bottom + 4 });
+  };
+  if (!items.length) return null;
+  return (
+    <>
+      <button type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!at} aria-label={`More actions for ${label}`} title="More" className="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-bold cursor-pointer">&#8943;</button>
+      {at && ReactDOM.createPortal(
+        <div className="fixed inset-0 z-50" onClick={(e) => { e.stopPropagation(); setAt(null); }}>
+          <div role="menu" style={{ left: at.left, top: at.top, width: 200 }} className="fixed bg-white border border-slate-200 rounded-xl shadow-lg p-1">
+            {items.map((s, i) => (
+              <button key={s.label} type="button" role="menuitem" autoFocus={i === 0} onClick={s.run} className={`block w-full text-left px-3 py-2 rounded-lg text-xs font-medium cursor-pointer focus:outline-none ${s.danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-slate-800 hover:bg-slate-50 focus:bg-slate-50'}`}>{s.label}</button>
+            ))}
+          </div>
+        </div>, document.body)}
+    </>
+  );
+}
+
 function Btn(all) {
   const { children, kind = 'primary', className = '' } = all;
   const props = omit(all, ['children', 'kind', 'className']);
@@ -350,7 +383,7 @@ function ModuleRouter(props) {
 }
 
 Object.assign(window.uBMS, {
-  ui: { inr, num, fmtDate, fmtTime, fmtDateTime, localInput, today, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post },
+  ui: { inr, num, fmtDate, fmtTime, fmtDateTime, localInput, today, useApi, PageHeader, Card, Stat, Badge, Btn, RowMenu, Input, Select, StaffSearch, Modal, Empty, Loading, Table, post },
   OrderTracker, orderProgress, isModuleTab, ModuleRouter
 });
 

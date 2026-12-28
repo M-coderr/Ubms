@@ -2,7 +2,7 @@
 window.uBMS = window.uBMS || {};
 
 (function () {
-  const { inr, num, fmtDate, fmtDateTime, fmtTime, localInput, useApi, PageHeader, Card, Stat, Badge, Btn, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
+  const { inr, num, fmtDate, fmtDateTime, fmtTime, localInput, useApi, PageHeader, Card, Stat, Badge, Btn, RowMenu, Input, Select, Modal, Empty, Loading, Table, post } = window.uBMS.ui;
 
   const STEP_LABEL = { cutting: 'Paper Cutting', printing: 'Printing', punching: 'Punching', done: 'Production done' };
   const STEP_TONE = { cutting: 'blue', printing: 'blue', punching: 'blue', done: 'green' };
@@ -623,19 +623,41 @@ window.uBMS = window.uBMS || {};
   }
 
   // -------------------------------------------------------------------------
-  // Production floor: job cards grouped by number, pcs underneath
+  // Production floor: one list. A job card on the left, a line per pc on the
+  // right with its three steps and the one thing to do next.
   // -------------------------------------------------------------------------
-  function StepPill({ job, step }) {
+  // One step of one pc: done with its count, running, to do, or not yet.
+  function StepCell({ job, step }) {
     const s = job[step] || {};
-    const field = { cutting: 'goodSheetsCut', printing: 'goodSheetsPrinted', punching: 'goodSheetsPunched' }[step];
-    const st = s.status === 'completed' ? 'done' : s.running ? 'working' : job.stage === step ? 'next' : 'wait';
-    const cls = st === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : st === 'working' ? 'bg-brand-50 border-brand-300 text-brand-800' : st === 'next' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-400';
+    const good = s[{ cutting: 'goodSheetsCut', printing: 'goodSheetsPrinted', punching: 'goodSheetsPunched' }[step]];
+    const has = good !== undefined && good !== null;
+    const waste = Number(s.wasteSheets) || 0;
+    const highWaste = waste > (waste + (Number(good) || 0)) * 0.2; // over a fifth of the sheets
+    let main;
+    if (!(job.steps || []).includes(step)) main = <span className="text-slate-400">Not needed</span>;
+    else if (s.running) main = <span className="font-semibold text-brand-700">Running {Math.round((Date.now() - new Date(s.running.startedAt)) / 60000)} min</span>;
+    else if (s.status === 'completed') main = <span className="font-semibold text-emerald-700">&#10003; {has ? num(good) : 'Done'}</span>;
+    else if (job.stage === step) main = <span className="font-semibold text-amber-700">{has && Number(good) > 0 ? `${num(good)} so far` : 'To do'}</span>;
+    else main = <span className="text-slate-300">&mdash;</span>;
     return (
-      <div className={`border rounded-lg px-2 py-1 text-[12px] ${cls}`}>
-        <div className="font-bold">{STEP_LABEL[step]}</div>
-        <div className="tabular-nums">{st === 'working' ? `running ${Math.round((Date.now() - new Date(s.running.startedAt)) / 60000)} min` : s[field] !== undefined && s[field] !== null ? `${num(s[field])} good` : st === 'next' ? 'waiting' : '—'}{s.wasteSheets ? ` • ${num(s.wasteSheets)} waste` : ''}</div>
+      <div className="text-xs tabular-nums">
+        <div className="xl:hidden text-[12px] text-slate-500">{STEP_SHORT[step]}</div>
+        {main}
+        {waste > 0 && <div className={`text-[12px] ${highWaste ? 'text-rose-700 font-semibold' : 'text-slate-500'}`}>{num(waste)} waste</div>}
       </div>
     );
+  }
+  const STEPS = ['cutting', 'printing', 'punching'];
+  const STEP_SHORT = { cutting: 'Cutting', printing: 'Printing', punching: 'Punching' };
+  // the same columns for the heading and every line (stacked below 1280 px)
+  const JOB_COLS = 'xl:grid xl:grid-cols-[270px_minmax(0,1fr)] min-[1750px]:grid-cols-[360px_minmax(0,1fr)] xl:gap-4';
+  const PC_COLS = 'xl:grid xl:grid-cols-[minmax(0,1fr)_100px_100px_100px_132px_32px] min-[1750px]:grid-cols-[minmax(0,1fr)_140px_140px_140px_140px_32px] xl:gap-3 xl:items-center';
+
+  function JobPicture({ src }) {
+    const [bad, setBad] = React.useState(false);
+    return src && !bad
+      ? <img src={src} alt="" onError={() => setBad(true)} className="w-14 h-14 rounded-lg object-contain bg-white border border-slate-200 shrink-0" />
+      : <div className="w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center text-[12px] font-semibold text-slate-400">ART</div>;
   }
 
   const ORDER = ['cutting', 'printing', 'punching', 'done'];
@@ -676,94 +698,103 @@ window.uBMS = window.uBMS || {};
     };
     const cut = (j) => post('/api/production/cut', { jobId: j.jobId }, showToast, `${j.jobId} cut — sent to printing`).then(() => reload(true)).catch(() => {});
 
+    const step = (label, run) => <button type="button" onClick={run} className="w-full sm:w-36 xl:w-full h-9 xl:h-8 px-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-brand-700 hover:bg-brand-800 text-white cursor-pointer">{label}</button>;
     const action = (j) => {
-      if (!canWork || j.stage === 'done' || j.onHold) return null;
-      if (j.stage === 'cutting') return <Btn onClick={() => cut(j)}>Mark cut</Btn>;
+      if (j.stage === 'done') return null;
+      if (j.onHold) return <span className="text-xs text-slate-500">On hold</span>;
+      if (!canWork) return null;
+      if (j.stage === 'cutting') return step('Mark cut', () => cut(j));
       const run = j[j.stage] && j[j.stage].running;
       if (run) {
         const mine = run.startedById === me.profileId || canPlan;
-        return mine ? <Btn onClick={() => setModal({ kind: 'end', job: j })}>End {STEP_LABEL[j.stage]}</Btn> : <span className="text-xs text-brand-700">Running — {run.startedBy}</span>;
+        return mine ? step(`End ${j.stage}`, () => setModal({ kind: 'end', job: j })) : <span className="text-xs text-slate-500">with {run.startedBy}</span>;
       }
-      return <Btn onClick={() => setModal({ kind: 'start', job: j })}>Start {STEP_LABEL[j.stage]}</Btn>;
+      return step(`Start ${j.stage}`, () => setModal({ kind: 'start', job: j }));
     };
 
     return (
       <div>
         <PageHeader
           title="Production Floor"
-          subtitle="One job card per item; each pc is cut, printed and punched separately. Printing and punching are started and ended with the crew, so time and labour cost are recorded automatically."
-          actions={<Btn kind="secondary" onClick={() => reload()}>Refresh</Btn>}
+          subtitle="Every job card, one line for each pc. Press the blue button when a step is done or started."
         />
 
-        {canPlan && (data.waiting || []).length > 0 && (
-          <Card className="mb-4">
-            <div className="text-xs font-semibold text-slate-700 mb-2">Waiting for job cards</div>
-            <div className="flex flex-wrap gap-2">
-              {data.waiting.map(w => (
-                <button key={w.orderId} onClick={() => setModal({ kind: 'create', orderId: w.orderId })} className="text-left border border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-xl px-3 py-2 text-xs">
-                  <div className="font-semibold text-slate-900">{w.customerOrderId} • {w.partyName}</div>
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs">
+          <div className="flex flex-wrap items-center gap-1 p-3 border-b border-slate-200">
+            {['active', 'cutting', 'printing', 'punching', 'hold', 'done'].map(k => (
+              <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k} className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${filter === k ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-50'}`}>
+                {k === 'active' ? 'All' : k === 'hold' ? 'On hold' : k === 'done' ? 'Done' : STEP_SHORT[k]} <span className="font-normal tabular-nums">{groups.filter(g => match(g, k)).length}</span>
+              </button>
+            ))}
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search job, order, party, paper" aria-label="Search job cards" className="ml-auto border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-full sm:w-64" />
+          </div>
+
+          <div className={`hidden px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-500 ${JOB_COLS}`}>
+            <div>Job card</div>
+            <div className={PC_COLS}><div>Pc and paper</div>{STEPS.map(s => <div key={s}>{STEP_SHORT[s]}</div>)}<div>Next step</div><div /></div>
+          </div>
+
+          <div className="divide-y divide-slate-200">
+            {canPlan && filter === 'active' && !q && (data.waiting || []).map(w => (
+              <div key={w.orderId} className="flex flex-wrap items-center gap-3 px-4 py-3 bg-amber-50">
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="font-semibold text-slate-900">Order {w.customerOrderId} &middot; {w.partyName}</div>
                   <div className="text-slate-600">{w.items.join(', ')}</div>
-                </button>
-              ))}
-            </div>
-          </Card>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {['active', 'cutting', 'printing', 'punching', 'hold', 'done'].map(k => (
-            <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${filter === k ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300' : 'bg-white border border-slate-200 text-slate-700'}`}>
-              {k === 'active' ? 'All active' : k === 'hold' ? 'On hold' : STEP_LABEL[k]} ({groups.filter(g => match(g, k)).length})
-            </button>
-          ))}
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search job, order, party, paper" className="ml-auto border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-full sm:w-64" />
-        </div>
-
-        {shown.length === 0 && <Card><Empty>No job cards here.</Empty></Card>}
-
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-          {shown.map(g => {
-            const f = g.pcs[0];
-            const entries = g.pcs.flatMap(p => (p.entries || []).map(e => ({ ...e, pc: p.pcNo })));
-            return (
-              <Card key={g.key}>
-                <div className="flex gap-3">
-                  {f.image ? <img src={f.image} alt="" className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" /> : <div className="w-14 h-14 rounded-xl bg-slate-100 shrink-0" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-slate-900 text-sm">{g.key}</span>
-                      <Badge tone={STEP_TONE[g.stage]}>{STEP_LABEL[g.stage]}</Badge>
-                      {g.urgent && <Badge tone="red">urgent</Badge>}
-                      {g.onHold && <Badge tone="slate">on hold</Badge>}
-                    </div>
-                    <div className="text-xs text-slate-600 truncate">{f.itemName} • {f.partyName} • order {f.customerOrderId}</div>
-                    <div className="text-[12px] text-slate-500 tabular-nums">{num(f.orderQty)} + {num(f.wastageQty || 0)} wastage = {num(f.productionQty)} tags • {g.pcs.length} pc{g.pcs.length === 1 ? '' : 's'}</div>
-                    {f.note && <div className="text-[12px] text-amber-800 mt-0.5">Note: {f.note}</div>}
-                  </div>
                 </div>
-                <div className="mt-3 space-y-2">
-                  {g.pcs.map(j => (
-                    <div key={j.jobId} className="border border-slate-100 rounded-xl p-2">
-                      <div className="flex flex-wrap items-center gap-2 text-xs mb-1.5">
-                        <span className="font-semibold text-slate-900">P{j.pcNo || 1}{j.cardTitle ? ` · ${j.cardTitle}` : ''}</span>
-                        <span className="text-slate-500 truncate">{j.paperName} • {num(j.ups)} ups • {num(j.issuedSheets)} sheets{j.numPrintingColors ? ` • ${j.numPrintingColors} col` : ''}</span>
-                        <span className="ml-auto">{action(j)}</span>
+                <span className="hidden sm:inline text-xs font-semibold text-amber-800">No job card yet</span>
+                <button type="button" onClick={() => setModal({ kind: 'create', orderId: w.orderId })} className="h-8 px-3 rounded-lg text-xs font-semibold bg-brand-700 hover:bg-brand-800 text-white cursor-pointer">Make job card</button>
+              </div>
+            ))}
+
+            {shown.length === 0 && <Empty>No job cards here.</Empty>}
+
+            {shown.map(g => {
+              const f = g.pcs[0];
+              const entries = g.pcs.flatMap(p => (p.entries || []).map(e => ({ ...e, pc: p.pcNo })));
+              const live = canPlan && g.stage !== 'done';
+              const menu = live ? [
+                { label: g.onHold ? 'Resume' : 'Put on hold', run: () => hold(g) },
+                ...(g.onHold ? [] : [{ label: 'Enter a step by hand', run: () => setModal({ kind: 'manual', job: g.pcs.find(p => p.stage !== 'done') }) }]),
+                { label: 'Cancel job card', danger: true, run: () => cancel(g) }
+              ] : [];
+              return (
+                <div key={g.key} className="px-4 py-3">
+                  <div className={JOB_COLS}>
+                    <div className="flex gap-3 min-w-0">
+                      <JobPicture src={f.image} />
+                      <div className="min-w-0 flex-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900 text-sm">{g.key}</span>
+                          <span className="font-semibold text-slate-700 break-all">{f.itemName}</span>
+                          {g.urgent && <Badge tone="red">Urgent</Badge>}
+                          {g.onHold && <Badge tone="slate">On hold</Badge>}
+                        </div>
+                        <div className="text-slate-700 break-words">{f.partyName} &middot; order {f.customerOrderId}</div>
+                        <div className="text-slate-500 tabular-nums" title={`${num(f.orderQty)} ordered + ${num(f.wastageQty || 0)} wastage`}>{num(f.productionQty)} tags <span className="whitespace-nowrap">({num(f.orderQty)} + {num(f.wastageQty || 0)})</span></div>
+                        {f.note && <div className="text-amber-800">Note: {f.note}</div>}
+                        <div className="flex flex-wrap gap-3 mt-1">
+                          <button type="button" className="font-semibold text-brand-700 hover:underline cursor-pointer" onClick={() => setModal({ kind: 'form', group: g })}>Order form</button>
+                          {entries.length > 0 && <button type="button" aria-expanded={!!open[g.key]} className="font-semibold text-slate-600 hover:underline cursor-pointer" onClick={() => setOpen(o => ({ ...o, [g.key]: !o[g.key] }))}>{open[g.key] ? 'Hide entries' : `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`}</button>}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-2">{(j.steps || []).map(s => <StepPill key={s} job={j} step={s} />)}</div>
+                      <div className="xl:hidden"><RowMenu items={menu} label={g.key} /></div>
                     </div>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 mt-3 text-xs">
-                  <button className="underline font-semibold text-slate-900" onClick={() => setModal({ kind: 'form', group: g })}>Order form</button>
-                  {canPlan && g.stage !== 'done' && <button className="underline text-slate-700" onClick={() => hold(g)}>{g.onHold ? 'Resume' : 'Hold'}</button>}
-                  {canPlan && g.stage !== 'done' && <button className="underline text-rose-700" onClick={() => cancel(g)}>Cancel</button>}
-                  {canPlan && g.stage !== 'done' && !g.onHold && <button className="underline text-slate-500" onClick={() => setModal({ kind: 'manual', job: g.pcs.find(p => p.stage !== 'done') })}>Manual entry</button>}
-                  {entries.length > 0 && (
-                    <button className="underline text-slate-600 ml-auto" onClick={() => setOpen(o => ({ ...o, [g.key]: !o[g.key] }))}>
-                      {open[g.key] ? 'Hide' : 'Show'} {entries.length} entr{entries.length === 1 ? 'y' : 'ies'}
-                    </button>
-                  )}
-                </div>
-                {open[g.key] && (
+                    <div className="divide-y divide-slate-100 mt-2 xl:mt-0">
+                      {g.pcs.map((j, i) => (
+                        <div key={j.jobId} className={`py-2.5 xl:first:pt-0 xl:last:pb-0 ${PC_COLS}`}>
+                          <div className="min-w-0 text-xs">
+                            <div className="font-semibold text-slate-900">{j.cardTitle || `Pc ${j.pcNo || 1}`}</div>
+                            <div className="text-slate-500 break-words">{j.paperName}</div>
+                            <div className="text-slate-500 tabular-nums">{num(j.issuedSheets)} sheets &middot; {num(j.ups)} ups{j.numPrintingColors ? ` · ${j.numPrintingColors} colour${Number(j.numPrintingColors) === 1 ? '' : 's'}` : ''}</div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 my-2 xl:my-0 xl:contents">{STEPS.map(s => <StepCell key={s} job={j} step={s} />)}</div>
+                          <div>{action(j)}</div>
+                          <div className="hidden xl:block">{i === 0 && <RowMenu items={menu} label={g.key} />}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {open[g.key] && (
                   <div className="mt-3">
                     <Table head={['Pc', 'Step', 'When', 'Hours', 'Crew', { label: 'Good', right: true }, { label: 'Waste', right: true }, ...(can(me, 'production.costing') ? [{ label: 'Labour', right: true }] : [])]}>
                       {entries.map(e => (
@@ -781,9 +812,10 @@ window.uBMS = window.uBMS || {};
                     </Table>
                   </div>
                 )}
-              </Card>
-            );
-          })}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {modal && modal.kind === 'create' && <JobCardCreate orderId={modal.orderId} showToast={showToast} onClose={close} />}

@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-28] — v4.49: Production Floor as a list
+
+- Owner did not like the 2x2 grid. `ProductionFloor`: one list, `StepCell` instead of the boxes, `JobPicture` with an ART box, stacked below 1280 px. The Refresh button is gone (the list refreshes by itself).
+- `RowMenu` (⋯) moved to the shared parts in `Modules.js`; the Order Register uses it too.
+
+---
+
 ## [2026-12-28] — v4.48: Order Register status column
 
 - Owner: the status column needs a redesign. `nextStep` gives one action per stage, `menuSteps` the rest in a ⋯ menu (portal, closes on Escape / scroll / click outside); the three buttons, the status dropdown and the pill are gone.

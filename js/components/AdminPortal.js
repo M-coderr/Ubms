@@ -220,7 +220,6 @@ function AdminPortal({
   const [viewMode, setViewMode] = React.useState('table'); // 'table' or 'kanban'
   const [selectedOrder, setSelectedOrder] = React.useState(null);
   const [selectedOrderIds, setSelectedOrderIds] = React.useState([]);
-  const [orderMenu, setOrderMenu] = React.useState(null); // the ⋯ menu of one order: { id, x, y }
   const [previewArtworkUrl, setPreviewArtworkUrl] = React.useState(null);
   const [bulkTargetStatus, setBulkTargetStatus] = React.useState('approved');
   // Admin Order Register Search & Filter State (Same as Customer Side)
@@ -2931,20 +2930,6 @@ function AdminPortal({
       run: () => handleManualStatusChange(o, s.key)
     }))
   ];
-  const openOrderMenu = (e, o) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const height = menuSteps(o).length * 34 + 10;
-    setOrderMenu({ id: o.id, x: Math.max(8, r.right - 200), y: r.bottom + height + 8 > window.innerHeight ? r.top - height - 4 : r.bottom + 4 });
-  };
-  React.useEffect(() => {
-    if (!orderMenu) return;
-    const close = () => setOrderMenu(null);
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
-  }, [orderMenu]);
 
   const handleBulkStatusChange = (newStatus) => {
     if (selectedOrderIds.length === 0) return;
@@ -4904,7 +4889,7 @@ function AdminPortal({
                                   <button type="button" onClick={step.run} className={`flex-1 h-8 px-2 rounded-lg text-xs font-semibold whitespace-nowrap border cursor-pointer transition-colors ${step.main ? 'bg-brand-700 hover:bg-brand-800 text-white border-brand-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'}`}>{step.label}</button>
                                 ) : <span className="flex-1" />;
                               })()}
-                              <button type="button" onClick={(e) => openOrderMenu(e, o)} aria-haspopup="menu" aria-label={`More actions for ${o.customerOrderId || o.id}`} title="More" className="w-8 h-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-bold cursor-pointer">&#8943;</button>
+                              <window.uBMS.ui.RowMenu items={menuSteps(o)} label={o.customerOrderId || o.id} />
                             </div>
                           </td>
 
@@ -8207,14 +8192,6 @@ function AdminPortal({
       )}
 
       {/* ARTWORK LIGHTBOX MODAL */}
-      {orderMenu && activeTab === 'all_orders' && orders.some(o => o.id === orderMenu.id) && ReactDOM.createPortal(
-        <div className="fixed inset-0 z-50" onClick={() => setOrderMenu(null)}>
-          <div role="menu" style={{ left: orderMenu.x, top: orderMenu.y, width: 200 }} className="fixed bg-white border border-slate-200 rounded-xl shadow-lg p-1">
-            {menuSteps(orders.find(o => o.id === orderMenu.id)).map((s, i) => (
-              <button key={s.label} type="button" role="menuitem" autoFocus={i === 0} onClick={s.run} className={`block w-full text-left px-3 py-2 rounded-lg text-xs font-medium cursor-pointer focus:outline-none ${s.danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-slate-800 hover:bg-slate-50 focus:bg-slate-50'}`}>{s.label}</button>
-            ))}
-          </div>
-        </div>, document.body)}
       {previewArtworkUrl && (
         <div 
           onClick={() => setPreviewArtworkUrl(null)}
