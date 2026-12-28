@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.46  
+**Version**: 4.47  
 **Last Updated**: December 28, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -121,6 +121,10 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.47 — December 28, 2026
+- Order Register: wider Dori & Plastic, order number on one line and full totals on wide screens; more space around the tags; a picture that cannot be opened shows an ART box.
+- Broken sample pictures in old orders and bills are repaired once when the server starts.
 
 ### Version 4.46 — December 28, 2026
 Full check of the project: wrong figures, risky saves and slow loading fixed.

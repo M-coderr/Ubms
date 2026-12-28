@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-28] — v4.47: Order Register spacing and broken pictures
+
+- Owner asked about the spacing. `AdminPortal.js` all_orders: column widths set once in the colgroup, wider from 1750 px; Rate & Total no longer cuts lakh amounts; rows and tags get more space; `onError` shows the ART box.
+- `repairSampleArtwork` (`server/app.js`, once): `&bull;` → `&#8226;` inside stored SVG pictures. Test in `audit.test.js`.
+
+---
+
 ## [2026-12-28] — v4.46: project check — figures, safe saves, speed, registers
 
 - `accounting.js`: net sale = total − tax for P&L and GST (the discount was ignored; bills without `subtotal` counted as 0); order profit carries the bill's discount; receivables skip cancelled bills; local dates instead of UTC; manual loan repayments appear in the cash book; deleting a purchase reverses its paper stock.

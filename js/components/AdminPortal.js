@@ -4534,19 +4534,19 @@ function AdminPortal({
               <div className="overflow-x-auto mt-4 rounded-xl border border-slate-200 bg-white">
                 <table className="w-full table-fixed min-w-[1000px] text-left text-xs text-slate-700">
                   <colgroup>
-                    <col style={{ width: '36px' }} />
-                    <col style={{ width: '124px' }} />
-                    <col style={{ width: '68px' }} />
-                    <col style={{ width: '118px' }} />
-                    <col style={{ width: 'auto' }} />
-                    <col style={{ width: '118px' }} />
-                    <col style={{ width: '76px' }} />
-                    <col style={{ width: '104px' }} />
-                    <col style={{ width: '204px' }} />
+                    <col className="w-[36px]" />
+                    <col className="w-[124px] min-[1750px]:w-[196px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-[110px] min-[1750px]:w-[170px]" />
+                    <col />
+                    <col className="w-[124px] min-[1750px]:w-[250px]" />
+                    <col className="w-[76px] min-[1750px]:w-[100px]" />
+                    <col className="w-[124px] min-[1750px]:w-[140px]" />
+                    <col className="w-[200px] min-[1750px]:w-[210px]" />
                   </colgroup>
                   <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                     <tr>
-                      <th style={{ width: '36px' }} className="py-3 px-3 text-center">
+                      <th className="py-3 px-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredAdminOrders.length > 0 && selectedOrderIds.length === filteredAdminOrders.length}
@@ -4555,14 +4555,14 @@ function AdminPortal({
                           title="Select / Deselect All Orders"
                         />
                       </th>
-                      <th style={{ width: '124px' }} className="py-3 px-3 font-semibold">Order ID</th>
-                      <th style={{ width: '68px' }} className="py-3 px-3 text-center font-semibold">Artwork</th>
-                      <th style={{ width: '118px' }} className="py-3 px-3 font-semibold">Customer</th>
-                      <th className="py-3 px-4 font-semibold">Brand &amp; Item Specs</th>
-                      <th style={{ width: '118px' }} className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
-                      <th style={{ width: '76px' }} className="py-3 px-3 text-right font-semibold">Qty</th>
-                      <th style={{ width: '104px' }} className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
-                      <th style={{ width: '204px' }} className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
+                      <th className="py-3 px-3 font-semibold">Order ID</th>
+                      <th className="py-3 px-1 text-center font-semibold">Artwork</th>
+                      <th className="py-3 px-3 font-semibold">Customer</th>
+                      <th className="py-3 px-3 font-semibold">Brand &amp; Item Specs</th>
+                      <th className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
+                      <th className="py-3 px-3 text-right font-semibold">Qty</th>
+                      <th className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
+                      <th className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
                     </tr>
                     {/* Individual search bar below columns matching Customer Side Order Register */}
                     <tr className="bg-slate-50/70 border-b border-slate-200">
@@ -4612,7 +4612,7 @@ function AdminPortal({
                         </div>
                       </th>
                       {/* Search: Brand & Item Specs */}
-                      <th className="py-2.5 px-4 font-normal">
+                      <th className="py-2.5 px-3 font-normal">
                         <div className="relative">
                           <input
                             type="text"
@@ -4737,7 +4737,7 @@ function AdminPortal({
                           className={`hover:bg-slate-50 transition-colors ${isSelected ? 'bg-slate-50/90' : ''}`}
                         >
                           {/* 0. BULK SELECT CHECKBOX */}
-                          <td className="py-2 px-3 text-center">
+                          <td className="py-3 px-3 text-center">
                             <input
                               type="checkbox"
                               checked={isSelected}
@@ -4747,9 +4747,9 @@ function AdminPortal({
                           </td>
 
                           {/* 1. ORDER ID (COMPACT) */}
-                          <td className="py-2 px-3 w-32 align-top">
-                            <div className="font-mono font-bold text-slate-900 text-xs leading-tight tracking-tight break-all" title={o.id}>
-                              {o.id}
+                          <td className="py-3 px-3 align-top">
+                            <div className="font-mono font-bold text-slate-900 text-xs leading-tight tracking-tight" title={o.id}>
+                              {String(o.id).replace('ORD-', 'ORD-|').split('|').map((part, i) => <React.Fragment key={i}>{i > 0 && <wbr />}<span className="whitespace-nowrap">{part}</span></React.Fragment>)}
                             </div>
                             {o.customerOrderId && (
                               <div className="font-mono font-bold text-[12px] text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded inline-block mt-1">
@@ -4762,8 +4762,8 @@ function AdminPortal({
                           </td>
 
                           {/* 2. ARTWORK (CLICK TO ENLARGE LIGHTBOX) */}
-                          <td className="py-2 px-3 w-20 align-top text-center">
-                            {firstItem.image ? (
+                          <td className="py-3 px-3 align-top text-center">
+                            {firstItem.image && (
                               <div 
                                 onClick={() => setPreviewArtworkUrl(firstItem.image)}
                                 className="relative group cursor-pointer inline-block"
@@ -4771,27 +4771,27 @@ function AdminPortal({
                               >
                                 <img 
                                   src={firstItem.image} 
-                                  alt="Artwork" 
+                                  alt="" 
+                                  onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; e.currentTarget.parentElement.nextElementSibling.style.display = 'flex'; }}
                                   className="w-11 h-11 object-contain rounded-xl border border-slate-200 bg-white shadow-2xs group-hover:border-slate-400 group-hover:scale-105 transition-all" 
                                 />
                                 <div className="absolute inset-0 bg-black/30 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-medium transition-opacity">
                                   Zoom
                                 </div>
                               </div>
-                            ) : (
-                              <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-400 mx-auto">
-                                ART
-                              </div>
                             )}
+                            <div style={{ display: firstItem.image ? 'none' : 'flex' }} className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 items-center justify-center text-xs font-bold text-slate-400 mx-auto">
+                                ART
+                            </div>
                           </td>
 
                           {/* 3. CUSTOMER NAME */}
-                          <td className="py-2 px-3 w-36 align-top">
+                          <td className="py-3 px-3 align-top">
                             <div className="font-bold text-slate-900 text-sm leading-snug">{o.customerCompany}</div>
                           </td>
 
                           {/* 4. BRAND AND ITEM SPECS (CLEANED - NO REDUNDANT QTY/RATE) */}
-                          <td className="py-2 px-3 align-top">
+                          <td className="py-3 px-3 align-top">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="break-all font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
                                 {firstItem.itemCode || firstItem.name || 'ITEM'}
@@ -4800,7 +4800,7 @@ function AdminPortal({
                                 {firstItem.brandName || o.customerCompany}
                               </span>
                             </div>
-                            <div className="mt-1 flex flex-wrap gap-1.5 items-center">
+                            <div className="mt-1.5 flex flex-wrap gap-1.5 items-center">
                               <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium text-[12px]">
                                 {firstItem.type || 'Tag'}
                               </span>
@@ -4816,7 +4816,7 @@ function AdminPortal({
                           </td>
 
                           {/* 5. DORI AND PLASTIC (opens the review, where the rates are) */}
-                          <td className="py-2 px-3 align-top">
+                          <td className="py-3 px-3 align-top">
                             <button type="button" onClick={() => handleOpenOrderReview(o)} className="w-full text-left text-xs text-slate-600 hover:text-brand-700 cursor-pointer" title="Open the order review to see or change rates">
                               {[['Dori', firstItem.dori, firstItem.doriRate], ['Plastic', firstItem.plastic, firstItem.plasticRate]].map(([label, val, rate]) => (
                                 <span key={label} className="block">{label}: <strong className="text-slate-900">{val || 'None'}</strong>{Number(rate) > 0 ? <span className="text-slate-500"> ₹{Number(rate).toFixed(2)}</span> : null}</span>
@@ -4825,7 +4825,7 @@ function AdminPortal({
                           </td>
 
                           {/* 6. QTY (SEPARATE COLUMN) */}
-                          <td className="py-2 px-3 w-24 align-top text-right">
+                          <td className="py-3 px-3 align-top text-right">
                             <div className="font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
                               {Number(firstItem.quantity || 0).toLocaleString()}
                             </div>
@@ -4838,11 +4838,11 @@ function AdminPortal({
                           </td>
 
                           {/* 7. RATE & TOTAL AMOUNT (MERGED COLUMN) */}
-                          <td className="py-2 px-3 w-32 align-top text-right">
+                          <td className="py-3 px-3 align-top text-right">
                             <div className="font-mono font-semibold text-slate-700 text-xs whitespace-nowrap">
                               {formatCurrency(firstItem.unitPrice || 0)} <span className="text-[12px] text-slate-400 font-normal">/pc</span>
                             </div>
-                            <div className="font-mono font-bold text-slate-900 text-sm mt-1 whitespace-nowrap">
+                            <div className="font-mono font-bold text-slate-900 text-xs min-[1750px]:text-sm mt-1 whitespace-nowrap">
                               {formatCurrency(o.total)}
                             </div>
                           </td>

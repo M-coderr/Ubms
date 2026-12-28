@@ -132,6 +132,18 @@ test('only the lists that changed get a new revision', () => {
   assert.ok(after.invoices > before.invoices);
 });
 
+test('sample artwork with a mark browsers refuse is repaired once', () => {
+  const pic = (t) => `data:image/svg+xml;base64,${Buffer.from(`<svg><text>A ${t} B</text></svg>`).toString('base64')}`;
+  const good = 'data:image/jpeg;base64,/9j/4AAQ';
+  db.tx(() => { db.setMeta('svgBullet', false); db.put('orders', { id: 'O-PIC', customerId, status: 'pending', total: 5, items: [{ id: 'A', image: pic('&bull;') }, { id: 'B', image: good }] }, 'test'); });
+  assert.equal(app.repairSampleArtwork(), 1);
+  const o = db.get('orders', 'O-PIC');
+  assert.equal(o.items[0].image, pic('&#8226;'));
+  assert.equal(o.items[1].image, good);
+  assert.equal(o.total, 5);
+  assert.equal(app.repairSampleArtwork(), 0);
+});
+
 test('screens are sent as plain JavaScript', async () => {
   const vm = require('node:vm');
   for (const f of ['js/app.js', 'js/components/AdminPortal.js', 'js/components/CustomerPortal.js', 'js/components/AttendancePayrollSection.js']) {

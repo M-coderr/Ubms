@@ -801,6 +801,28 @@ async function handle(req, res) {
 }
 
 // One-time setup on start.
+// v4.47, once: the first sample artwork used "&bull;", which is not allowed in
+// an SVG picture, so browsers showed a broken image. Only that mark is changed.
+function repairSampleArtwork() {
+  if (db.getMeta('svgBullet', false)) return 0;
+  const fix = (text) => text.replace(/(data:image\/svg\+xml;base64,)([A-Za-z0-9+/=]+)/g, (all, head, b64) => {
+    const svg = Buffer.from(b64, 'base64').toString('utf8');
+    return svg.includes('&bull;') ? head + Buffer.from(svg.split('&bull;').join('&#8226;'), 'utf8').toString('base64') : all;
+  });
+  let n = 0;
+  db.tx(() => {
+    for (const coll of ['orders', 'invoices', 'production', 'products', 'estimates']) {
+      for (const rec of db.list(coll)) {
+        const before = JSON.stringify(rec);
+        const after = fix(before);
+        if (after !== before) { db.put(coll, JSON.parse(after), 'system'); n++; }
+      }
+    }
+    db.setMeta('svgBullet', true);
+  });
+  return n;
+}
+
 function init() {
   db.open();
   const imported = db.importLegacy();
@@ -808,6 +830,7 @@ function init() {
     wf.ensureSettings();
     for (const o of db.list('orders')) wf.reconcileOrder(o.id);
   });
+  repairSampleArtwork();
   const seeded = auth.seedAccounts();
   engine.migrateAdvancePeriods();
   require('./payroll').migratePunchPairs();
@@ -823,4 +846,4 @@ function init() {
   return { imported, seeded };
 }
 
-module.exports = { handle, init, warmScreens, createOrder, routes, permissionsFor };
+module.exports = { handle, init, repairSampleArtwork, warmScreens, createOrder, routes, permissionsFor };
