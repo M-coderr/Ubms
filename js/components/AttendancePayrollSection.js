@@ -19,7 +19,6 @@ function AttendancePayrollSection({
   const dailyAttendance = payroll?.dailyAttendance || [];
   // the dashboard shows today only (the register keeps every day)
   const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
-  const todaysAttendance = dailyAttendance.filter(a => a.date === todayStr);
   const pieceRateLedger = payroll?.pieceRateLedger || [];
   
   // Default Factory Shifts with PagarBook Shift Types (Monthly Basis vs Daily Basis)
@@ -87,46 +86,8 @@ function AttendancePayrollSection({
     }
   ];
 
-  // Default Staff Loans & Advance EMI Ledger
-  const loans = (payroll?.loans && payroll.loans.length > 0) ? payroll.loans : [
-    {
-      loanId: 'LOAN-001',
-      staffId: 'USR-PRN-01',
-      staffName: 'Kanu',
-      role: 'Printing Operator',
-      department: 'Printing Unit',
-      principalAmount: 20000,
-      disbursedDate: '2026-10-10',
-      reason: 'Family Medical Emergency',
-      monthlyEmi: 2000,
-      totalTenureMonths: 10,
-      totalRepaid: 4000,
-      remainingBalance: 16000,
-      status: 'Active',
-      repaymentHistory: [
-        { emiNo: 1, date: '2026-10-31', amount: 2000, method: 'Salary Auto-Deduction', note: 'October Salary EMI' },
-        { emiNo: 2, date: '2026-11-01', amount: 2000, method: 'Salary Auto-Deduction', note: 'November Salary EMI' }
-      ]
-    },
-    {
-      loanId: 'LOAN-002',
-      staffId: 'USR-LAB-01',
-      staffName: 'Sumit',
-      role: 'Dori Plastic Artisan',
-      department: 'Handwork & Assembly Unit',
-      principalAmount: 10000,
-      disbursedDate: '2026-10-20',
-      reason: 'Festival & Travel Advance',
-      monthlyEmi: 1000,
-      totalTenureMonths: 10,
-      totalRepaid: 1000,
-      remainingBalance: 9000,
-      status: 'Active',
-      repaymentHistory: [
-        { emiNo: 1, date: '2026-10-31', amount: 1000, method: 'Salary Auto-Deduction', note: 'October Settlement' }
-      ]
-    }
-  ];
+  // Staff loans & EMI ledger
+  const loans = payroll?.loans || [];
 
   // Local state for filters and controls
   const [selectedDate, setSelectedDate] = React.useState(todayStr);
@@ -148,7 +109,7 @@ function AttendancePayrollSection({
   const [openPunches, setOpenPunches] = React.useState({}); // staffId -> all IN/OUT pairs shown
 
   // Month-wise Report Filters
-  const [reportMonth, setReportMonth] = React.useState('2026-11');
+  const [reportMonth, setReportMonth] = React.useState(todayStr.slice(0, 7));
   const [reportEmployeeId, setReportEmployeeId] = React.useState('all');
   const [viewingStaffCalendar, setViewingStaffCalendar] = React.useState(null);
 
@@ -157,37 +118,12 @@ function AttendancePayrollSection({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Helper: Parse '08:30 AM' or '17:00' to minutes from midnight
-  const parseTimeToMinutes = (timeStr) => {
-    if (!timeStr || timeStr === '--:--') return null;
-    const clean = timeStr.trim();
-    const isPM = clean.toUpperCase().includes('PM');
-    const isAM = clean.toUpperCase().includes('AM');
-    const parts = clean.replace(/AM|PM/i, '').trim().split(':');
-    let hours = parseInt(parts[0], 10);
-    const minutes = parseInt(parts[1], 10) || 0;
-    if (isPM && hours < 12) hours += 12;
-    if (isAM && hours === 12) hours = 0;
-    return hours * 60 + minutes;
-  };
-
-  // Helper: Format minutes from midnight to '09:00 AM'
-  const formatMinutesToTime = (totalMinutes) => {
-    if (totalMinutes === null || isNaN(totalMinutes)) return '--:--';
-    let hours = Math.floor(totalMinutes / 60) % 24;
-    const minutes = totalMinutes % 60;
-    const period = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12 || 12;
-    const mm = minutes < 10 ? `0${minutes}` : minutes;
-    const hh = hours < 10 ? `0${hours}` : hours;
-    return `${hh}:${mm} ${period}`;
-  };
-
   // --- STATS COMPUTATION ---
   const totalStaffCount = staffSummary.filter(s => !s.leaveDate).length;
   function totalStaffCountActive() { return totalStaffCount; }
-  const presentCount = todaysAttendance.filter(a => a.checkIn && !['Absent', 'Paid Leave', 'Unpaid Leave'].includes(a.status)).length;
-  const lateCount = todaysAttendance.filter(a => a.status === 'Late').length;
+  const dayRows = dailyAttendance.filter(a => a.date === selectedDate);
+  const presentCount = dayRows.filter(a => (a.checkIn || ['present', 'half'].includes(a.hrStatus)) && !['Absent', 'Paid Leave', 'Unpaid Leave'].includes(a.status)).length;
+  const lateCount = dayRows.filter(a => a.status === 'Late').length;
   const absentOrLeaveCount = Math.max(0, totalStaffCountActive() - presentCount);
   const attendanceRate = totalStaffCount > 0 ? Math.round((presentCount / totalStaffCount) * 100) : 0;
 
@@ -252,95 +188,20 @@ function AttendancePayrollSection({
 
   // --- HANDLERS ---
 
-  // 1. Instant Inline Edit Check In / Check Out Handler
-  const handleQuickEditPunch = (staffId, field, newTime) => {
-    const matchedAtt = dailyAttendance.find(a => a.staffId === staffId && (a.date === selectedDate || !a.date));
-    const shift = shifts.find(s => s.shiftId === (matchedAtt?.shiftId || 'SHIFT-GEN')) || shifts[0];
-
-    let checkIn = field === 'checkIn' ? newTime : matchedAtt?.checkIn || '--:--';
-    let checkOut = field === 'checkOut' ? newTime : matchedAtt?.checkOut || '--:--';
-    
-    let hoursWorked = matchedAtt?.hoursWorked || 0;
-    let overtime = matchedAtt?.overtime || '0.0 hrs';
-    let status = matchedAtt?.status || 'Present';
-
-    const inMin = parseTimeToMinutes(checkIn);
-    const outMin = parseTimeToMinutes(checkOut);
-    const shiftStartMin = parseTimeToMinutes(shift.startTime) || 540;
-
-    // Check Late Status
-    if (inMin !== null) {
-      const graceThreshold = shiftStartMin + (shift.gracePeriodMinutes || 15);
-      if (inMin > graceThreshold) {
-        status = 'Late';
-      } else {
-        status = 'Present';
-      }
+  // Corrections go to the server for the chosen day only. It works out hours,
+  // overtime and late from the shift, the same way as the salary.
+  const saveDay = async (staffId, change, done) => {
+    try {
+      await window.uBMS.api('POST', '/api/payroll/day', { staffId, date: selectedDate, ...change });
+      setEditingPunch(null);
+      showLocalToast(done);
+      window.dispatchEvent(new CustomEvent('ubms:saved', { detail: { endpoint: 'payroll' } }));
+    } catch (e) {
+      showLocalToast(`Not saved: ${e.message}`);
     }
-
-    // Check Hours & Overtime if both times set
-    if (inMin !== null && outMin !== null && outMin > inMin) {
-      let netWorkingMinutes = outMin - inMin;
-      if (netWorkingMinutes >= 240) {
-        netWorkingMinutes -= (shift.breakMinutes || 60);
-      }
-      hoursWorked = Math.max(0, Number((netWorkingMinutes / 60).toFixed(2)));
-      const std = shift.standardHours || 8;
-      if (hoursWorked > std) {
-        const otHours = Number((hoursWorked - std).toFixed(2));
-        overtime = `${otHours} hrs`;
-      } else {
-        overtime = '0.0 hrs';
-      }
-      if (hoursWorked < (shift.halfDayMinHours || 4.5)) {
-        status = 'Half-Day';
-      }
-    }
-
-    const updatedDaily = dailyAttendance.map(att => {
-      if (att.staffId === staffId && (att.date === selectedDate || !att.date)) {
-        return {
-          ...att,
-          [field]: newTime,
-          hoursWorked,
-          overtime,
-          status
-        };
-      }
-      return att;
-    });
-
-    onUpdatePayroll({
-      ...payroll,
-      dailyAttendance: updatedDaily,
-      loans
-    });
-
-    setEditingPunch(null);
-    showLocalToast(`Updated ${field === 'checkIn' ? 'Check-In' : 'Check-Out'} to ${newTime} (${hoursWorked}h worked, ${overtime} OT)`);
   };
-
-  // 2. Attendance Status Toggle
-  const handleToggleAttendanceStatus = (staffId, newStatus) => {
-    const updatedDaily = dailyAttendance.map(att => {
-      if (att.staffId === staffId) {
-        return {
-          ...att,
-          status: newStatus,
-          hoursWorked: newStatus === 'Leave' || newStatus === 'Absent' ? 0 : att.hoursWorked || 8
-        };
-      }
-      return att;
-    });
-
-    onUpdatePayroll({
-      ...payroll,
-      dailyAttendance: updatedDaily,
-      loans
-    });
-    showLocalToast(`Attendance status updated to "${newStatus}"`);
-  };
-
+  const handleQuickEditPunch = (staffId, field, newTime) => saveDay(staffId, { [field]: newTime }, `${field === 'checkIn' ? 'IN' : 'OUT'} time saved`);
+  const markDay = (staffId, status) => saveDay(staffId, { status }, `Marked ${status === 'half' ? 'half day' : status}`);
 
   // 6. Grant New Loan / Advance Handler
   const handleGrantNewLoan = (loanData) => {
@@ -359,7 +220,7 @@ function AttendancePayrollSection({
       role: staff.role,
       department: staff.department,
       principalAmount: principal,
-      disbursedDate: loanData.disbursedDate || new Date().toISOString().split('T')[0],
+      disbursedDate: loanData.disbursedDate || window.uBMS.localDate(),
       reason: loanData.reason || 'Personal Advance',
       monthlyEmi: monthlyEmi,
       totalTenureMonths: tenure,
@@ -383,12 +244,12 @@ function AttendancePayrollSection({
     const now = new Date();
     const updatedLoans = loans.map(l => {
       if (l.loanId === loanId) {
-        const repayAmt = Number(amount) || l.monthlyEmi;
+        const repayAmt = Math.min(Number(amount) || l.monthlyEmi, Number(l.remainingBalance) || 0);
         const newRepaid = (Number(l.totalRepaid) || 0) + repayAmt;
         const newBal = Math.max(0, (Number(l.remainingBalance) || 0) - repayAmt);
         const historyEntry = {
           emiNo: (l.repaymentHistory || []).length + 1,
-          date: now.toISOString().split('T')[0],
+          date: window.uBMS.localDate(),
           amount: repayAmt,
           method: 'Manual Payment',
           note: note
@@ -414,15 +275,26 @@ function AttendancePayrollSection({
   };
 
   // Filtered Daily Attendance Records
-  const filteredDailyAttendance = dailyAttendance.filter(att => {
-    if (att.date && att.date !== selectedDate) return false;
+  // Everyone on the staff list has a line, also without a punch, so a missed
+  // punch or an absence can be entered straight from here.
+  const kindOfDay = (s) => (/half/i.test(s || '') ? 'Half-Day' : /leave|absent|no punch/i.test(s || '') ? 'Leave' : s);
+  const listed = staffSummary
+    .filter(s => !(s.leaveDate && s.leaveDate < selectedDate) && !(s.joinDate && s.joinDate > selectedDate) || dayRows.some(a => a.staffId === s.staffId))
+    .map(s => {
+      const shift = shifts.find(x => x.shiftId === s.shiftId) || {};
+      const row = dayRows.find(a => a.staffId === s.staffId);
+      const base = { staffId: s.staffId, name: s.name, role: s.role, employeeType: s.employeeType, shiftId: s.shiftId, shiftName: shift.name || '' };
+      return row ? { ...base, ...row } : { ...base, date: selectedDate, status: 'No punch', noRow: true };
+    });
+  const others = dayRows.filter(a => !staffSummary.some(s => s.staffId === a.staffId));
+  const filteredDailyAttendance = [...listed, ...others].filter(att => {
     if (typeFilter !== 'all') {
       const type = (att.employeeType || '').toLowerCase();
       if (typeFilter === 'office' && !type.includes('office')) return false;
       if (typeFilter === 'operator' && !type.includes('operator')) return false;
       if (typeFilter === 'karigar' && !type.includes('karigar') && !type.includes('artisan')) return false;
     }
-    if (statusFilter !== 'all' && att.status !== statusFilter) return false;
+    if (statusFilter !== 'all' && kindOfDay(att.status) !== statusFilter) return false;
     if (shiftFilter !== 'all' && att.shiftId !== shiftFilter) return false;
     return true;
   });
@@ -497,25 +369,25 @@ function AttendancePayrollSection({
               <div className="flex items-center space-x-1 bg-white border border-slate-200 p-0.5 rounded-xl text-xs font-medium">
                 <button
                   onClick={() => setTypeFilter('all')}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'all' ? 'bg-white shadow-2xs font-bold text-slate-900' : 'text-slate-600'}`}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'all' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-semibold' : 'text-slate-600'}`}
                 >
                   Everyone
                 </button>
                 <button
                   onClick={() => setTypeFilter('office')}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'office' ? 'bg-white shadow-2xs font-bold text-slate-900' : 'text-slate-600'}`}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'office' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-semibold' : 'text-slate-600'}`}
                 >
                   Office
                 </button>
                 <button
                   onClick={() => setTypeFilter('operator')}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'operator' ? 'bg-white shadow-2xs font-bold text-slate-900' : 'text-slate-600'}`}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'operator' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-semibold' : 'text-slate-600'}`}
                 >
                   Operators
                 </button>
                 <button
                   onClick={() => setTypeFilter('karigar')}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'karigar' ? 'bg-white shadow-2xs font-bold text-slate-900' : 'text-slate-600'}`}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${typeFilter === 'karigar' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 font-semibold' : 'text-slate-600'}`}
                 >
                   Karigars
                 </button>
@@ -558,20 +430,20 @@ function AttendancePayrollSection({
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 rounded-xl">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Name</th>
-                    <th className="py-3 px-4 font-semibold">Shift</th>
-                    <th className="py-3 px-4 font-semibold">In</th>
-                    <th className="py-3 px-4 font-semibold">Out</th>
-                    <th className="py-3 px-4 font-semibold">Worked</th>
-                    <th className="py-3 px-4 font-semibold">Overtime</th>
-                    <th className="py-3 px-4 font-semibold">Punched by</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 text-right font-semibold">Mark as</th>
+                    <th className="py-2.5 px-3 font-semibold">Name</th>
+                    <th className="py-2.5 px-3 font-semibold">Shift</th>
+                    <th className="py-2.5 px-3 font-semibold">In</th>
+                    <th className="py-2.5 px-3 font-semibold">Out</th>
+                    <th className="py-2.5 px-3 font-semibold">Worked</th>
+                    <th className="py-2.5 px-3 font-semibold">Overtime</th>
+                    <th className="py-2.5 px-3 font-semibold">Punched by</th>
+                    <th className="py-2.5 px-3 font-semibold">Status</th>
+                    <th className="py-2.5 px-3 text-right font-semibold">Mark as</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredDailyAttendance.length === 0 && (
-                    <tr><td colSpan={9} className="py-10 text-center text-slate-500">No punches for {formatDate ? formatDate(selectedDate) : selectedDate}.</td></tr>
+                    <tr><td colSpan={9} className="py-10 text-center text-slate-500">No staff match these filters.</td></tr>
                   )}
                   {filteredDailyAttendance.map(att => {
                     const isEditingIn = editingPunch?.staffId === att.staffId && editingPunch?.field === 'checkIn';
@@ -586,22 +458,22 @@ function AttendancePayrollSection({
 
                     return (
                       <tr key={att.staffId} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-3">
                           <div className="font-bold text-slate-900">{att.name}</div>
                           <div className="text-[12px] text-slate-500">{att.role}</div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-3">
                           <div className="font-medium text-slate-900">{att.shiftName}</div>
-                          <span className={`text-[12px] font-bold px-1.5 py-0.2 rounded ${
+                          <span className={`text-[12px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap ${
                             (att.employeeType || '').includes('Operator') ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'
                           }`}>
-                            {att.employeeType || 'Office Staff'}
+                            {att.employeeType || 'Staff'}
                           </span>
                         </td>
 
                         {/* INSTANT EDIT CHECK-IN */}
-                        <td className="py-3.5 px-4 align-top">
+                        <td className="py-2 px-3 align-top">
                           {multi ? (
                             <div className="pt-1">
                               {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{ptime(pr.in)}</div>)}
@@ -611,7 +483,7 @@ function AttendancePayrollSection({
                             <div className="flex items-center space-x-1.5 animate-fade-in">
                               <input
                                 type="text"
-                                defaultValue={att.checkIn === '--:--' ? '09:00 AM' : att.checkIn}
+                                defaultValue={(!att.checkIn || att.checkIn === '--:--') ? '09:00 AM' : att.checkIn}
                                 id={`editIn_${att.staffId}`}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
@@ -647,14 +519,14 @@ function AttendancePayrollSection({
                               className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-brand-50 border border-transparent hover:border-brand-200 transition-all"
                               title="Click to edit Check-In time"
                             >
-                              <span className="font-mono font-bold text-slate-800">{att.checkIn || '--:--'}</span>
+                              <span className="font-mono font-bold text-slate-800 whitespace-nowrap">{att.checkIn || '--:--'}</span>
                               <span className="opacity-0 group-hover:opacity-100 text-brand-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
 
                         {/* INSTANT EDIT CHECK-OUT */}
-                        <td className="py-3.5 px-4 align-top">
+                        <td className="py-2 px-3 align-top">
                           {multi ? (
                             <div className="pt-1">
                               {shownPairs.map((pr, i) => <div key={i} className="h-6 flex items-center font-mono font-bold text-slate-800">{pr.out ? ptime(pr.out) : (att.date || selectedDate) === todayStr ? <span className="text-amber-700 font-sans text-xs">inside now</span> : <span className="text-rose-700 font-sans text-xs">no OUT</span>}</div>)}
@@ -664,7 +536,7 @@ function AttendancePayrollSection({
                             <div className="flex items-center space-x-1.5 animate-fade-in">
                               <input
                                 type="text"
-                                defaultValue={att.checkOut === '--:--' ? '06:00 PM' : att.checkOut}
+                                defaultValue={(!att.checkOut || att.checkOut === '--:--') ? '06:00 PM' : att.checkOut}
                                 id={`editOut_${att.staffId}`}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
@@ -700,61 +572,62 @@ function AttendancePayrollSection({
                               className="group inline-flex items-center space-x-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-brand-50 border border-transparent hover:border-brand-200 transition-all"
                               title="Click to edit Check-Out time"
                             >
-                              <span className="font-mono font-bold text-slate-800">{att.checkOut || '--:--'}</span>
+                              <span className="font-mono font-bold text-slate-800 whitespace-nowrap">{att.checkOut || '--:--'}</span>
                               <span className="opacity-0 group-hover:opacity-100 text-brand-600 text-[12px] font-bold">Edit</span>
                             </div>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-slate-700">
+                        <td className="py-2 px-3 font-mono text-slate-700">
                           {att.hoursWorked ? `${att.hoursWorked} hrs` : '--'}
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                          {att.overtime || '0.0 hrs'}
+                        <td className="py-2 px-3 font-mono font-bold text-slate-900">
+                          {att.overtime || '--'}
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-3">
                           <div className="flex items-center space-x-1.5">
                             <span className={`text-[12px] px-2 py-0.5 rounded-full font-semibold ${
                               (att.punchMethod || '').includes('Face')
                                 ? 'bg-brand-50 text-brand-700 border border-brand-200'
                                 : 'bg-brand-50 text-brand-700 border border-brand-200'
                             }`}>
-                              {att.punchMethod || 'Face Scan'}
+                              {att.punchMethod || (att.hrStatus || att.hrEdited ? 'Entered by HR' : '--')}
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-semibold uppercase ${
+                        <td className="py-2 px-3">
+                          <span className={`text-[12px] whitespace-nowrap px-2.5 py-0.5 rounded-full font-semibold ${
                             att.status === 'Present' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             att.status === 'Late' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                            att.status === 'Half-Day' ? 'bg-brand-50 text-brand-700 border border-brand-200' :
+                            kindOfDay(att.status) === 'Half-Day' ? 'bg-brand-50 text-brand-700 border border-brand-200' :
+                            att.noRow ? 'bg-slate-50 text-slate-600 border border-slate-200' :
                             'bg-rose-50 text-rose-700 border border-rose-200'
                           }`}>
                             {att.status}
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                        <td className="py-2 px-3 text-right space-x-1 whitespace-nowrap">
                           <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Present')}
+                            onClick={() => markDay(att.staffId, 'present')}
                             className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
                             Present
                           </button>
                           <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Late')}
+                            onClick={() => markDay(att.staffId, 'half')}
                             className="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
-                            Late
+                            Half day
                           </button>
                           <button
-                            onClick={() => handleToggleAttendanceStatus(att.staffId, 'Leave')}
+                            onClick={() => markDay(att.staffId, 'absent')}
                             className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
                           >
-                            Leave
+                            Absent
                           </button>
                         </td>
                       </tr>
@@ -812,8 +685,7 @@ function AttendancePayrollSection({
                         if (!selStaffId) { alert('Choose the employee'); return; }
                         const inVal = document.getElementById('manualPunchIn').value;
                         const outVal = document.getElementById('manualPunchOut').value;
-                        handleQuickEditPunch(selStaffId, 'checkIn', inVal);
-                        handleQuickEditPunch(selStaffId, 'checkOut', outVal);
+                        saveDay(selStaffId, { checkIn: inVal, checkOut: outVal }, 'Punch saved');
                         setShowManualPunchModal(false);
                       }}
                       className="px-4 py-2 text-xs font-bold bg-brand-700 text-white rounded-xl shadow-xs cursor-pointer"
@@ -1087,7 +959,7 @@ function AttendancePayrollSection({
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Disbursal Date</label>
-                    <input type="date" id="newLoanDate" defaultValue={new Date().toISOString().split('T')[0]} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono" />
+                    <input type="date" id="newLoanDate" defaultValue={window.uBMS.localDate()} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono" />
                   </div>
                   <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
                     <button onClick={() => setShowGrantLoanModal(false)} className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancel</button>

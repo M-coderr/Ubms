@@ -82,6 +82,8 @@ function updateAccount(id, { role, active, password, mustChange, username }) {
     if (String(password).length < 6) throw httpError(400, 'Password must be at least 6 characters');
     db.raw().prepare('UPDATE accounts SET pass_hash = ?, must_change = ? WHERE id = ?')
       .run(hashPassword(password), mustChange === false ? 0 : 1, id);
+    // a reset is also how a lost phone is locked out: sign out every device
+    db.raw().prepare('DELETE FROM sessions WHERE account_id = ?').run(id);
   } else if (mustChange !== undefined) {
     db.raw().prepare('UPDATE accounts SET must_change = ? WHERE id = ?').run(mustChange ? 1 : 0, id);
   }

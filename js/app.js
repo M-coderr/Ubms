@@ -31,15 +31,14 @@ function App() {
   const [invoiceOrder, setInvoiceOrder] = React.useState(null);
   const [toasts, setToasts] = React.useState([]);
   const lastRev = React.useRef(null);
+  const lastLists = React.useRef({}); // revision of each list as last loaded
   // Latest lists, so several saves in a row (bulk approve, bulk job cards, a
-  // payment plus its invoice) each build on the previous one instead of on the
+  // bill) each build on the previous one instead of on the
   // list as it was when the screen last rendered.
   const ordersRef = React.useRef(orders);
   const invoicesRef = React.useRef(invoices);
-  const paymentsRef = React.useRef(payments);
   ordersRef.current = orders;
   invoicesRef.current = invoices;
-  paymentsRef.current = payments;
 
   const isCustomer = !!(me && me.kind === 'customer');
   const currentPortal = isCustomer ? 'customer' : 'admin';
@@ -127,7 +126,7 @@ function App() {
     const onSignedOut = () => setMe(null);
     const onRejected = (e) => {
       showToast(`Not saved: ${e.detail.message}`, 'warning');
-      loadAll(true);
+      loadAll(true, true);
     };
     window.addEventListener('ubms:signed-out', onSignedOut);
     window.addEventListener('ubms:save-rejected', onRejected);
@@ -137,34 +136,36 @@ function App() {
     };
   }, []);
 
-  async function loadAll(silent) {
+  // Loads the lists the screens use. A silent reload fetches only the lists that
+  // changed since the last load; `force` fetches all of them (after a save was
+  // refused, to put back what is really stored).
+  async function loadAll(silent, force) {
     const DS = window.uBMS.DataService;
     if (!silent) setLoading(true);
     try {
-      const { rev } = await window.uBMS.api('GET', '/api/rev');
-      const [
-        loadedOrders, loadedUsers, loadedProducts, loadedEstimates, loadedInvoices, loadedPayments,
-        loadedProduction, loadedPayroll, loadedMessages, loadedLabelTypes, loadedCatalogs,
-        loadedInventory, loadedProductionCycles
-      ] = await Promise.all([
-        DS.fetchOrders(), DS.fetchUsers(), DS.fetchProducts(), DS.fetchEstimates(), DS.fetchInvoices(),
-        DS.fetchPayments(), DS.fetchProduction(), DS.fetchPayroll(), DS.fetchMessages(), DS.fetchLabelTypes(),
-        DS.fetchCatalogs(), DS.fetchInventory(), DS.fetchProductionCycles()
-      ]);
+      const { rev, lists } = await window.uBMS.api('GET', '/api/rev');
+      const all = [
+        ['orders', DS.fetchOrders, setOrders, []],
+        ['users', DS.fetchUsers, setUsers, { team: [], customers: [] }],
+        ['products', DS.fetchProducts, setProducts, []],
+        ['estimates', DS.fetchEstimates, setEstimates, []],
+        ['invoices', DS.fetchInvoices, setInvoices, []],
+        ['payments', DS.fetchPayments, setPayments, []],
+        ['production', DS.fetchProduction, setProduction, []],
+        ['payroll', DS.fetchPayroll, setPayroll, { shifts: [], staffSummary: [], dailyAttendance: [], pieceRateLedger: [], loans: [] }],
+        ['messages', DS.fetchMessages, setMessages, []],
+        ['label_types', DS.fetchLabelTypes, setLabelTypes, []],
+        ['catalogs', DS.fetchCatalogs, setCatalogs, []],
+        ['inventory', DS.fetchInventory, setInventory, []],
+        ['production_cycles', DS.fetchProductionCycles, setProductionCycles, []]
+      ];
+      const wanted = all.filter(([name]) => !silent || force || !lists || lists[name] !== lastLists.current[name]);
+      const loaded = await Promise.all(wanted.map(([, fetchList]) => fetchList()));
+      wanted.forEach(([name, , setList, empty], i) => {
+        setList(loaded[i] || empty);
+        if (lists) lastLists.current = { ...lastLists.current, [name]: lists[name] };
+      });
       lastRev.current = rev;
-      setOrders(loadedOrders || []);
-      setUsers(loadedUsers || { team: [], customers: [] });
-      setProducts(loadedProducts || []);
-      setEstimates(loadedEstimates || []);
-      setInvoices(loadedInvoices || []);
-      setPayments(loadedPayments || []);
-      setProduction(loadedProduction || []);
-      setPayroll(loadedPayroll || { shifts: [], staffSummary: [], dailyAttendance: [], pieceRateLedger: [], loans: [] });
-      setMessages(loadedMessages || []);
-      setLabelTypes(loadedLabelTypes || []);
-      setCatalogs(loadedCatalogs || []);
-      setInventory(loadedInventory || []);
-      setProductionCycles(loadedProductionCycles || []);
       window.dispatchEvent(new CustomEvent('ubms:data-changed'));
     } catch (err) {
       console.error('Failed to load uBMS data', err);
@@ -180,7 +181,7 @@ function App() {
     if (window.uBMS.refreshTestSwitch) window.uBMS.refreshTestSwitch();
     if (!me || me.mustChange) return;
     // company name for printed reports
-    window.uBMS.api('GET', '/api/settings').then(s => { window.uBMS.companyName = s.company && s.company.name; }).catch(() => {});
+    window.uBMS.api('GET', '/api/company').then(c => { window.uBMS.companyName = c.name; }).catch(() => {});
     if (me.kind !== 'customer') {
       window.uBMS.applyNavPermissions(me.permissions);
     }
@@ -198,7 +199,6 @@ function App() {
       try {
         const { rev } = await window.uBMS.api('GET', '/api/rev');
         if (lastRev.current !== null && rev !== lastRev.current) {
-          lastRev.current = rev;
           loadAll(true);
         }
       } catch (e) {}
@@ -256,52 +256,31 @@ function App() {
     window.uBMS.DataService.saveInvoices(updated);
     showToast(`Invoice ${newInvoice.id} generated!`, 'success');
   };
-  // Record a receipt. With knockInvoiceId the amount is set off against that
-  // bill; anything above its balance stays with the customer as payment on
-  // account (a separate receipt), so no money is lost.
-  const handleSavePayment = (newPayment, knockInvoiceId, amount) => {
-    const amt = Math.round((Number(amount) || 0) * 100) / 100;
-    const receipts = [];
-    let updatedInvoices = null;
-    const target = knockInvoiceId ? invoicesRef.current.find(inv => inv.id === knockInvoiceId) : null;
-    if (target) {
-      const due = Math.max(0, Number(target.balanceDue) || 0);
-      const applied = Math.min(amt, due);
-      const excess = Math.round((amt - applied) * 100) / 100;
-      const newBal = Math.round((due - applied) * 100) / 100;
-      const newPaid = Math.round(((Number(target.paidAmount) || 0) + applied) * 100) / 100;
-      updatedInvoices = invoicesRef.current.map(inv => inv.id === knockInvoiceId ? {
-        ...inv,
-        paidAmount: newPaid,
-        balanceDue: newBal,
-        status: newBal <= 0 ? 'paid' : 'partial'
-      } : inv);
-      receipts.push({ ...newPayment, invoiceId: knockInvoiceId, amount: applied });
-      if (excess > 0) {
-        receipts.push({
-          ...newPayment,
-          id: window.uBMS.nextPaymentId([...receipts, ...paymentsRef.current]),
-          invoiceId: 'General Account',
-          amount: excess,
-          notes: `Excess over ${knockInvoiceId} kept on account${newPayment.notes ? ` - ${newPayment.notes}` : ''}`
-        });
-      }
-    } else {
-      receipts.push({ ...newPayment, invoiceId: newPayment.invoiceId || 'General Account', amount: amt });
+  // Record a receipt. The server numbers it and sets it off against the bill;
+  // anything above the bill's balance stays with the customer on account.
+  const handleSavePayment = async (payment) => {
+    try {
+      const { receipts } = await window.uBMS.api('POST', '/api/payments/receive', payment);
+      showToast(receipts.length > 1
+        ? `Receipt ${receipts[0].id} recorded; ${window.uBMS.formatCurrency(receipts[1].amount)} extra kept on account (${receipts[1].id})`
+        : `Payment receipt ${receipts[0].id} recorded!`, 'success');
+      await loadAll(true);
+      return receipts;
+    } catch (e) {
+      showToast(`Not saved: ${e.message}`, 'warning');
+      return null;
     }
-    const updatedPayments = [...receipts.slice().reverse(), ...paymentsRef.current];
-    paymentsRef.current = updatedPayments;
-    setPayments(updatedPayments);
-    window.uBMS.DataService.savePayments(updatedPayments);
-    if (updatedInvoices) {
-      invoicesRef.current = updatedInvoices;
-      setInvoices(updatedInvoices);
-      window.uBMS.DataService.saveInvoices(updatedInvoices);
+  };
+  const handleCancelReceipt = async (payment) => {
+    const reason = prompt(`Cancel receipt ${payment.id} of ${window.uBMS.formatCurrency(payment.amount)}? The bill it paid becomes due again.\n\nReason:`);
+    if (reason === null) return;
+    try {
+      await window.uBMS.api('POST', `/api/payments/${encodeURIComponent(payment.id)}/cancel`, { reason });
+      showToast(`Receipt ${payment.id} cancelled`, 'success');
+      await loadAll(true);
+    } catch (e) {
+      showToast(`Not cancelled: ${e.message}`, 'warning');
     }
-    showToast(receipts.length > 1
-      ? `Receipt ${receipts[0].id} recorded; ${window.uBMS.formatCurrency(receipts[1].amount)} extra kept on account (${receipts[1].id})`
-      : `Payment receipt ${receipts[0].id} recorded!`, 'success');
-    return receipts;
   };
   const handleUpdateProduction = (updatedProd) => {
     setProduction(updatedProd);
@@ -485,6 +464,7 @@ function App() {
             onSaveOrder={handleSaveOrder}
             onSaveInvoice={handleSaveInvoice}
             onSavePayment={handleSavePayment}
+            onCancelReceipt={me.role === 'owner' ? handleCancelReceipt : null}
             onUpdateProduction={handleUpdateProduction}
             onUpdatePayroll={handleUpdatePayroll}
             onUpdateUsers={handleUpdateUsers}

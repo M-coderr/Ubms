@@ -337,7 +337,7 @@ window.uBMS = window.uBMS || {};
   // Change history
   // -------------------------------------------------------------------------
   function ChangeHistory({ users }) {
-    const monthAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10); })();
+    const monthAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return window.uBMS.localDate(d); })();
     const [f, setF] = React.useState({ from: monthAgo, to: today(), staffId: '' });
     const { data, error, loading } = useApi(`/api/hr/history?from=${f.from}&to=${f.to}&staffId=${f.staffId}`);
     const team = (users && users.team) || [];

@@ -120,7 +120,7 @@ function orderForm(jobNumber) {
   for (const j of pcs) j.image = wf.itemImage(order, item, (j.pcNo || 1) - 1) || wf.itemImage(null, { image: j.image });
   const hw = db.get('handwork', `HW-${first.orderId}-${first.itemIndex + 1}`);
   const dsp = item.dispatchId ? db.get('dispatches', item.dispatchId) : null;
-  const inv = db.find('invoices', i => i.sourceOrderId === first.orderId && Number(i.sourceItemIndex) === first.itemIndex && i.status !== 'cancelled')[0] || null;
+  const inv = db.find('invoices', i => i.status !== 'cancelled' && (i.items || []).some(l => l.sourceOrderId === first.orderId && Number(l.sourceItemIndex) === first.itemIndex))[0] || null;
   const step = (j, s, field) => (j[s] && j[s].status === 'completed' ? { done: true, sheets: j[s][field] ?? null, waste: j[s].wasteSheets ?? null, at: j[s].completedTime || j[s].completedAt || null, by: j[s].operatorName || null } : { done: false, running: !!(j[s] && j[s].running) });
   return {
     jobNumber,

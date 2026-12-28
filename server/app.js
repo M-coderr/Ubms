@@ -39,6 +39,36 @@ const MIME = {
 const GZIP_EXT = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg']);
 const gzipCache = new Map(); // file -> { tag, body }
 
+// The screens are written in JSX. The server turns them into plain JavaScript
+// once (and again only when a file changes), so phones and slow PCs no longer
+// download the compiler and do this work on every page load.
+const isScreen = (rel) => rel === 'js/app.js' || /^js\/components\/[\w.-]+\.js$/.test(rel);
+const compiled = new Map(); // file -> { tag, code }
+let babel = null;
+function compileScreen(file, tag) {
+  const hit = compiled.get(file);
+  if (hit && hit.tag === tag) return hit.code;
+  if (!babel) babel = require('../lib/babel.min.js');
+  const out = babel.transform(fs.readFileSync(file, 'utf8'), { presets: ['react'], sourceType: 'script', compact: true, comments: false, filename: path.basename(file) });
+  const code = Buffer.from(out.code, 'utf8');
+  compiled.set(file, { tag, code });
+  return code;
+}
+const fileTag = (stat, extra = '') => `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}${extra}"`;
+
+// Compile every screen just after start, one at a time, so the first person
+// to open uBMS does not wait for it.
+function warmScreens() {
+  const files = [path.join(db.ROOT, 'js', 'app.js'), ...fs.readdirSync(path.join(db.ROOT, 'js', 'components')).filter(f => f.endsWith('.js')).map(f => path.join(db.ROOT, 'js', 'components', f))];
+  const next = () => {
+    const f = files.shift();
+    if (!f) return;
+    try { compileScreen(f, fileTag(fs.statSync(f), '-c')); } catch (e) { console.error(`Could not prepare ${path.basename(f)}: ${e.message}`); }
+    setImmediate(next);
+  };
+  setImmediate(next);
+}
+
 function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
   if (rel === '') rel = 'index.html';
@@ -52,7 +82,8 @@ function serveStatic(req, res, urlPath) {
   const stat = fs.statSync(file);
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
-  const tag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+  const screen = isScreen(rel);
+  const tag = fileTag(stat, screen ? '-c' : '');
   // lib/ holds third-party files and face models that never change between
   // updates: the tablets keep them for a month (and check with the ETag after).
   const cache = ext === '.html' || rel === 'sw.js' ? 'no-cache'
@@ -63,11 +94,17 @@ function serveStatic(req, res, urlPath) {
   if (gzip) {
     let hit = gzipCache.get(file);
     if (!hit || hit.tag !== tag) {
-      hit = { tag, body: zlib.gzipSync(fs.readFileSync(file), { level: 6 }) };
+      hit = { tag, body: zlib.gzipSync(screen ? compileScreen(file, tag) : fs.readFileSync(file), { level: 6 }) };
       gzipCache.set(file, hit);
     }
     res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': hit.body.length, Vary: 'Accept-Encoding' });
     res.end(req.method === 'HEAD' ? undefined : hit.body);
+    return true;
+  }
+  if (screen) {
+    const code = compileScreen(file, tag);
+    res.writeHead(200, { ...headers, 'Content-Length': code.length, Vary: 'Accept-Encoding' });
+    res.end(req.method === 'HEAD' ? undefined : code);
     return true;
   }
   res.writeHead(200, { ...headers, 'Content-Length': stat.size, ...(GZIP_EXT.has(ext) ? { Vary: 'Accept-Encoding' } : {}) });
@@ -81,8 +118,16 @@ function serveStatic(req, res, urlPath) {
 // ---------------------------------------------------------------------------
 function send(res, status, body, headers = {}) {
   const data = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
-  res.end(data);
+  const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers };
+  const plain = () => { res.writeHead(status, head); res.end(data); };
+  if (data.length < 4096 || !/\bgzip\b/.test(String((res.req && res.req.headers['accept-encoding']) || ''))) return plain();
+  // long lists (orders with their artwork) travel much smaller
+  zlib.gzip(data, { level: 1 }, (err, small) => {
+    if (res.destroyed || res.headersSent) return;
+    if (err) return plain();
+    res.writeHead(status, { ...head, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+    res.end(small);
+  });
 }
 
 function readBody(req) {
@@ -122,7 +167,11 @@ function sessionCookie(req, token, maxAgeSec) {
 }
 
 function clientIp(req) {
-  return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  // the forwarded address is believed only from the tunnel on this computer;
+  // anyone else could make one up to get past the sign-in attempt limit
+  const from = String(req.socket.remoteAddress || '');
+  const local = /^(::1|(::ffff:)?127\.)/.test(from);
+  return String((local && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])) || from).split(',')[0].trim();
 }
 
 function meInfo(ctx) {
@@ -212,7 +261,8 @@ function createOrder(ctx, incoming) {
     if (ctx.isCustomer) {
       delete order.internalNotes; delete order.assignedTo; delete order.expectedDelivery;
       // the rate is entered by whoever approves the order, not by the customer
-      order.items = order.items.map(it => ({ ...it, unitPrice: 0, total: 0 }));
+      order.items = access.cleanCustomerItems(order.items.map(it => ({ ...it, unitPrice: 0 })));
+      for (const k of ['adminReview', 'costing', 'tracking', 'approvedBy', 'createdAt']) delete order[k];
       Object.assign(order, { subtotal: 0, discount: 0, tax: 0, shipping: 0, total: 0, priority: 'normal' });
     }
     else if (!Array.isArray(order.internalNotes)) delete order.internalNotes;
@@ -420,7 +470,8 @@ route('POST', '/api/auth/change-password', async (req, res, { ctx, body }) => {
 }, { public: true });
 
 // --- generic data (used by the existing screens) ------------------------------
-route('GET', '/api/rev', async (req, res, { ctx }) => { require_(ctx); send(res, 200, { rev: db.currentRev() }); });
+const SCREEN_LISTS = ['orders', 'users', 'products', 'estimates', 'invoices', 'payments', 'production', 'payroll', 'messages', 'label_types', 'catalogs', 'inventory', 'production_cycles'];
+route('GET', '/api/rev', async (req, res, { ctx }) => { require_(ctx); send(res, 200, { rev: db.currentRev(), lists: db.collectionRevs(SCREEN_LISTS) }); });
 
 // Company details printed on bills: customers print their own bills too, so
 // any signed-in user may read these five fields (and nothing else).
@@ -499,6 +550,12 @@ route('GET', '/api/dispatch/queue', async (req, res, { ctx }) => { requireStaff(
 route('POST', '/api/dispatch', async (req, res, { ctx, body }) => { requireStaff(ctx, 'dispatch.manage'); send(res, 200, wf.dispatchOrder(ctx, body)); });
 route('POST', '/api/invoices/:id/finalize', async (req, res, { ctx, body, params }) => {
   requireStaff(ctx, 'billing.manage'); send(res, 200, { invoice: wf.finalizeInvoice(ctx, params.id, body) });
+});
+route('POST', '/api/payments/receive', async (req, res, { ctx, body }) => { requireStaff(ctx, 'billing.manage'); send(res, 200, acct.receivePayment(ctx, body)); });
+route('POST', '/api/payments/:id/cancel', async (req, res, { ctx, body, params }) => {
+  requireStaff(ctx);
+  if (ctx.role !== 'owner') throw httpError(403, 'Only the owner can cancel a receipt');
+  send(res, 200, acct.cancelReceipt(ctx, params.id, body));
 });
 route('POST', '/api/orders/:id/mark-delivered', async (req, res, { ctx, params }) => {
   requireStaff(ctx, 'dispatch.manage');
@@ -653,6 +710,7 @@ route('GET', '/api/settings', async (req, res, { ctx }) => {
   requireStaff(ctx);
   const out = {};
   for (const id of [...Object.keys(wf.DEFAULT_SETTINGS), 'accounts_opening']) {
+    if (id === 'accounts_opening' && !can(ctx, 'accounting.view')) continue; // cash and bank balances
     const s = wf.getSetting(id);
     out[id] = s;
   }
@@ -695,6 +753,7 @@ route('GET', '/api/:name', async (req, res, { ctx, params }) => {
   const data = access.readLegacy(ctx, params.name);
   if (data === undefined) throw httpError(404, 'Unknown collection');
   if (data === null) throw httpError(403, 'Your role cannot see this');
+  if (params.name === 'settings' && !can(ctx, 'accounting.view')) return send(res, 200, data.filter(x => x.id !== 'accounts_opening'));
   // advances: which salary payment each one is (or will be) cut from
   if (params.name === 'advances' && Array.isArray(data)) {
     return send(res, 200, data.map(a => ({ ...a, cutFrom: Number(a.amount) - (Number(a.recovered) || 0) > 0 ? engine.advancePeriod(a) : (a.fromPeriod || null) })));
@@ -764,4 +823,4 @@ function init() {
   return { imported, seeded };
 }
 
-module.exports = { handle, init, createOrder, routes, permissionsFor };
+module.exports = { handle, init, warmScreens, createOrder, routes, permissionsFor };

@@ -111,6 +111,7 @@ if (HTTPS_PORT) {
   }
 }
 server.listen(PORT, () => {
+  app.warmScreens();
   console.log('==========================================================');
   logLine(`Server started (v${require('../package.json').version}, Node ${process.version})`);
   console.log('  uBMS server running');

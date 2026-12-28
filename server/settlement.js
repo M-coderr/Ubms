@@ -88,7 +88,7 @@ function confirm(ctx, b) {
   const pv = compute(b.staffId, b.lastDay, b);
   if (pv.issues.length) throw httpError(409, `Fix missed punches first: ${pv.issues.map(i => i.date).join(', ')}`);
   return db.tx(() => {
-    const date = b.date || new Date().toISOString().slice(0, 10);
+    const date = b.date || require('./payroll').localDate();
     const rec = {
       id: `FNF-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, ...pv,
       reason: String(b.reason || '').slice(0, 200), mode: b.mode || 'Bank Transfer', paidOn: date,

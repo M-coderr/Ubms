@@ -205,7 +205,8 @@ function jobCost(job, logs) {
   const cat = catalogFor(job);
   const sheetRate = Number(job.sheetRate) || (cat ? Number(cat.sheetRate) || 0 : 0);
   const cutLogs = logs.filter(l => l.step === 'cutting');
-  const sheets = cutLogs.length ? cutLogs[0].inputQty : Number(job.issuedSheets || job.targetSheets) || 0;
+  // a cancelled job card used paper only if it was already cut
+  const sheets = cutLogs.length ? cutLogs[0].inputQty : job.status === 'cancelled' ? 0 : Number(job.issuedSheets || job.targetSheets) || 0;
   const paperCost = wf.round2(sheets * sheetRate);
   const materialCost = wf.round2((job.materials || []).reduce((a, m) => a + (Number(m.amount) || 0), 0));
   const byStep = {};

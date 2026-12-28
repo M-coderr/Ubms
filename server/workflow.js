@@ -397,7 +397,9 @@ function dispatchOrder(ctx, { orderId, carrier, trackingNumber, packages, vehicl
       const it = order.items[idx];
       const given = (items || []).find(x => Number(x.itemIndex) === idx);
       const made = madeQtyFor(order, idx);
-      const qty = given && Number(given.qty) >= 0 ? Number(given.qty) : (made !== null ? made : Number(it.quantity) || 0);
+      const qty = given && given.qty !== undefined && given.qty !== null ? Number(given.qty) : (made !== null ? made : Number(it.quantity) || 0);
+      // a blank or 0 would mark the item as sent with nothing on the bill
+      if (!(qty > 0)) throw Object.assign(new Error(`Enter the quantity sent for ${it.name || `item ${idx + 1}`}`), { status: 400 });
       return { itemIndex: idx, name: it.name, qty, madeQty: made, limitQty: tagLimitFor(it), overLimit: qty > tagLimitFor(it) };
     });
     const dsp = {

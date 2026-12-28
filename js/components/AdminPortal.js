@@ -198,6 +198,7 @@ function AdminPortal({
   onSaveOrder, 
   onSaveInvoice, 
   onSavePayment, 
+  onCancelReceipt,
   onUpdateProduction, 
   onUpdatePayroll, 
   onUpdateUsers,
@@ -253,7 +254,7 @@ function AdminPortal({
       ...item,
       currentStock: (item.currentStock || 0) + addQty,
       supplier: restockSupplier || item.supplier,
-      lastRestocked: new Date().toISOString().split('T')[0]
+      lastRestocked: window.uBMS.localDate()
     } : item);
     if (onUpdateInventory) onUpdateInventory(updated);
     setRestockItem(null);
@@ -611,7 +612,7 @@ function AdminPortal({
           reorderLevel: 1500,
           location: 'Aisle P-Rack ' + (inventory.length + 1),
           supplier: 'Direct Mill Order',
-          lastRestocked: new Date().toISOString().split('T')[0]
+          lastRestocked: window.uBMS.localDate()
         };
         onUpdateInventory([...inventory, newInvItem]);
       }
@@ -1497,8 +1498,8 @@ function AdminPortal({
   const [invSelectedKeys, setInvSelectedKeys] = React.useState({});
   const [invFinalQtyMap, setInvFinalQtyMap] = React.useState({});
   const [invDirectItems, setInvDirectItems] = React.useState([]);
-  const [invIssueDate, setInvIssueDate] = React.useState(() => new Date().toISOString().split('T')[0]);
-  const [invDueDate, setInvDueDate] = React.useState(() => new Date(Date.now() + 10 * 24 * 3600 * 1000).toISOString().split('T')[0]);
+  const [invIssueDate, setInvIssueDate] = React.useState(() => window.uBMS.localDate());
+  const [invDueDate, setInvDueDate] = React.useState(() => window.uBMS.localDate(new Date(Date.now() + 10 * 24 * 3600 * 1000)));
   const [invTaxRate, setInvTaxRate] = React.useState(0); // 0% tax default as specified
   const [invShipping, setInvShipping] = React.useState(0);
   const [invNotes, setInvNotes] = React.useState('Payment due within 10 days of invoice date. NEFT / RTGS or UPI accepted.');
@@ -1725,6 +1726,7 @@ function AdminPortal({
   const [invListSearch, setInvListSearch] = React.useState('');
   const [invListStatusFilter, setInvListStatusFilter] = React.useState('all');
 
+  const listedInvoices = (invoices || []).filter(i => i.status !== 'draft'); // drafts are not bills yet
   const filteredInvoiceList = React.useMemo(() => {
     return (invoices || []).filter(inv => {
       if (inv.status === 'draft') return false;
@@ -1839,8 +1841,11 @@ function AdminPortal({
     setActiveTab('payment_in');
   };
 
-  const handleRecordPayment = (e) => {
+  const [payBusy, setPayBusy] = React.useState(false);
+  const paySending = React.useRef(false); // a double click must not make two receipts
+  const handleRecordPayment = async (e) => {
     e.preventDefault();
+    if (paySending.current) return;
     const amt = Math.round((Number(payAmount) || 0) * 100) / 100;
     if (!(amt > 0)) return alert('Enter a valid payment amount.');
     if (!payCustId) return alert('Choose the customer who paid.');
@@ -1855,22 +1860,15 @@ function AdminPortal({
       if (!confirm(`Only ${formatCurrency(againstInv.balanceDue)} is due on ${againstInv.id}. The extra ${formatCurrency(extra)} will be kept on account for ${payCust?.company || 'this customer'}. Continue?`)) return;
     }
 
-    const newPayment = {
-      id: window.uBMS.nextPaymentId(payments),
-      invoiceId: payInvId || 'General Account',
-      orderId: againstInv ? (againstInv.orderId || 'N/A') : 'N/A',
-      customerId: payCustId,
-      customerName: payCust?.name || 'Customer',
-      customerCompany: payCust?.company || 'Company',
-      date: new Date().toISOString(),
-      amount: amt,
-      paymentMode: payMode,
-      referenceNumber: payRefNo.trim() || ('TXN-' + Date.now().toString().slice(-6)),
-      receivedBy: currentMember.name,
-      notes: payNotes.trim()
-    };
-
-    onSavePayment(newPayment, againstInv ? againstInv.id : null, amt);
+    paySending.current = true;
+    setPayBusy(true);
+    const saved = await onSavePayment({
+      customerId: payCustId, invoiceId: againstInv ? againstInv.id : null, amount: amt,
+      paymentMode: payMode, referenceNumber: payRefNo.trim(), notes: payNotes.trim()
+    });
+    paySending.current = false;
+    setPayBusy(false);
+    if (!saved) return; // keep what was typed
     setPayAmount('');
     setPayRefNo('');
     setPayNotes('');
@@ -2175,7 +2173,7 @@ function AdminPortal({
           return {
             ...item,
             currentStock: Math.max(0, (item.currentStock || 0) - sheetsToDeduct),
-            lastDeductedDate: new Date().toISOString().split('T')[0],
+            lastDeductedDate: window.uBMS.localDate(),
             lastDeductedJob: job.jobId
           };
         }
@@ -2219,7 +2217,7 @@ function AdminPortal({
             return {
               ...item,
               currentStock: Math.max(0, (item.currentStock || 0) - sheetsToDeduct),
-              lastDeductedDate: new Date().toISOString().split('T')[0],
+              lastDeductedDate: window.uBMS.localDate(),
               lastDeductedJob: job.jobId
             };
           }
@@ -2394,7 +2392,7 @@ function AdminPortal({
     if (job.handwork?.assignedLabourerId) {
       const workerId = job.handwork.assignedLabourerId;
       const workerName = job.handwork.assignedLabourerName;
-      const today = new Date().toISOString().split('T')[0];
+      const today = window.uBMS.localDate();
       const newLedgerItem = {
         date: today,
         jobId: job.jobId,
@@ -2446,7 +2444,7 @@ function AdminPortal({
           return {
             ...item,
             currentStock: Math.max(0, (item.currentStock || 0) - pieces),
-            lastDeductedDate: new Date().toISOString().split('T')[0],
+            lastDeductedDate: window.uBMS.localDate(),
             lastDeductedJob: job.jobId
           };
         }
@@ -2454,7 +2452,7 @@ function AdminPortal({
           return {
             ...item,
             currentStock: Math.max(0, (item.currentStock || 0) - pieces),
-            lastDeductedDate: new Date().toISOString().split('T')[0],
+            lastDeductedDate: window.uBMS.localDate(),
             lastDeductedJob: job.jobId
           };
         }
@@ -2580,7 +2578,7 @@ function AdminPortal({
     const defaultCycle = availableCycles[0] || DEFAULT_CYCLES[0];
     const cycleSteps = defaultCycle.steps;
     const initialStage = cycleSteps[0]?.key || 'cutting';
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = window.uBMS.localDate();
 
     (order.items || []).forEach((item, itemIdx) => {
       const pcs = Number(item.quantity) || 1000;
@@ -4395,7 +4393,7 @@ function AdminPortal({
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-700"></span>
                 </span>
                 <span className="font-semibold text-slate-900 text-xs">
-                  <strong className="text-slate-900 font-mono text-sm">{selectedOrderIds.length}</strong> Order(s) Selected for Bulk Movement
+                  <strong className="text-slate-900 font-mono text-sm">{selectedOrderIds.length}</strong> order(s) selected
                 </span>
               </div>
 
@@ -4405,7 +4403,7 @@ function AdminPortal({
                   onClick={() => handleBulkStatusChange('approved')}
                   className="bg-brand-700 hover:bg-brand-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
                 >
-                  <span>Bulk Approve</span>
+                  <span>Approve</span>
                 </button>
 
                 <button
@@ -4421,7 +4419,7 @@ function AdminPortal({
                   }}
                   className="bg-brand-700 hover:bg-brand-800 text-white font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
                 >
-                  <span>Bulk Start Production</span>
+                  <span>Start Production</span>
                 </button>
 
                 <button
@@ -4429,13 +4427,13 @@ function AdminPortal({
                   onClick={() => handleBulkStatusChange('rejected')}
                   className="bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 font-medium px-3.5 py-1.5 rounded-xl text-xs shadow-xs transition-all flex items-center space-x-1"
                 >
-                  <span>Bulk Reject</span>
+                  <span>Reject</span>
                 </button>
 
                 <div className="h-5 w-px bg-slate-200 mx-1"></div>
 
                 <div className="flex items-center space-x-1.5">
-                  <span className="text-[12px] text-slate-600 font-medium">Move Status to:</span>
+                  <span className="text-[12px] text-slate-600 font-medium">Move to:</span>
                   <select
                     value={bulkTargetStatus}
                     onChange={(e) => setBulkTargetStatus(e.target.value)}
@@ -4465,11 +4463,11 @@ function AdminPortal({
             </div>
           )}
 
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs text-slate-800">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs text-slate-800">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-slate-100 gap-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Admin Order Register</h3>
-                <p className="text-xs text-slate-500">Complete registry with artwork inspection, 1-click Approve/Reject, and bulk status movement.</p>
+                <h3 className="font-bold text-slate-900 text-base">Order Register</h3>
+                <p className="text-xs text-slate-500">All orders. Tick several to approve or reject them together.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {/* Status Dropdown Filter */}
@@ -4511,7 +4509,7 @@ function AdminPortal({
                 )}
 
                 <span className="text-xs text-slate-700 font-mono bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl font-medium">
-                  {filteredAdminOrders.length} of {orders.length} Order(s)
+                  {filteredAdminOrders.length} of {orders.length} orders
                 </span>
 
                 {/* View Mode Toggle */}
@@ -4520,13 +4518,13 @@ function AdminPortal({
                     onClick={() => setViewMode('table')}
                     className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'table' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
                   >
-                    Table View
+                    Table
                   </button>
                   <button
                     onClick={() => setViewMode('kanban')}
                     className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${viewMode === 'kanban' ? 'bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
                   >
-                    Kanban View
+                    Board
                   </button>
                 </div>
               </div>
@@ -4534,21 +4532,21 @@ function AdminPortal({
 
             {viewMode === 'table' ? (
               <div className="overflow-x-auto mt-4 rounded-xl border border-slate-200 bg-white">
-                <table className="w-full table-fixed min-w-[1080px] text-left text-xs text-slate-700">
+                <table className="w-full table-fixed min-w-[1000px] text-left text-xs text-slate-700">
                   <colgroup>
-                    <col style={{ width: '44px' }} />
-                    <col style={{ width: '130px' }} />
-                    <col style={{ width: '84px' }} />
-                    <col style={{ width: '132px' }} />
+                    <col style={{ width: '36px' }} />
+                    <col style={{ width: '124px' }} />
+                    <col style={{ width: '68px' }} />
+                    <col style={{ width: '118px' }} />
                     <col style={{ width: 'auto' }} />
-                    <col style={{ width: '132px' }} />
-                    <col style={{ width: '84px' }} />
-                    <col style={{ width: '122px' }} />
-                    <col style={{ width: '190px' }} />
+                    <col style={{ width: '118px' }} />
+                    <col style={{ width: '76px' }} />
+                    <col style={{ width: '104px' }} />
+                    <col style={{ width: '204px' }} />
                   </colgroup>
                   <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                     <tr>
-                      <th style={{ width: '44px' }} className="py-3 px-3 text-center">
+                      <th style={{ width: '36px' }} className="py-3 px-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredAdminOrders.length > 0 && selectedOrderIds.length === filteredAdminOrders.length}
@@ -4557,14 +4555,14 @@ function AdminPortal({
                           title="Select / Deselect All Orders"
                         />
                       </th>
-                      <th style={{ width: '130px' }} className="py-3 px-3 font-semibold">Order ID</th>
-                      <th style={{ width: '84px' }} className="py-3 px-3 text-center font-semibold">Artwork</th>
-                      <th style={{ width: '132px' }} className="py-3 px-3 font-semibold">Customer Name</th>
+                      <th style={{ width: '124px' }} className="py-3 px-3 font-semibold">Order ID</th>
+                      <th style={{ width: '68px' }} className="py-3 px-3 text-center font-semibold">Artwork</th>
+                      <th style={{ width: '118px' }} className="py-3 px-3 font-semibold">Customer</th>
                       <th className="py-3 px-4 font-semibold">Brand &amp; Item Specs</th>
-                      <th style={{ width: '132px' }} className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
-                      <th style={{ width: '84px' }} className="py-3 px-3 text-right font-semibold">Qty</th>
-                      <th style={{ width: '122px' }} className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
-                      <th style={{ width: '190px' }} className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
+                      <th style={{ width: '118px' }} className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
+                      <th style={{ width: '76px' }} className="py-3 px-3 text-right font-semibold">Qty</th>
+                      <th style={{ width: '104px' }} className="py-3 px-3 text-right font-semibold">Rate &amp; Total</th>
+                      <th style={{ width: '204px' }} className="py-3 px-4 text-center font-semibold sm:sticky sm:right-0 z-10 bg-slate-50">Status</th>
                     </tr>
                     {/* Individual search bar below columns matching Customer Side Order Register */}
                     <tr className="bg-slate-50/70 border-b border-slate-200">
@@ -4599,7 +4597,7 @@ function AdminPortal({
                             type="text"
                             value={adminSearchCustomer}
                             onChange={(e) => setAdminSearchCustomer(e.target.value)}
-                            placeholder="Search customer..."
+                            placeholder="Search..."
                             className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors normal-case font-normal"
                           />
                           {adminSearchCustomer && (
@@ -4620,7 +4618,7 @@ function AdminPortal({
                             type="text"
                             value={adminSearchBrandSpecs}
                             onChange={(e) => setAdminSearchBrandSpecs(e.target.value)}
-                            placeholder="Search specs..."
+                            placeholder="Search..."
                             className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors normal-case font-normal"
                           />
                           {adminSearchBrandSpecs && (
@@ -4641,7 +4639,7 @@ function AdminPortal({
                             type="text"
                             value={adminSearchDoriPlastic}
                             onChange={(e) => setAdminSearchDoriPlastic(e.target.value)}
-                            placeholder="Search dori / plastic..."
+                            placeholder="Search..."
                             className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors normal-case font-normal"
                           />
                           {adminSearchDoriPlastic && (
@@ -4662,7 +4660,7 @@ function AdminPortal({
                             type="text"
                             value={adminSearchQty}
                             onChange={(e) => setAdminSearchQty(e.target.value)}
-                            placeholder="Filter qty..."
+                            placeholder="Qty"
                             className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors normal-case font-normal text-right font-mono"
                           />
                           {adminSearchQty && (
@@ -4683,7 +4681,7 @@ function AdminPortal({
                             type="text"
                             value={adminSearchRateTotal}
                             onChange={(e) => setAdminSearchRateTotal(e.target.value)}
-                            placeholder="Filter rate..."
+                            placeholder="Rate"
                             className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none transition-colors normal-case font-normal text-right font-mono"
                           />
                           {adminSearchRateTotal && (
@@ -4739,7 +4737,7 @@ function AdminPortal({
                           className={`hover:bg-slate-50 transition-colors ${isSelected ? 'bg-slate-50/90' : ''}`}
                         >
                           {/* 0. BULK SELECT CHECKBOX */}
-                          <td className="py-4 px-3 text-center">
+                          <td className="py-2 px-3 text-center">
                             <input
                               type="checkbox"
                               checked={isSelected}
@@ -4749,7 +4747,7 @@ function AdminPortal({
                           </td>
 
                           {/* 1. ORDER ID (COMPACT) */}
-                          <td className="py-4 px-3 w-32 align-top">
+                          <td className="py-2 px-3 w-32 align-top">
                             <div className="font-mono font-bold text-slate-900 text-xs leading-tight tracking-tight break-all" title={o.id}>
                               {o.id}
                             </div>
@@ -4758,13 +4756,13 @@ function AdminPortal({
                                 {o.customerOrderId}
                               </div>
                             )}
-                            <div className="text-[12px] text-slate-400 mt-1 whitespace-nowrap">
+                            <div className="text-[12px] text-slate-400 whitespace-nowrap">
                               {formatDate(o.createdAt)}
                             </div>
                           </td>
 
                           {/* 2. ARTWORK (CLICK TO ENLARGE LIGHTBOX) */}
-                          <td className="py-4 px-3 w-20 align-top text-center">
+                          <td className="py-2 px-3 w-20 align-top text-center">
                             {firstItem.image ? (
                               <div 
                                 onClick={() => setPreviewArtworkUrl(firstItem.image)}
@@ -4774,26 +4772,26 @@ function AdminPortal({
                                 <img 
                                   src={firstItem.image} 
                                   alt="Artwork" 
-                                  className="w-16 h-16 object-contain rounded-xl border border-slate-200 bg-white shadow-2xs group-hover:border-slate-400 group-hover:scale-105 transition-all" 
+                                  className="w-11 h-11 object-contain rounded-xl border border-slate-200 bg-white shadow-2xs group-hover:border-slate-400 group-hover:scale-105 transition-all" 
                                 />
                                 <div className="absolute inset-0 bg-black/30 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-medium transition-opacity">
                                   Zoom
                                 </div>
                               </div>
                             ) : (
-                              <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-400 mx-auto">
+                              <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-400 mx-auto">
                                 ART
                               </div>
                             )}
                           </td>
 
                           {/* 3. CUSTOMER NAME */}
-                          <td className="py-4 px-3 w-36 align-top">
+                          <td className="py-2 px-3 w-36 align-top">
                             <div className="font-bold text-slate-900 text-sm leading-snug">{o.customerCompany}</div>
                           </td>
 
                           {/* 4. BRAND AND ITEM SPECS (CLEANED - NO REDUNDANT QTY/RATE) */}
-                          <td className="py-4 px-4 align-top">
+                          <td className="py-2 px-3 align-top">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="break-all font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
                                 {firstItem.itemCode || firstItem.name || 'ITEM'}
@@ -4817,35 +4815,17 @@ function AdminPortal({
                             )}
                           </td>
 
-                          {/* 5. DORI AND PLASTIC (INTERACTIVE REVIEW) */}
-                          <td className="py-4 px-3 w-36 align-top text-xs space-y-1">
-                            <div
-                              onClick={() => handleOpenOrderReview(o)}
-                              className="bg-slate-50 hover:bg-brand-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-brand-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group"
-                              title="Click to review order and customize handwork rates"
-                            >
-                              <span>Dori: <strong className="text-slate-900">{firstItem.dori || 'Reg.'}</strong></span>
-                              {typeof firstItem.doriRate === 'number' ? <span className="text-[12px] text-brand-700 font-mono font-bold">₹{Number(firstItem.doriRate).toFixed(2)}</span> : null}
-                            </div>
-                            <div
-                              onClick={() => handleOpenOrderReview(o)}
-                              className="bg-slate-50 hover:bg-brand-50/70 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-brand-300 text-slate-700 cursor-pointer transition-all flex items-center justify-between group mt-1"
-                              title="Click to review order and customize handwork rates"
-                            >
-                              <span>Plastic: <strong className="text-slate-900">{firstItem.plastic || 'Reg.'}</strong></span>
-                              {typeof firstItem.plasticRate === 'number' ? <span className="text-[12px] text-brand-700 font-mono font-bold">₹{Number(firstItem.plasticRate).toFixed(2)}</span> : null}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenOrderReview(o)}
-                              className="text-[12px] text-brand-600 hover:text-brand-800 font-semibold cursor-pointer block text-right w-full pt-0.5"
-                            >
-                              Review Rates ↗
+                          {/* 5. DORI AND PLASTIC (opens the review, where the rates are) */}
+                          <td className="py-2 px-3 align-top">
+                            <button type="button" onClick={() => handleOpenOrderReview(o)} className="w-full text-left text-xs text-slate-600 hover:text-brand-700 cursor-pointer" title="Open the order review to see or change rates">
+                              {[['Dori', firstItem.dori, firstItem.doriRate], ['Plastic', firstItem.plastic, firstItem.plasticRate]].map(([label, val, rate]) => (
+                                <span key={label} className="block">{label}: <strong className="text-slate-900">{val || 'None'}</strong>{Number(rate) > 0 ? <span className="text-slate-500"> ₹{Number(rate).toFixed(2)}</span> : null}</span>
+                              ))}
                             </button>
                           </td>
 
                           {/* 6. QTY (SEPARATE COLUMN) */}
-                          <td className="py-4 px-3 w-24 align-top text-right">
+                          <td className="py-2 px-3 w-24 align-top text-right">
                             <div className="font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
                               {Number(firstItem.quantity || 0).toLocaleString()}
                             </div>
@@ -4858,7 +4838,7 @@ function AdminPortal({
                           </td>
 
                           {/* 7. RATE & TOTAL AMOUNT (MERGED COLUMN) */}
-                          <td className="py-4 px-3 w-32 align-top text-right">
+                          <td className="py-2 px-3 w-32 align-top text-right">
                             <div className="font-mono font-semibold text-slate-700 text-xs whitespace-nowrap">
                               {formatCurrency(firstItem.unitPrice || 0)} <span className="text-[12px] text-slate-400 font-normal">/pc</span>
                             </div>
@@ -4868,8 +4848,8 @@ function AdminPortal({
                           </td>
 
                           {/* 7. STATUS & ACTIONS (LAST COLUMN): stays in view when the table scrolls sideways */}
-                          <td className="py-4 px-4 text-center sm:sticky sm:right-0 bg-white">
-                            <div className="flex flex-col items-center justify-center gap-2">
+                          <td className="py-2 px-2 text-center sm:sticky sm:right-0 bg-white">
+                            <div className="flex flex-col items-center justify-center gap-1.5">
                               {/* Status Pill Badge */}
                               <div>
                                 <span className={`text-[12px] px-3 py-1 rounded-full font-bold inline-flex items-center space-x-1.5 shadow-2xs ${window.uBMS.orderStageTone(o)}`}>
@@ -4880,40 +4860,10 @@ function AdminPortal({
 
                               {/* Unapproved / Pending Orders: Show Review Order, Approve & Reject buttons (Production requires approval) */}
                               {(!o.status || o.status === 'pending' || o.status === 'placed') ? (
-                                <div className="flex flex-col items-center justify-center gap-1.5 w-full max-w-[160px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenOrderReview(o)}
-                                    className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-xs hover:shadow transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
-                                    title="Review order specifications and verify/override handwork piece rates"
-                                  >
-                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                    <span>Review Order</span>
-                                  </button>
-                                  <div className="flex items-center justify-center gap-1.5 w-full">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleApproveOrder(o)}
-                                      className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-700 hover:bg-brand-800 text-white shadow-2xs transition-all flex items-center justify-center space-x-1 cursor-pointer"
-                                      title="Approve order (unlocks Start Production)"
-                                    >
-                                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                                      </svg>
-                                      <span>Approve</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenRejectModal(o)}
-                                      className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 shadow-2xs transition-all flex items-center justify-center space-x-1 cursor-pointer"
-                                      title="Reject this order with structured reason"
-                                    >
-                                      <span>Reject</span>
-                                    </button>
-                                  </div>
+                                <div className="flex items-center justify-center gap-1 w-full">
+                                  <button type="button" onClick={() => handleOpenOrderReview(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 cursor-pointer" title="Check the order and enter its rates">Review</button>
+                                  <button type="button" onClick={() => handleApproveOrder(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 cursor-pointer" title="Approve (production can then start)">Approve</button>
+                                  <button type="button" onClick={() => handleOpenRejectModal(o)} className="px-2 py-1 rounded-lg text-[12px] font-semibold bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 cursor-pointer" title="Reject with a reason">Reject</button>
                                 </div>
                               ) : o.status === 'approved' ? (
                                 <div className="flex flex-col items-center gap-1.5 w-full max-w-[150px]">
@@ -5727,16 +5677,16 @@ function AdminPortal({
       {(activeTab === 'invoice_list' || activeTab === 'all_invoices') && (
         <div className="space-y-5 animate-fade-in pb-12">
           {/* Header & Quick Action */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs text-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs text-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-slate-900 text-base">Commercial Invoices List</h3>
+                <h3 className="font-bold text-slate-900 text-base">Invoice List</h3>
                 <span className="text-xs bg-slate-100 text-slate-800 font-mono font-bold px-2 py-0.5 rounded-md border border-slate-200">
-                  {invoices.length} Bills
+                  {listedInvoices.length} Bills
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Master record of all tax invoices, customer collections, and payment settlement statuses.
+                All final bills, what was received and what is still due. Drafts are under Auto Bills to Review.
               </p>
             </div>
 
@@ -5754,35 +5704,35 @@ function AdminPortal({
           {/* Top KPI Metrics Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Total Invoiced</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Billed</span>
               <span className="text-lg font-black text-slate-900 font-mono mt-0.5 block">
-                {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.total) || 0), 0))}
+                {formatCurrency(listedInvoices.reduce((acc, i) => acc + (Number(i.total) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
               <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Collected</span>
               <span className="text-lg font-black text-emerald-700 font-mono mt-0.5 block">
-                {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.paidAmount) || 0), 0))}
+                {formatCurrency(listedInvoices.reduce((acc, i) => acc + (Number(i.paidAmount) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Net Balance Due</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Balance due</span>
               <span className="text-lg font-black text-amber-700 font-mono mt-0.5 block">
-                {formatCurrency(invoices.reduce((acc, i) => acc + (Number(i.balanceDue) || 0), 0))}
+                {formatCurrency(listedInvoices.reduce((acc, i) => acc + (Number(i.balanceDue) || 0), 0))}
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Settlement Status</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Paid / pending</span>
               <span className="text-xs font-semibold text-slate-800 mt-1 block">
-                <span className="text-emerald-700 font-bold">{invoices.filter(i => i.status === 'paid').length} Paid</span>
+                <span className="text-emerald-700 font-bold">{listedInvoices.filter(i => i.status === 'paid').length} Paid</span>
                 <span className="text-slate-400 mx-1">•</span>
-                <span className="text-amber-700 font-bold">{invoices.filter(i => i.status !== 'paid').length} Pending</span>
+                <span className="text-amber-700 font-bold">{listedInvoices.filter(i => i.status !== 'paid').length} Pending</span>
               </span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Overdue Invoices</span>
+              <span className="text-[12px] text-slate-500 uppercase font-bold tracking-wider block">Overdue bills</span>
               <span className="text-lg font-black text-rose-700 font-mono mt-0.5 block">
-                {invoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length}
+                {listedInvoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length}
               </span>
             </div>
           </div>
@@ -5811,11 +5761,11 @@ function AdminPortal({
               {/* Status pills */}
               <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 {[
-                  { key: 'all', label: `All (${invoices.length})` },
-                  { key: 'paid', label: `Paid (${invoices.filter(i => i.status === 'paid').length})` },
-                  { key: 'unpaid', label: `Unpaid (${invoices.filter(i => i.status === 'unpaid').length})` },
-                  { key: 'partial', label: `Partial (${invoices.filter(i => i.paidAmount > 0 && i.balanceDue > 0).length})` },
-                  { key: 'overdue', label: `Overdue (${invoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length})` }
+                  { key: 'all', label: `All (${listedInvoices.length})` },
+                  { key: 'paid', label: `Paid (${listedInvoices.filter(i => i.status === 'paid').length})` },
+                  { key: 'unpaid', label: `Unpaid (${listedInvoices.filter(i => i.status === 'unpaid').length})` },
+                  { key: 'partial', label: `Partial (${listedInvoices.filter(i => i.paidAmount > 0 && i.balanceDue > 0).length})` },
+                  { key: 'overdue', label: `Overdue (${listedInvoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length})` }
                 ].map(tab => (
                   <button
                     key={tab.key}
@@ -5847,7 +5797,7 @@ function AdminPortal({
             </div>
 
             <span className="text-xs font-mono font-medium text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1 rounded-lg">
-              Showing {filteredInvoiceList.length} of {invoices.length} Invoice(s)
+              Showing {filteredInvoiceList.length} of {listedInvoices.length} bills
             </span>
           </div>
 
@@ -5857,25 +5807,24 @@ function AdminPortal({
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Invoice No</th>
-                    <th className="py-3 px-4 font-semibold">Customer Party</th>
-                    <th className="py-3 px-4 font-semibold">Order Ref</th>
-                    <th className="py-3 px-4 font-semibold">Issue Date</th>
-                    <th className="py-3 px-4 font-semibold">Due Date</th>
-                    <th className="py-3 px-4 font-semibold">Total Amount</th>
-                    <th className="py-3 px-4 font-semibold">Collected</th>
-                    <th className="py-3 px-4 font-semibold">Balance Due</th>
-                    <th className="py-3 px-4 font-semibold text-center">Status</th>
-                    <th className="py-3 px-4 text-right font-semibold">Actions</th>
+                    <th className="py-2.5 px-3 font-semibold">Invoice No</th>
+                    <th className="py-2.5 px-3 font-semibold">Customer</th>
+                    <th className="py-2.5 px-3 font-semibold">Order</th>
+                    <th className="py-2.5 px-3 font-semibold">Date / due</th>
+                    <th className="py-2.5 px-3 font-semibold">Total</th>
+                    <th className="py-2.5 px-3 font-semibold">Collected</th>
+                    <th className="py-2.5 px-3 font-semibold">Due</th>
+                    <th className="py-2.5 px-3 font-semibold text-center">Status</th>
+                    <th className="py-2.5 px-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {filteredInvoiceList.length === 0 ? (
-                    invoices.length === 0 ? (
+                    listedInvoices.length === 0 ? (
                       <tr>
-                        <td colSpan="10" className="py-14 text-center text-slate-400">
-                          <div className="font-bold text-slate-800 text-sm">There are no invoices generated currently</div>
-                          <p className="text-xs text-slate-400 mt-1">Issue commercial invoices against completed manufacturing orders or draft direct invoices.</p>
+                        <td colSpan="9" className="py-14 text-center text-slate-400">
+                          <div className="font-bold text-slate-800 text-sm">No bills yet</div>
+                          <p className="text-xs text-slate-400 mt-1">A draft bill is made when goods are dispatched. Finalize it and it shows here.</p>
                           <button
                             type="button"
                             onClick={() => setActiveTab('create_invoice')}
@@ -5887,7 +5836,7 @@ function AdminPortal({
                       </tr>
                     ) : (
                       <tr>
-                        <td colSpan="10" className="py-12 text-center text-slate-400">
+                        <td colSpan="9" className="py-12 text-center text-slate-400">
                           <div className="font-medium text-slate-700">No invoices match your search filters</div>
                           <p className="text-xs text-slate-400 mt-1">Try clearing or adjusting the search query or status filter.</p>
                           <button
@@ -5910,44 +5859,42 @@ function AdminPortal({
 
                       return (
                         <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
                             {inv.id}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-2.5 px-3">
                             <div className="font-bold text-slate-900 text-sm">{inv.customerCompany || inv.customerName}</div>
                             <div className="text-[12px] text-slate-500">{inv.customerName}</div>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-slate-600 text-xs">
-                            <div>{inv.orderId}</div>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 text-xs">
+                            <div className="whitespace-nowrap">{inv.orderId}</div>
                             {linkedOrder?.customerOrderId && (
                               <span className="text-[12px] font-mono font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1 py-0.2 rounded mt-0.5 inline-block">
                                 {linkedOrder.customerOrderId}
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
-                            {formatDate(inv.issueDate)}
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
-                            <div>{formatDate(inv.dueDate)}</div>
+                          <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                            <div>{formatDate(inv.issueDate)}</div>
+                            <div className="text-[12px] text-slate-500">Due {formatDate(inv.dueDate)}</div>
                             {isOverdue && (
                               <span className="text-[12px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded-full inline-block mt-0.5">
                                 Overdue
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-900 font-mono">
+                          <td className="py-2.5 px-3 font-bold text-slate-900 font-mono">
                             {formatCurrency(inv.total)}
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-emerald-700 font-mono">
+                          <td className="py-2.5 px-3 font-semibold text-emerald-700 font-mono">
                             {formatCurrency(inv.paidAmount || 0)}
                           </td>
-                          <td className="py-3.5 px-4 font-bold font-mono">
+                          <td className="py-2.5 px-3 font-bold font-mono">
                             <span className={inv.balanceDue > 0 ? 'text-amber-700' : 'text-slate-400'}>
                               {formatCurrency(inv.balanceDue || 0)}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-center">
+                          <td className="py-2.5 px-3 text-center">
                             <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                               inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                               (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
@@ -5956,7 +5903,7 @@ function AdminPortal({
                               {inv.status === 'paid' ? 'PAID' : (inv.paidAmount > 0 ? 'PARTIAL' : 'UNPAID')}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
                             {inv.balanceDue > 0 && (
                               <button
                                 type="button"
@@ -5970,9 +5917,9 @@ function AdminPortal({
                             <button
                               type="button"
                               onClick={() => onOpenInvoice(inv)}
-                              className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                              className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                             >
-                              Print / PDF
+                              Print
                             </button>
                           </td>
                         </tr>
@@ -5990,16 +5937,13 @@ function AdminPortal({
       {activeTab === 'invoice_register' && (
         <div className="space-y-4 animate-fade-in pb-12">
           {/* Header */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs text-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs text-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-slate-900 text-base">Commercial Invoice Register</h3>
-                <span className="text-xs bg-slate-100 text-slate-800 font-mono font-bold px-2 py-0.5 rounded-md border border-slate-200">
-                  Item-Level Sales Registry
-                </span>
+                <h3 className="font-bold text-slate-900 text-base">Invoice Register</h3>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Item-wise line register with artwork inspection, specifications breakdown, quantity, unit rate, and GST tax computation.
+                Every item on every final bill, with its artwork, quantity and rate.
               </p>
             </div>
 
@@ -6012,11 +5956,11 @@ function AdminPortal({
                   onChange={(e) => setInvRegStatusFilter(e.target.value)}
                   className="bg-transparent text-xs text-slate-800 font-semibold outline-none cursor-pointer"
                 >
-                  <option value="all">All Invoices ({invoices.length})</option>
-                  <option value="paid">Fully Paid ({invoices.filter(i => i.status === 'paid').length})</option>
-                  <option value="partial">Partially Paid ({invoices.filter(i => i.paidAmount > 0 && i.balanceDue > 0).length})</option>
-                  <option value="unpaid">Unpaid ({invoices.filter(i => i.status === 'unpaid').length})</option>
-                  <option value="overdue">Overdue ({invoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length})</option>
+                  <option value="all">All Invoices ({listedInvoices.length})</option>
+                  <option value="paid">Fully Paid ({listedInvoices.filter(i => i.status === 'paid').length})</option>
+                  <option value="partial">Partially Paid ({listedInvoices.filter(i => i.paidAmount > 0 && i.balanceDue > 0).length})</option>
+                  <option value="unpaid">Unpaid ({listedInvoices.filter(i => i.status === 'unpaid').length})</option>
+                  <option value="overdue">Overdue ({listedInvoices.filter(i => i.dueDate && new Date(i.dueDate) < new Date() && i.status !== 'paid' && i.balanceDue > 0).length})</option>
                 </select>
               </div>
 
@@ -6054,30 +5998,30 @@ function AdminPortal({
 
           {/* Table with per-column search */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full table-fixed min-w-[1240px] text-left text-xs text-slate-700">
+            <table className="w-full table-fixed min-w-[1040px] text-left text-xs text-slate-700">
               <colgroup>
-                <col style={{ width: '130px' }} />
-                <col style={{ width: '80px' }} />
-                <col style={{ width: '150px' }} />
+                <col style={{ width: '124px' }} />
+                <col style={{ width: '72px' }} />
+                <col style={{ width: '122px' }} />
                 <col style={{ width: 'auto' }} />
-                <col style={{ width: '140px' }} />
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '110px' }} />
-                <col style={{ width: '120px' }} />
-                <col style={{ width: '130px' }} />
-                <col style={{ width: '120px' }} />
+                <col style={{ width: '116px' }} />
+                <col style={{ width: '76px' }} />
+                <col style={{ width: '86px' }} />
+                <col style={{ width: '100px' }} />
+                <col style={{ width: '104px' }} />
+                <col style={{ width: '128px' }} />
               </colgroup>
               <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200 font-bold">
                 <tr>
                   <th className="py-3 px-3 font-semibold">Invoice &amp; Order</th>
                   <th className="py-3 px-3 text-center font-semibold">Artwork</th>
-                  <th className="py-3 px-3 font-semibold">Customer Party</th>
+                  <th className="py-3 px-3 font-semibold">Customer</th>
                   <th className="py-3 px-4 font-semibold">Brand &amp; Item Specs</th>
                   <th className="py-3 px-3 font-semibold">Dori &amp; Plastic</th>
                   <th className="py-3 px-3 text-right font-semibold">Qty</th>
                   <th className="py-3 px-3 text-right font-semibold">Rate (₹)</th>
                   <th className="py-3 px-3 text-right font-semibold">Item Total</th>
-                  <th className="py-3 px-3 text-center font-semibold">Payment Status</th>
+                  <th className="py-3 px-3 text-center font-semibold">Payment</th>
                   <th className="py-3 px-4 text-right font-semibold">Actions</th>
                 </tr>
                 {/* Per-Column Real-Time Search Row matching Admin Order Register */}
@@ -6111,7 +6055,7 @@ function AdminPortal({
                         type="text"
                         value={invRegSearchCustomer}
                         onChange={(e) => setInvRegSearchCustomer(e.target.value)}
-                        placeholder="Search customer..."
+                        placeholder="Search..."
                         className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none"
                       />
                       {invRegSearchCustomer && (
@@ -6131,7 +6075,7 @@ function AdminPortal({
                         type="text"
                         value={invRegSearchSpecs}
                         onChange={(e) => setInvRegSearchSpecs(e.target.value)}
-                        placeholder="Search specs, brand, paper..."
+                        placeholder="Search..."
                         className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none"
                       />
                       {invRegSearchSpecs && (
@@ -6151,7 +6095,7 @@ function AdminPortal({
                         type="text"
                         value={invRegSearchDoriPlastic}
                         onChange={(e) => setInvRegSearchDoriPlastic(e.target.value)}
-                        placeholder="Search dori / plastic..."
+                        placeholder="Search..."
                         className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none"
                       />
                       {invRegSearchDoriPlastic && (
@@ -6171,7 +6115,7 @@ function AdminPortal({
                         type="text"
                         value={invRegSearchQty}
                         onChange={(e) => setInvRegSearchQty(e.target.value)}
-                        placeholder="Filter qty..."
+                        placeholder="Qty"
                         className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none text-right font-mono"
                       />
                       {invRegSearchQty && (
@@ -6191,7 +6135,7 @@ function AdminPortal({
                         type="text"
                         value={invRegSearchRateTotal}
                         onChange={(e) => setInvRegSearchRateTotal(e.target.value)}
-                        placeholder="Filter rate..."
+                        placeholder="Rate"
                         className="w-full bg-white border border-slate-300 focus:border-slate-400 rounded-lg px-2 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none text-right font-mono"
                       />
                       {invRegSearchRateTotal && (
@@ -6232,7 +6176,7 @@ function AdminPortal({
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {filteredInvoiceRegister.length === 0 ? (
-                  invoices.length === 0 ? (
+                  listedInvoices.length === 0 ? (
                     <tr>
                       <td colSpan="10" className="py-14 text-center text-slate-400">
                         <div className="font-bold text-slate-800 text-sm">There are no invoices in the register currently</div>
@@ -6276,7 +6220,7 @@ function AdminPortal({
                     return (
                       <tr key={rowKey} className="hover:bg-slate-50 transition-colors">
                         {/* 1. Invoice & Order ID */}
-                        <td className="py-4 px-3 align-top font-mono">
+                        <td className="py-2.5 px-3 align-top font-mono">
                           <div className="font-bold text-slate-900 text-xs">{inv.id}</div>
                           <div className="text-[12px] text-slate-500 mt-0.5">{inv.orderId}</div>
                           {linkedOrder?.customerOrderId && (
@@ -6287,7 +6231,7 @@ function AdminPortal({
                         </td>
 
                         {/* 2. Artwork */}
-                        <td className="py-4 px-3 align-top text-center">
+                        <td className="py-2.5 px-3 align-top text-center">
                           {artworkImg ? (
                             <div
                               onClick={() => setPreviewArtworkUrl(artworkImg)}
@@ -6297,26 +6241,26 @@ function AdminPortal({
                               <img
                                 src={artworkImg}
                                 alt="Artwork"
-                                className="w-14 h-14 object-contain rounded-xl border border-slate-200 bg-white shadow-2xs group-hover:scale-105 transition-all"
+                                className="w-11 h-11 object-contain rounded-xl border border-slate-200 bg-white shadow-2xs group-hover:scale-105 transition-all"
                               />
                             </div>
                           ) : (
-                            <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 mx-auto">
+                            <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[12px] font-bold text-slate-400 mx-auto">
                               TAG
                             </div>
                           )}
                         </td>
 
                         {/* 3. Customer Party */}
-                        <td className="py-4 px-3 align-top">
+                        <td className="py-2.5 px-3 align-top">
                           <div className="font-bold text-slate-900 text-sm leading-snug">{inv.customerCompany || inv.customerName}</div>
                           <div className="text-[12px] text-slate-500">{inv.customerName}</div>
                         </td>
 
                         {/* 4. Brand & Specs */}
-                        <td className="py-4 px-4 align-top">
-                          <div className="flex items-center space-x-2">
-                            <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
+                        <td className="py-2.5 px-3 align-top">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-mono font-bold text-xs break-all px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
                               {item.itemCode || item.name || 'ITEM'}
                             </span>
                             <span className="font-bold text-slate-900 text-sm">
@@ -6341,7 +6285,7 @@ function AdminPortal({
                         </td>
 
                         {/* 5. Dori & Plastic */}
-                        <td className="py-4 px-3 align-top">
+                        <td className="py-2.5 px-3 align-top">
                           <div className="text-xs space-y-1">
                             {item.dori ? (
                               <div className="text-slate-700">Dori: <strong>{item.dori}</strong></div>
@@ -6355,23 +6299,23 @@ function AdminPortal({
                         </td>
 
                         {/* 6. Quantity */}
-                        <td className="py-4 px-3 align-top text-right font-mono font-bold text-slate-900">
+                        <td className="py-2.5 px-3 align-top text-right font-mono font-bold text-slate-900">
                           {Number(item.quantity || 0).toLocaleString()}
                           <span className="text-[12px] text-slate-400 block font-normal">pcs</span>
                         </td>
 
                         {/* 7. Rate */}
-                        <td className="py-4 px-3 align-top text-right font-mono text-slate-700">
+                        <td className="py-2.5 px-3 align-top text-right font-mono text-slate-700">
                           {formatCurrency(item.unitPrice || 0)}
                         </td>
 
                         {/* 8. Item Total */}
-                        <td className="py-4 px-3 align-top text-right font-mono font-bold text-slate-900">
+                        <td className="py-2.5 px-3 align-top text-right font-mono font-bold text-slate-900">
                           {formatCurrency(item.total || Number(item.quantity || 0) * Number(item.unitPrice || 0))}
                         </td>
 
                         {/* 9. Payment Status */}
-                        <td className="py-4 px-3 align-top text-center">
+                        <td className="py-2.5 px-3 align-top text-center">
                           <span className={`text-[12px] px-2.5 py-0.5 rounded-full font-bold uppercase inline-block ${
                             inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                             (inv.paidAmount > 0 && inv.balanceDue > 0) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
@@ -6387,7 +6331,7 @@ function AdminPortal({
                         </td>
 
                         {/* 10. Actions */}
-                        <td className="py-4 px-4 align-top text-right whitespace-nowrap space-x-1.5">
+                        <td className="py-2.5 px-3 align-top text-right whitespace-nowrap space-x-1.5">
                           {inv.balanceDue > 0 && (
                             <button
                               type="button"
@@ -6423,19 +6367,16 @@ function AdminPortal({
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs text-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-slate-900 text-base">Payment In &amp; Collections Hub</h3>
-                <span className="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold px-2 py-0.5 rounded-md">
-                  Cash &amp; Bank Ledger
-                </span>
+                <h3 className="font-bold text-slate-900 text-base">Payment In</h3>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Post customer collections, knock off open invoices, and track the master inward payments log.
+                Enter money received from a customer. Choose the bill it pays, or keep it on account.
               </p>
             </div>
 
             <div className="flex items-center space-x-2">
               <span className="text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl font-medium">
-                {payments.length} Receipt(s) Posted
+                {payments.length} receipts
               </span>
             </div>
           </div>
@@ -6444,8 +6385,8 @@ function AdminPortal({
             {/* Form: Record Inward Payment */}
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs text-slate-800 space-y-4">
               <div className="pb-3 border-b border-slate-100">
-                <h4 className="font-bold text-slate-900 text-sm">Post Inward Payment Receipt</h4>
-                <p className="text-xs text-slate-500">Record funds received from client to reduce outstanding balance.</p>
+                <h4 className="font-bold text-slate-900 text-sm">New receipt</h4>
+                <p className="text-xs text-slate-500">The bill's balance goes down by itself.</p>
               </div>
 
               <form onSubmit={handleRecordPayment} className="space-y-3.5">
@@ -6466,7 +6407,7 @@ function AdminPortal({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Knock-off Invoice (Optional)</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Against bill (optional)</label>
                   <select
                     value={payInvId}
                     onChange={(e) => {
@@ -6479,7 +6420,7 @@ function AdminPortal({
                     }}
                     className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:ring-1 focus:ring-brand-600 focus:outline-none"
                   >
-                    <option value="">General On-Account Advance</option>
+                    <option value="">No bill (keep on account)</option>
                     {custPendingInvoices.map(inv => (
                       <option key={inv.id} value={inv.id}>
                         {inv.id} • Due: {formatCurrency(inv.balanceDue)} ({inv.orderId})
@@ -6557,7 +6498,7 @@ function AdminPortal({
                   type="submit"
                   className="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs py-2.5 rounded-xl transition-all shadow-xs mt-2 cursor-pointer"
                 >
-                  Post Payment In Receipt
+                  {payBusy ? 'Saving...' : 'Save receipt'}
                 </button>
               </form>
             </div>
@@ -6566,8 +6507,8 @@ function AdminPortal({
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs text-slate-800 space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-2">
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Recent Collections Ledger</h4>
-                  <p className="text-xs text-slate-500">Historical customer inward payments posted to accounts.</p>
+                  <h4 className="font-bold text-slate-900 text-sm">Receipts</h4>
+                  <p className="text-xs text-slate-500">Payments received from customers.</p>
                 </div>
 
                 <div className="relative min-w-[200px]">
@@ -6598,13 +6539,14 @@ function AdminPortal({
                       <th className="py-3 px-4 font-semibold">Date</th>
                       <th className="py-3 px-4 font-semibold">Mode &amp; Ref</th>
                       <th className="py-3 px-4 text-right font-semibold">Amount (₹)</th>
+                      {onCancelReceipt && <th className="py-3 px-2"></th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {payments.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="py-12 text-center text-slate-400 text-xs">
-                          No payment receipts posted yet.
+                        <td colSpan="6" className="py-12 text-center text-slate-400 text-xs">
+                          No payment receipts yet.
                         </td>
                       </tr>
                     ) : (
@@ -6636,6 +6578,11 @@ function AdminPortal({
                             <td className="py-3.5 px-4 text-right font-bold text-emerald-700 font-mono text-sm">
                               {formatCurrency(p.amount)}
                             </td>
+                            {onCancelReceipt && (
+                              <td className="py-3.5 px-2 text-right">
+                                <button type="button" onClick={() => onCancelReceipt(p)} className="text-[12px] font-semibold text-rose-700 hover:underline cursor-pointer">Cancel</button>
+                              </td>
+                            )}
                           </tr>
                         ))
                     )}
@@ -7337,7 +7284,7 @@ function AdminPortal({
                 const cycleSteps = job.cycleSteps || jobCycle.steps;
 
                 // Mandatory 9 Fields Resolution
-                const displayDate = job.date || (job.createdAt ? formatDate(job.createdAt) : new Date().toISOString().split('T')[0]);
+                const displayDate = job.date || (job.createdAt ? formatDate(job.createdAt) : window.uBMS.localDate());
                 const displayJobNumber = formatJobCardNumber(job);
                 const displayCustomerOrderId = job.customerOrderId || orders.find(o => o.id === (job.orderId || job.orderNumber))?.customerOrderId || (job.orderNumber || job.orderId || '').split('-').pop() || 'MGC01';
                 const displayOrderNumber = job.orderNumber || job.orderId;

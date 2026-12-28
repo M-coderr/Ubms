@@ -4,6 +4,21 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-28] — v4.46: project check — figures, safe saves, speed, registers
+
+- `accounting.js`: net sale = total − tax for P&L and GST (the discount was ignored; bills without `subtotal` counted as 0); order profit carries the bill's discount; receivables skip cancelled bills; local dates instead of UTC; manual loan repayments appear in the cash book; deleting a purchase reverses its paper stock.
+- Receipts: `POST /api/payments/receive` (one transaction, number from the server, extra kept on account) and `POST /api/payments/:id/cancel` (owner, reason required, audit entry). `handleSavePayment` used to save receipt and bill in two requests worked out in the browser.
+- `access.js`: quantities, rates and totals of an approved order need `orders.approve` or `billing.manage`; totals of a customer's edit are worked out on the server; factory-only item fields are ignored from customers.
+- `workflow.js` dispatch refuses a blank / 0 quantity. `operations.js`: a cancelled, uncut job card uses no paper. `jobs.js`: the order form finds its bill again.
+- `auth.js`: a password reset ends all sessions of that login. `app.js`: forwarded client addresses are trusted only from this computer (sign-in lockout could be bypassed); `accounts_opening` only for accounting.
+- `db.js`: backup written beside the old one and then swapped; revision per collection.
+- Attendance: "Mark as" changed every day of the person, and "Leave" was read by payroll as paid leave. Now `POST /api/payroll/day` for the chosen day (Present / Half day / Absent). `fixDay` also fills hours, overtime and status. Hard-coded sample loans removed.
+- Speed: JSX compiled on the server (`compileScreen`), Babel and the Tailwind CDN removed from `index.html`; `/api/rev` returns revisions per list and the browser reloads only those; JSON above 4 KB is gzipped. A page opened on an old server shows a restart message.
+- Screens: Order Register, Invoice List / Register, customer registers narrower and lower rows; drafts out of invoice totals; test-user pill at the top on computers; plainer wording on Payment In.
+- Tests: `audit.test.js` (12).
+
+---
+
 ## [2026-12-24] — v4.45: UI step 2 — office dashboard and search
 
 - New `js/components/OfficeDashboard.js` replaces the office part of `DashboardV18.js` (customer dashboard and profile stay there). Blocks follow the role's permissions.

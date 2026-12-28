@@ -3,8 +3,8 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.45  
-**Last Updated**: December 24, 2026  
+**Version**: 4.46  
+**Last Updated**: December 28, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
 ## Project Aim
@@ -56,6 +56,7 @@ Orders move between stages automatically; customers see only the current stage; 
 | | Expenses, Purchases & Vendors | ✅ Complete | Supplier bills with payments; paper lines add catalog stock |
 | | Cash & Bank Book | ✅ Complete | Receipts, expenses, supplier payments, salaries, manual entries with running balance |
 | | Profit per Order, GST Summary | ✅ Complete | Billed value − production − handwork cost; output vs input GST |
+| | Receipts (v4.46) | ✅ Complete | Saved together with the bill by the server; owner can cancel a wrong one with a reason |
 | **Face Punch (v4.1)** | Gate kiosk `/kiosk` | ✅ Complete | On-device face recognition (face-api), blink/head-turn check, snapshot per punch (90 days), dedicated kiosk login |
 | | Face Registration | ✅ Complete | Consent, 5 guided samples, same-face and look-alike checks, delete face data |
 | | Face Punch report | ✅ Complete | First-try %, confidence per person, failures per day, snapshots — bottom of the Face Punch page (v4.6) |
@@ -120,6 +121,15 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.46 — December 28, 2026
+Full check of the project: wrong figures, risky saves and slow loading fixed.
+- **Figures**: profit, GST and profit per order use the bill value after discount; old bills without a subtotal are counted; cancelled bills are not "to collect"; dates before 5:30 AM fall on the right day; cancelled job cards that were never cut cost no paper.
+- **Payments**: a receipt and its bill are saved together, a double click makes one receipt, and the owner can cancel a wrong receipt.
+- **Attendance**: Daily Attendance lists every staff member and a correction changes only the chosen day (before, "Mark as" changed every day of that person). Hours and overtime follow the payroll rules. Sample loans no longer appear.
+- **Safety**: after approval only an approver can change quantity or rate; dispatch refuses 0 quantity; deleting a purchase takes its paper back out of stock; resetting a password signs that person out everywhere; opening cash and bank balances are visible to accounts only.
+- **Speed**: screens are prepared by the server, nothing is loaded from the internet, and only changed lists are fetched again.
+- **Screens**: Order Register, Invoice List, Invoice Register and the customer's registers fit a 1366 px laptop; invoice totals leave out drafts.
 
 ### Version 4.45 — December 24, 2026
 - New office dashboard: a "Needs your attention" list (overdue bills, approvals, draft bills, overtime, requests, dispatch, job cards, low stock), real figures, a 6-month billed / received chart and open orders by step. Everyone sees only what their role can act on, and every line opens the right screen.
@@ -586,9 +596,10 @@ Orders move between stages automatically; customers see only the current stage; 
 
 - [x] **Production Stage Tracking**: step entries with crew, time and counts (v4.0).
 - [x] **Export to CSV**: costing registers and profit per order (v4.0).
-- [ ] **Precompile the React code**: the browser currently compiles ~23k lines with Babel on every load (slow on low-end PCs).
+- [x] **Precompile the React code**: done by the server (v4.46).
 - [ ] **Split `AdminPortal.js`** (9.7k lines) into per-module files.
-- [ ] **Order approval / payment knock-off as server actions**: they still go through the generic save; move them to dedicated endpoints like dispatch.
+- [x] **Payment knock-off as a server action** (v4.46).
+- [ ] **Order approval as a server action**: it still goes through the generic save.
 - [ ] **Automated PDF Export** of bills (currently browser print → PDF).
 - [ ] **SMS / WhatsApp alerts** on stage changes.
 - [ ] **Barcode / QR on job cards** to open the right job on the operator's phone.

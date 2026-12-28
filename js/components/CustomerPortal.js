@@ -2631,24 +2631,24 @@ function CustomerPortal({
               </div>
             </div>
             <div className="overflow-x-auto mt-4 rounded-xl border border-slate-200 bg-white">
-              <table className="w-full table-fixed min-w-[1100px] text-left text-xs text-slate-700">
+              <table className="w-full table-fixed min-w-[1020px] text-left text-xs text-slate-700">
                 <colgroup>
-                  <col style={{ width: '130px' }} />
+                  <col style={{ width: '110px' }} />
                   <col style={{ width: '84px' }} />
                   <col style={{ width: 'auto' }} />
-                  <col style={{ width: '150px' }} />
-                  <col style={{ width: '95px' }} />
+                  <col style={{ width: '140px' }} />
+                  <col style={{ width: '88px' }} />
                   <col style={{ width: '100px' }} />
                   <col style={{ width: '110px' }} />
                   <col style={{ width: '160px' }} />
                 </colgroup>
                 <thead className="text-[12px] uppercase tracking-wider text-slate-500 bg-slate-50 border-y border-slate-200 rounded-xl font-bold">
                   <tr>
-                    <th style={{ width: '130px' }} className="py-3 px-4 font-semibold">Order ID</th>
+                    <th style={{ width: '110px' }} className="py-3 px-4 font-semibold">Order ID</th>
                     <th style={{ width: '84px' }} className="py-3 px-4 text-center font-semibold">Artwork</th>
                     <th className="py-3 px-4 font-semibold">Brand &amp; Item Specs</th>
-                    <th style={{ width: '150px' }} className="py-3 px-4 font-semibold">Dori &amp; Plastic</th>
-                    <th style={{ width: '95px' }} className="py-3 px-4 text-right font-semibold">Qty</th>
+                    <th style={{ width: '140px' }} className="py-3 px-4 font-semibold">Dori &amp; Plastic</th>
+                    <th style={{ width: '88px' }} className="py-3 px-4 text-right font-semibold">Qty</th>
                     <th style={{ width: '100px' }} className="py-3 px-4 text-right font-semibold">Rate</th>
                     <th style={{ width: '110px' }} className="py-3 px-4 text-right font-semibold">Amt</th>
                     <th style={{ width: '160px' }} className="py-3 px-4 text-center font-semibold">Status</th>
@@ -2876,7 +2876,7 @@ function CustomerPortal({
                         </td>
                         {/* 6. RATE */}
                         <td className="py-4 px-4 align-top font-mono font-medium text-slate-700 text-sm whitespace-nowrap">
-                          {ratePending(firstItem.unitPrice, formatCurrency)}
+                          {Number(firstItem.unitPrice) > 0 ? formatCurrency(firstItem.unitPrice) : '—'}
                         </td>
                         {/* 7. AMT */}
                         <td className="py-4 px-4 align-top text-right">
@@ -3184,7 +3184,7 @@ function CustomerPortal({
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full table-fixed min-w-[1100px] text-left text-xs text-slate-700">
+            <table className="w-full table-fixed min-w-[1020px] text-left text-xs text-slate-700">
               <colgroup>
                 <col style={{ width: '130px' }} />
                 <col style={{ width: '80px' }} />

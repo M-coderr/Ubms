@@ -347,6 +347,12 @@ const DataService = {
 // Financial Calculations & Ledger Engine
 // Bills that count as money owed: finalized ones only. Draft (auto bills
 // still to review) and cancelled invoices are left out of ledgers and dues.
+// today's date here (toISOString gives yesterday before 5:30 in the morning)
+function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+window.uBMS.localDate = localDate;
+
 function isPostedInvoice(inv) {
   return !!inv && inv.status !== 'draft' && inv.status !== 'cancelled';
 }

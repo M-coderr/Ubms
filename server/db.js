@@ -152,6 +152,11 @@ function nextRev() {
   return rev;
 }
 function currentRev() { return getMeta('rev', 0); }
+// Revision of the last change in each collection, so browsers fetch again only
+// the lists that really changed.
+function collectionRevs(names) {
+  return Object.fromEntries(names.map(n => [n, Math.max(...(OBJECT_COLLECTIONS[n] ? OBJECT_COLLECTIONS[n].map(p => `${n}.${p}`) : [n]).map(c => getMeta(`rev:${c}`, 0)))]));
+}
 
 function nextSeq() {
   const seq = getMeta('seq', 0) + 1;
@@ -213,6 +218,7 @@ function put(coll, rec, who = null) {
     db.prepare('INSERT INTO docs(coll, id, data, seq, rev, updated_at, updated_by) VALUES(?,?,?,?,?,?,?)')
       .run(coll, id, JSON.stringify(rec), nextSeq(), rev, now, who);
   }
+  setMeta(`rev:${coll}`, rev);
   if (changeListener) changeListener(coll, id, rec);
   return rec;
 }
@@ -220,7 +226,7 @@ function put(coll, rec, who = null) {
 function remove(coll, id, who = null) {
   const r = db.prepare('DELETE FROM docs WHERE coll = ? AND id = ?').run(coll, String(id));
   if (r.changes) {
-    nextRev();
+    setMeta(`rev:${coll}`, nextRev());
     audit(who, 'delete', coll, id);
   }
   return r.changes > 0;
@@ -291,9 +297,14 @@ function assembleObject(base) {
 function backup(dir) {
   const target = dir || path.join(DATA_DIR, 'backups');
   fs.mkdirSync(target, { recursive: true });
-  const file = path.join(target, `ubms-${new Date().toISOString().slice(0, 10)}.db`);
-  if (fs.existsSync(file)) fs.unlinkSync(file);
-  db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const file = path.join(target, `ubms-${day}.db`);
+  // write beside it first: a failed backup must not cost today's good one
+  const part = `${file}.part`;
+  if (fs.existsSync(part)) fs.unlinkSync(part);
+  db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+  fs.renameSync(part, file);
   // keep the 14 most recent backups
   const files = fs.readdirSync(target).filter(f => /^ubms-.*\.db$/.test(f)).sort();
   while (files.length > 14) fs.unlinkSync(path.join(target, files.shift()));
@@ -303,6 +314,6 @@ function backup(dir) {
 module.exports = {
   ROOT, DATA_DIR, COLLECTIONS, OBJECT_COLLECTIONS,
   open, close, tx, list, get, find, put, remove, keyOf, audit,
-  getMeta, setMeta, currentRev, nextNumber, importLegacy, assembleObject, backup, onChange,
+  getMeta, setMeta, currentRev, collectionRevs, nextNumber, importLegacy, assembleObject, backup, onChange,
   raw: () => db,
 };

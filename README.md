@@ -123,7 +123,7 @@ The first build makes the **signing key** `android/keystore/ubms-release.jks` wi
 
 ### Finding your way around
 
-Colours, page background and corner sizes are set in one place, `js/theme.js` (then `npm run build:css`). Blue = main action, selected, approved or in work; amber = waiting; green = delivered or paid; red = rejected or overdue; grey = cancelled or draft. Print / PDF always prints the saved bill, with the company name, address, phone, email and GSTIN from Settings → Company & Rates (v4.43: no jurisdiction line in the terms).
+Colours, page background and corner sizes are set in one place, `js/theme.js` (then `npm run build:css`). Blue = main action, selected, approved or in work; amber = waiting; green = delivered or paid; red = rejected or overdue; grey = cancelled or draft. The server prepares the screens once, so pages open fast and need no internet; a browser fetches again only the lists that changed (v4.46). Receipts are saved together with the bill they pay; the owner can cancel a wrong receipt from Payment In, and the bill becomes due again. Print / PDF always prints the saved bill, with the company name, address, phone, email and GSTIN from Settings → Company & Rates (v4.43: no jurisdiction line in the terms).
 
 The dashboard lists what needs attention for the signed-in role, shows real figures, and has one search (Ctrl+K) for orders, bills and customers. The side menu lists every module by name (« makes it narrow). The open screen is part of the address, so Refresh stays on it, Back goes to the screen before, and a screen can be bookmarked. Order statuses use the same names on every screen: Awaiting Approval, Approved, Paper Cutting, Printing, Punching, Handwork, Ready to Dispatch, Dispatched, Delivered.
 
@@ -197,7 +197,7 @@ A copy of the database is written to `server-data/backups/` every day, and the l
 ## Architecture
 
 ```
-Browser (React 18 + in-browser Babel, Tailwind)      Phones (/staff, plain JS, installable)
+Browser (React 18, built Tailwind styles)            Phones (/staff, plain JS, installable)
    │   login cookie, only changed fields are sent           │
    ▼                                                         ▼
 Node.js server (server/)  ── auth.js      logins, sessions, password hashing (scrypt)
@@ -259,7 +259,7 @@ Ubms/
 │       └── …                       Header, sidebar, dashboard, cropper, invoice print
 ├── css/tailwind.css                Built styles so the app works without internet
 ├── data/*.json                     Seed data imported on first run (not updated after)
-├── lib/                            React, Babel, face-api + models (MIT)
+├── lib/                            React, Babel (used by the server), face-api + models (MIT)
 └── server-data/                    Database, backups, first-run passwords (not in git)
 ```
 

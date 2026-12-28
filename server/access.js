@@ -64,6 +64,33 @@ function staffCan(ctx, list) {
 const CUSTOMER_ORDER_FIELDS = new Set([
   'items', 'customerNotes', 'subtotal', 'tax', 'shipping', 'total', 'timeline', 'tracking', 'expectedDelivery', 'status', 'cancelReason',
 ]);
+// Set by the factory only; a customer's copy of an item never changes them.
+const FACTORY_ITEM_FIELDS = ['dispatched', 'dispatchedQty', 'dispatchId', 'dispatchedAt', 'producedQuantity', 'productionLimit', 'producedOverLimit', 'doriRate', 'plasticRate', 'lastRate', 'internalRateNote'];
+function cleanCustomerItems(items, before) {
+  const old = new Map(((before && before.items) || []).map(it => [it.id, it]));
+  return (Array.isArray(items) ? items : []).map(it => {
+    const c = { ...it };
+    const was = old.get(it.id) || {};
+    for (const f of FACTORY_ITEM_FIELDS) { if (f in was) c[f] = was[f]; else delete c[f]; }
+    c.total = Math.round((Number(c.quantity) || 0) * (Number(c.unitPrice) || 0) * 100) / 100;
+    return c;
+  });
+}
+// Totals of a customer's edit are worked out here; charges stay as the factory set them.
+function customerEditTotals(before, after) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const next = { ...after };
+  for (const k of ['discount', 'shipping', 'tax', 'taxRate', 'subtotal', 'total']) { if (k in before) next[k] = before[k]; else delete next[k]; }
+  if (JSON.stringify(after.items) === JSON.stringify(before.items)) return next;
+  next.items = cleanCustomerItems(after.items, before);
+  const was = (Number(before.subtotal) || 0) - (Number(before.discount) || 0);
+  const rate = before.taxRate !== undefined && before.taxRate !== null ? Number(before.taxRate) || 0 : was > 0 ? (Number(before.tax) || 0) / was * 100 : 0;
+  next.subtotal = r2(next.items.reduce((a, it) => a + it.total, 0));
+  const taxable = Math.max(0, next.subtotal - (Number(before.discount) || 0));
+  next.tax = r2(taxable * rate / 100);
+  next.total = r2(taxable + next.tax + (Number(before.shipping) || 0));
+  return next;
+}
 const INTERNAL_ORDER_FIELDS = ['internalNotes', 'assignedTo', 'adminReview', 'costing'];
 
 // What a customer is allowed to see of an order.
@@ -147,6 +174,12 @@ function changedKeys(before, after) {
   return [...keys].filter(k => JSON.stringify((before || {})[k]) !== JSON.stringify((after || {})[k]));
 }
 
+// Quantities, rates and totals of an order (what the bill is made from).
+const moneyOf = (o) => JSON.stringify([
+  ...['subtotal', 'discount', 'tax', 'shipping', 'total', 'taxRate'].map(k => Number((o || {})[k]) || 0),
+  ((o || {}).items || []).map(it => [Number(it.quantity) || 0, Number(it.unitPrice) || 0]),
+]);
+
 // Throws an httpError if ctx may not turn `before` into `after`.
 function guard(ctx, coll, before, after, isDelete = false) {
   if (ctx.isCustomer) return guardCustomer(ctx, coll, before, after, isDelete);
@@ -166,6 +199,10 @@ function guard(ctx, coll, before, after, isDelete = false) {
     }
     if (to !== from && to && STATUS_PERMS[to] && !can(ctx, ...STATUS_PERMS[to])) {
       throw httpError(403, `Your role cannot move an order to "${to}"`);
+    }
+    // After approval the quantities and rates are agreed with the customer.
+    if (before && !['pending', 'placed'].includes(from) && !can(ctx, 'orders.approve', 'billing.manage') && moneyOf(before) !== moneyOf(after)) {
+      throw httpError(403, 'This order is approved. Only someone who can approve orders may change its quantity or rate');
     }
     // The rate is entered by whoever approves: no approval while an item has none.
     if (to !== from && UNPRICED_BLOCKED.includes(to) && (!from || ['pending', 'placed'].includes(from))) {
@@ -196,6 +233,7 @@ function guardCustomer(ctx, coll, before, after, isDelete) {
       if ((after.items || []).some(it => (Number(it.unitPrice) || 0) !== (oldRate.get(it.id) || 0))) {
         throw httpError(403, 'The rate is set by the factory when the order is approved');
       }
+      if (!Array.isArray(after.items) || !after.items.length) throw httpError(400, 'An order needs at least one item');
       return;
     }
     case 'messages':
@@ -241,7 +279,10 @@ function applySync(ctx, changes, afterWrite) {
           }
           const set = { ...(up.set || {}) };
           let after = merge(before, set, up.unset);
-          if (ctx.isCustomer && coll === 'orders' && before) after = keepInternalTimeline(before, after);
+          if (ctx.isCustomer && coll === 'orders' && before) {
+            after = keepInternalTimeline(before, after);
+            after = customerEditTotals(before, after);
+          }
           if (db.keyOf(coll, after) !== id) throw httpError(400, 'Record id cannot be changed');
           if (before && JSON.stringify(before) === JSON.stringify(after)) continue;
           guard(ctx, coll, before, after);
@@ -281,4 +322,4 @@ function keepInternalTimeline(before, after) {
   return { ...after, timeline: [...hidden, ...after.timeline.filter(t => !t.internal)] };
 }
 
-module.exports = { POLICY, readCollection, readLegacy, applySync, guard, customerOrderView, changedKeys, merge };
+module.exports = { POLICY, readCollection, readLegacy, applySync, guard, customerOrderView, cleanCustomerItems, customerEditTotals, changedKeys, merge };

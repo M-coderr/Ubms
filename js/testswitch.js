@@ -13,6 +13,8 @@
   };
   var box = null;
   var onPhone = /^\/(staff|app)(\.html)?$/.test(location.pathname);
+  // On a computer it sits at the top, clear of the action buttons at the bottom
+  var place = function (up) { return onPhone ? 'bottom:76px' : window.innerWidth >= 1024 ? 'top:4px' : 'bottom:' + up + 'px'; };
   var open = false; // starts as a small pill so it does not cover buttons
 
   function remove() { if (box) { box.remove(); box = null; } }
@@ -22,7 +24,7 @@
     if (!open) { renderPill(me, users); return; }
     box = document.createElement('div');
     box.id = 'ubms-test-switch';
-    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:' + (onPhone ? '76px' : '10px') +
+    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);' + place(10) +
       ';background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:6px 8px;font:12px system-ui,sans-serif;' +
       'color:#78350f;box-shadow:0 4px 14px rgba(0,0,0,.15);display:flex;gap:6px;align-items:center;width:max-content;max-width:calc(100vw - 20px)';
     var label = document.createElement('span');
@@ -69,7 +71,7 @@
     box.type = 'button';
     box.textContent = 'Test: ' + String(me.name || '').split(' ')[0];
     box.title = 'Switch test user';
-    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:' + (onPhone ? '76px' : '6px') +
+    box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);' + place(6) +
       ';background:#fef3c7;border:1px solid #f59e0b;border-radius:999px;padding:4px 12px;font:600 12px system-ui,sans-serif;color:#78350f;cursor:pointer';
     box.addEventListener('click', function () { open = true; render(me, users); });
     document.body.appendChild(box);

@@ -1,6 +1,5 @@
-// Builds css/tailwind.css, the offline copy of the styles. The pages also load
-// the Tailwind CDN when internet is available; this file keeps the app
-// readable when it is not. Rebuild after adding new class names:
+// Builds css/tailwind.css, the only copy of the styles (since v4.46 nothing is
+// loaded from the internet). Rebuild after adding new class names:
 //   npx tailwindcss@3.4.17 -c tailwind.config.js -o css/tailwind.css --minify
 module.exports = {
   content: ['./index.html', './js/**/*.js'],

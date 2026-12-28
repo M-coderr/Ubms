@@ -846,13 +846,18 @@ function fixDay(ctx, { staffId, date, status, checkIn, checkOut, note }) {
     if (co !== undefined) next.checkOut = co;
     if (ci !== undefined || co !== undefined) next.hrEdited = true;
     next.hrStatus = status || null;
-    next.hrNote = note || '';
+    if (note !== undefined) next.hrNote = note || '';
     next.hrBy = ctx.name;
     next.hrAt = new Date().toISOString();
     if (status) next.status = { present: 'Present', half: 'Half Day', absent: 'Absent', paid_leave: 'Paid Leave', unpaid_leave: 'Unpaid Leave', off: 'Weekly Off', holiday: 'Holiday' }[status];
+    // what the attendance screen shows for the day, from the same rules as pay
+    const day = evaluateDay(p, date, next, localDate());
+    if (!status) next.status = day.kind === 'half' ? 'Half-Day' : day.lateMinutes > 0 ? 'Late' : next.checkIn ? 'Present' : 'Absent';
+    next.hoursWorked = round2(day.workedMinutes / 60);
+    next.overtime = `${round2(day.otMinutes / 60)} hrs`;
     db.put('payroll.dailyAttendance', next, ctx.username);
     db.audit(ctx.username, 'attendance-fix', 'payroll.dailyAttendance', key, { staffId, by: ctx.name, date, status, checkIn: ci, checkOut: co, before: { checkIn: row.checkIn || null, checkOut: row.checkOut || null, hrStatus: row.hrStatus || null }, note });
-    return evaluateDay(p, date, next, localDate());
+    return day;
   });
 }
 

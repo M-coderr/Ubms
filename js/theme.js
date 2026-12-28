@@ -1,6 +1,5 @@
 // uBMS theme: the one place for the main colour, page background and corner
-// sizes. Read by index.html (Tailwind in the browser) and by tailwind.config.js
-// (the offline copy). After a change run: npm run build:css
+// sizes. Read by tailwind.config.js. After a change run: npm run build:css
 // Colours have one meaning: brand = main action, link, selected, approved or in
 // work; amber = waiting; emerald = delivered or paid; rose = rejected or
 // overdue; slate = cancelled, draft and plain text.
