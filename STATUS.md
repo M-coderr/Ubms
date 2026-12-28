@@ -3,7 +3,7 @@
 **Current Status**: 🟢 Active Development — v4.0 adds the real backend, logins/roles and the automated flow  
 **Branch**: `main` (stable) · `beta` (testing)  
 **Repository**: [https://github.com/M-coderr/Ubms.git](https://github.com/M-coderr/Ubms.git)  
-**Version**: 4.49  
+**Version**: 4.50  
 **Last Updated**: December 28, 2026  
 **Server**: `http://localhost:8080/` (Node.js 22.13+ with built-in SQLite; `start-ubms.bat`)
 
@@ -121,6 +121,9 @@ Orders move between stages automatically; customers see only the current stage; 
 ---
 
 ## Recent Milestones & Changelog
+
+### Version 4.50 — December 28, 2026
+- Order form: auto-crop works on artwork with a border line, leaves size labels out, and runs by itself when a set has no pictures yet (saved only with Save & print). The size of each pc can be typed in the form. Larger pictures, shorter text.
 
 ### Version 4.49 — December 28, 2026
 - Production Floor redesigned from a 2x2 grid to one list: the job card on the left, a line per pc with Cutting / Printing / Punching as columns, and one next-step button. Hold, manual entry and cancel are under ⋯. Orders without a job card are the first lines. Waste above 20% of the sheets shows in red.

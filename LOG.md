@@ -4,6 +4,13 @@ All notable changes, architectural revisions, feature rollouts, and bug fixes fo
 
 ---
 
+## [2026-12-28] — v4.50: Auto-crop with a border line
+
+- Owner's Oddy Boy artwork could not be auto-cropped: its border line touched every edge, so all pieces were one block. `autoCropPieces`: background read just inside the edges, border lines dropped, labels no longer stretch or show in a crop, rows found by overlap.
+- `OrderFormModal`: crops on opening when no pc has a picture; new Size field (`setPrintForm` accepts `size`).
+
+---
+
 ## [2026-12-28] — v4.49: Production Floor as a list
 
 - Owner did not like the 2x2 grid. `ProductionFloor`: one list, `StepCell` instead of the boxes, `JobPicture` with an ART box, stacked below 1280 px. The Refresh button is gone (the list refreshes by itself).

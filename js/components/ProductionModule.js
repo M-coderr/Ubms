@@ -327,7 +327,7 @@ window.uBMS = window.uBMS || {};
     return (m ? `${Number(m[1])}. ${m[2]}` : name || 'PAPER NOT SET').toUpperCase();
   }
   function formSize(job) {
-    const s = String(job.size || '').trim().toUpperCase().replace(/\s*[×*]\s*/g, 'X');
+    const s = String(job.size || '').trim().toUpperCase().replace(/(\d)\s*[X×*]\s*(?=\d)/g, '$1X');
     if (!s) return '';
     return /[A-Z]{2,}|"/.test(s.replace(/X/g, '')) ? s : `${s} INCH`;
   }
@@ -354,7 +354,8 @@ window.uBMS = window.uBMS || {};
 
   // Auto-crop: find the separate pieces drawn side by side on a plain
   // background (the customer's combined artwork) and cut each one out.
-  // Small marks (size labels, text) are ignored; overlapping shapes (an
+  // A border line drawn around the whole artwork is ignored, and so are small
+  // marks (size labels, text); overlapping shapes (an
   // assembled view with dori) merge into one block. Blocks are read left to
   // right, top to bottom, and the first `count` are returned. null = not found.
   function autoCropPieces(src, count) {
@@ -369,9 +370,17 @@ window.uBMS = window.uBMS || {};
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); // transparent = background
         ctx.drawImage(img, 0, 0, w, h);
         const px = ctx.getImageData(0, 0, w, h).data;
-        // background colour = most common of the four corners
+        // background colour = most common colour just inside the edges (the very
+        // edge can be a border line)
         const at = (x, y) => { const i = (y * w + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
-        const bg = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)].sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]))[3];
+        const seenColours = {};
+        [0.015, 0.03, 0.045].forEach(f => {
+          const dx = Math.round(w * f), dy = Math.round(h * f);
+          const add = (x, y) => { const c = at(x, y), k = c.map(v => v >> 4).join(); (seenColours[k] = seenColours[k] || { n: 0, c }).n++; };
+          for (let x = dx; x < w - dx; x++) { add(x, dy); add(x, h - 1 - dy); }
+          for (let y = dy; y < h - dy; y++) { add(dx, y); add(w - 1 - dx, y); }
+        });
+        const bg = (Object.values(seenColours).sort((a, b) => b.n - a.n)[0] || { c: [255, 255, 255] }).c;
         const ink = new Uint8Array(w * h);
         for (let i = 0; i < w * h; i++) {
           const d = Math.abs(px[i * 4] - bg[0]) + Math.abs(px[i * 4 + 1] - bg[1]) + Math.abs(px[i * 4 + 2] - bg[2]);
@@ -395,10 +404,19 @@ window.uBMS = window.uBMS || {};
               if (ink[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
             }
           }
-          boxes.push({ x0, y0, x1, y1 });
+          boxes.push({ x0, y0, x1, y1, n });
         }
         const area = (b) => (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
         const overlap = (a, b) => a.x0 <= b.x1 + 2 && b.x0 <= a.x1 + 2 && a.y0 <= b.y1 + 2 && b.y0 <= a.y1 + 2;
+        // drop border lines: as big as the picture, with hardly any ink
+        const noBorder = boxes.filter(b => !((b.x1 - b.x0) > w * 0.85 && (b.y1 - b.y0) > h * 0.85 && b.n < area(b) * 0.15));
+        if (noBorder.length) boxes = noBorder;
+        // Labels beside a piece must not stretch its box: when the large blocks
+        // alone are enough, use only those and wipe the labels out of the crop.
+        const largest = Math.max(...boxes.map(area), 0);
+        const large = boxes.filter(b => area(b) >= largest * 0.25);
+        let labels = [];
+        if (large.length >= count) { labels = boxes.filter(b => !large.includes(b)); boxes = large; }
         // merge touching / overlapping / nested boxes until stable
         let merged = true;
         while (merged) {
@@ -413,8 +431,13 @@ window.uBMS = window.uBMS || {};
         }
         const big = Math.max(...boxes.map(area), 0);
         boxes = boxes.filter(b => area(b) >= big * 0.25 && (b.x1 - b.x0) > w * 0.05 && (b.y1 - b.y0) > h * 0.1);
-        // reading order: rows (by top edge), then left to right
-        boxes.sort((a, b) => (Math.abs(a.y0 - b.y0) > h * 0.25 ? a.y0 - b.y0 : a.x0 - b.x0));
+        // reading order: rows (blocks side by side), then left to right
+        const rows = [];
+        boxes.sort((a, b) => a.y0 - b.y0).forEach(b => {
+          const row = rows.find(r => r.some(o => Math.min(o.y1, b.y1) - Math.max(o.y0, b.y0) > Math.min(o.y1 - o.y0, b.y1 - b.y0) * 0.5));
+          if (row) row.push(b); else rows.push([b]);
+        });
+        boxes = rows.flatMap(r => r.sort((a, b) => a.x0 - b.x0));
         if (boxes.length < count) return resolve(null);
         const out = boxes.slice(0, count).map(b => {
           const pad = 2;
@@ -423,6 +446,10 @@ window.uBMS = window.uBMS || {};
           const o = document.createElement('canvas'); o.width = sw; o.height = sh;
           const octx = o.getContext('2d'); octx.fillStyle = '#fff'; octx.fillRect(0, 0, sw, sh);
           octx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          octx.fillStyle = `rgb(${bg.join(',')})`;
+          labels.filter(l => overlap(l, b) && !(l.x0 >= b.x0 && l.x1 <= b.x1 && l.y0 >= b.y0 && l.y1 <= b.y1)).forEach(l => {
+            octx.fillRect((l.x0 - 1) / scale - sx, (l.y0 - 1) / scale - sy, (l.x1 - l.x0 + 3) / scale, (l.y1 - l.y0 + 3) / scale);
+          });
           return o.toDataURL('image/png');
         });
         resolve(out);
@@ -535,17 +562,21 @@ window.uBMS = window.uBMS || {};
   }
 
   function OrderFormModal({ group, canEdit, onClose, showToast }) {
-    const [rows, setRows] = React.useState(group.pcs.map(j => ({ jobId: j.jobId, dieStatus: j.dieStatus || 'new', butterStatus: j.butterStatus || 'new', colourNames: j.colourNames || '', formImage: j.formImage || '' })));
+    const [rows, setRows] = React.useState(group.pcs.map(j => ({ jobId: j.jobId, dieStatus: j.dieStatus || 'new', butterStatus: j.butterStatus || 'new', colourNames: j.colourNames || '', size: j.size || '', formImage: j.formImage || '' })));
     const [busy, setBusy] = React.useState(false);
+    const [cropped, setCropped] = React.useState(false);
     const [cropFor, setCropFor] = React.useState(null); // pc index being cropped
     const multi = group.pcs.length > 1;
     const orderArt = (group.pcs.find(j => j.image) || {}).image;
-    const autoCrop = async () => {
+    const autoCrop = async (quiet) => {
       const pieces = await autoCropPieces(orderArt, group.pcs.length);
-      if (!pieces) { showToast && showToast(`Could not find ${group.pcs.length} separate pieces in the artwork; crop them one by one`, 'warning'); return; }
-      setRows(r => r.map((x, i) => ({ ...x, formImage: pieces[i] })));
-      showToast && showToast('Pieces cut out left to right as P1, P2… Check each one; re-crop any by hand', 'success');
+      if (!pieces) { if (!quiet) showToast && showToast(`Could not find ${group.pcs.length} separate pieces in the artwork; crop them one by one`, 'warning'); return; }
+      // on opening, never replace a picture that is already there
+      setRows(r => (quiet && r.some(x => x.formImage) ? r : r.map((x, i) => ({ ...x, formImage: pieces[i] }))));
+      setCropped(true);
     };
+    // a set without pictures of its own is cropped as soon as the form opens
+    React.useEffect(() => { if (canEdit && multi && orderArt && rows.every(x => !x.formImage)) autoCrop(true); }, []);
     const upload = (i, file) => {
       if (!file) return;
       const r = new FileReader();
@@ -568,39 +599,44 @@ window.uBMS = window.uBMS || {};
     return (
       <>
       <Modal title={`Order form — ${group.key}`} onClose={() => onClose(false)} wide>
-        <p className="text-xs text-slate-500 mb-3">One A4 order form for this item: the reference for cutting, printing, punching, handwork, dispatch and billing (no prices). Work already done is filled in; the rest has blanks to write on. Die and butter are filled in from earlier jobs (same size = repeat die, same item code = repeat butter); change them if needed. For a multi-piece tag, give each pc its own artwork so the printer sees which piece is which.</p>
+        <p className="text-xs text-slate-500 mb-3">Prints one A4 page for the floor, without prices. Check the picture, size, die, butter and colours of each pc.</p>
         {canEdit && multi && orderArt && (
-          <div className="mb-2"><Btn kind="secondary" onClick={autoCrop}>Auto-crop all pcs from order artwork</Btn></div>
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <Btn kind="secondary" onClick={() => autoCrop(false)}>Crop all pcs again</Btn>
+            {cropped && !missingArt.length && <span className="text-xs text-slate-600">Pcs were cropped from the order artwork, left to right. Check each picture.</span>}
+          </div>
         )}
         {missingArt.length > 0 && (
           <div className="text-[12px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 mb-2">
-            {missingArt.join(', ')} {missingArt.length === 1 ? 'has' : 'have'} no artwork of its own yet; the form will show the full item artwork for it.
+            {missingArt.join(', ')}: no own picture yet. The form will show the full artwork. Use Crop or Upload.
           </div>
         )}
         <div className="space-y-2">
           {merged.map((j, i) => (
-            <div key={j.jobId} className="grid grid-cols-12 gap-2 items-end border border-slate-200 rounded-xl p-2">
+            <div key={j.jobId} className="grid grid-cols-12 gap-3 items-end border border-slate-200 rounded-xl p-3">
               <div className="col-span-12 sm:col-span-4 flex items-center gap-2 text-xs min-w-0">
-                {(j.formImage || j.image) ? <img src={j.formImage || j.image} alt="" className="w-12 h-12 rounded-lg object-contain border border-slate-200 shrink-0" /> : <div className="w-12 h-12 rounded-lg bg-slate-100 shrink-0" />}
+                {(j.formImage || j.image) ? <img src={j.formImage || j.image} alt="" className="w-20 h-20 rounded-lg object-contain bg-white border border-slate-200 shrink-0" /> : <div className="w-20 h-20 rounded-lg bg-slate-100 shrink-0" />}
                 <div className="min-w-0">
                   <div className="font-semibold text-slate-900">P{j.pcNo || 1} · {formPaper(j)}</div>
-                  <div className="text-slate-500 truncate">{formSize(j) || 'size not set'} • qty {num(j.orderQty)} • pulling {num(j.issuedSheets)}</div>
+                  <div className="text-slate-500 tabular-nums">Qty {num(j.orderQty)}</div>
+                  <div className="text-slate-500 tabular-nums">Pulling {num(j.issuedSheets)} sheets</div>
                   {canEdit && (
                     <div className="flex flex-wrap gap-x-3 mt-0.5">
-                      {j.image && <button type="button" className="underline text-slate-700" onClick={() => setCropFor(i)}>Crop from order artwork</button>}
-                      <label className="underline text-slate-700 cursor-pointer">Upload<input type="file" accept="image/*" className="hidden" onChange={e => upload(i, e.target.files && e.target.files[0])} /></label>
-                      {j.formImage && <button type="button" className="underline text-rose-700" onClick={() => set(i, 'formImage', '')}>Remove</button>}
+                      {j.image && <button type="button" className="font-semibold text-brand-700 hover:underline cursor-pointer" onClick={() => setCropFor(i)}>Crop</button>}
+                      <label className="font-semibold text-brand-700 hover:underline cursor-pointer">Upload<input type="file" accept="image/*" className="hidden" onChange={e => upload(i, e.target.files && e.target.files[0])} /></label>
+                      {j.formImage && <button type="button" className="font-semibold text-rose-700 hover:underline cursor-pointer" onClick={() => set(i, 'formImage', '')}>Remove</button>}
                     </div>
                   )}
                 </div>
               </div>
-              <Select className="col-span-4 sm:col-span-2" label="Die" value={rows[i].dieStatus} disabled={!canEdit} onChange={e => set(i, 'dieStatus', e.target.value)}>
+              <Input className="col-span-12 sm:col-span-2" label="Size (inch)" placeholder="2.75 x 4.10" value={rows[i].size} disabled={!canEdit} onChange={e => set(i, 'size', e.target.value)} />
+              <Select className="col-span-6 sm:col-span-2" label="Die" value={rows[i].dieStatus} disabled={!canEdit} onChange={e => set(i, 'dieStatus', e.target.value)}>
                 <option value="new">New</option><option value="repeat">Repeat</option>
               </Select>
-              <Select className="col-span-4 sm:col-span-2" label="Butter" value={rows[i].butterStatus} disabled={!canEdit} onChange={e => set(i, 'butterStatus', e.target.value)}>
+              <Select className="col-span-6 sm:col-span-2" label="Butter" value={rows[i].butterStatus} disabled={!canEdit} onChange={e => set(i, 'butterStatus', e.target.value)}>
                 <option value="new">New</option><option value="repeat">Repeat</option>
               </Select>
-              <Input className="col-span-12 sm:col-span-4" label={`Which colours (${colourParts(j).count.toLowerCase() || 'colours'})`} placeholder="e.g. Red, Black" value={rows[i].colourNames} disabled={!canEdit} onChange={e => set(i, 'colourNames', e.target.value)} />
+              <Input className="col-span-12 sm:col-span-2" label={colourParts(j).count ? `Which ${colourParts(j).count.toLowerCase()}` : 'Which colours'} placeholder="e.g. Red, Black" value={rows[i].colourNames} disabled={!canEdit} onChange={e => set(i, 'colourNames', e.target.value)} />
             </div>
           ))}
         </div>
@@ -765,7 +801,7 @@ window.uBMS = window.uBMS || {};
                       <div className="min-w-0 flex-1 text-xs">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-bold text-slate-900 text-sm">{g.key}</span>
-                          <span className="font-semibold text-slate-700 break-all">{f.itemName}</span>
+                          <span className="font-semibold text-slate-700 min-w-0 break-words">{f.itemName}</span>
                           {g.urgent && <Badge tone="red">Urgent</Badge>}
                           {g.onHold && <Badge tone="slate">On hold</Badge>}
                         </div>

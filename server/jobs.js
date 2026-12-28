@@ -84,7 +84,7 @@ function withPrintForm(job, all) {
   return { ...job, dieStatus: job.dieStatus || d.dieStatus, butterStatus: job.butterStatus || d.butterStatus, colourNames: job.colourNames || '' };
 }
 
-// body: { pcs: [{ jobId, dieStatus, butterStatus, colourNames }] }
+// body: { pcs: [{ jobId, dieStatus, butterStatus, colourNames, size?, formImage? }] }
 function setPrintForm(ctx, body) {
   return db.tx(() => {
     const pcs = Array.isArray(body.pcs) ? body.pcs : [];
@@ -94,6 +94,7 @@ function setPrintForm(ctx, body) {
       if (!job) throw httpError(404, `Job card ${p.jobId} not found`);
       if (!FORM_STATUS.includes(p.dieStatus) || !FORM_STATUS.includes(p.butterStatus)) throw httpError(400, 'Die and butter must be new or repeat');
       const next = { ...job, dieStatus: p.dieStatus, butterStatus: p.butterStatus, colourNames: String(p.colourNames || '').slice(0, 80) };
+      if (p.size !== undefined) next.size = String(p.size || '').trim().slice(0, 60);
       // this pc's own artwork for the form (cropped from the order artwork or uploaded); '' clears it
       if (p.formImage !== undefined) {
         const img = String(p.formImage || '');

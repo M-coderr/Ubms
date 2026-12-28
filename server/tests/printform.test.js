@@ -51,6 +51,9 @@ test('first job: new die and new butter; same size later: repeat die; same item 
 test('form fields can be changed and are checked', () => {
   const job = db.find('production', j => j.orderId === 'TGRS64-ORD-2026-A2S02')[0];
   const [saved] = jobs.setPrintForm(owner, { pcs: [{ jobId: job.jobId, dieStatus: 'new', butterStatus: 'repeat', colourNames: 'Black and White' }] });
+  assert.equal(saved.size, job.size, 'size stays when it is not sent');
+  const [sized] = jobs.setPrintForm(owner, { pcs: [{ jobId: job.jobId, dieStatus: 'new', butterStatus: 'repeat', colourNames: 'Black and White', size: ' 2.75 x 4.10 ' }] });
+  assert.equal(sized.size, '2.75 x 4.10');
   assert.equal(saved.dieStatus, 'new');
   assert.equal(saved.butterStatus, 'repeat');
   assert.equal(db.get('production', job.jobId).colourNames, 'Black and White');
